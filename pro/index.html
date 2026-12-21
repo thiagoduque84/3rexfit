@@ -416,8 +416,8 @@ const isDel=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length=
 const enc=(o,inArr,del)=>{if(Array.isArray(o)){const a=o.map(x=>enc(x,true,false));return inArr?{__a:a}:a}
   if(o&&typeof o==='object'&&!(o instanceof Date)){if(isDel(o))return del?FV.delete():undefined;const r={};Object.keys(o).forEach(k=>{const v=enc(o[k],false,del);if(v!==undefined)r[k]=v});return r}return o};
 const dec=o=>{if(Array.isArray(o))return o.map(dec);if(o&&typeof o==='object'&&!(o instanceof Date)){const k=Object.keys(o);if(k.length===1&&k[0]==='__a'&&Array.isArray(o.__a))return o.__a.map(dec);const r={};k.forEach(x=>r[x]=dec(o[x]));return r}return o};
-const wrapDoc=s=>({id:s.id,exists:s.exists,data:()=>s.exists?dec(s.data()):undefined});
-const wrapQ=q=>({empty:q.empty,size:q.size,docs:q.docs.map(wrapDoc)});
+const wrapDoc=s=>({id:s.id,exists:s.exists,metadata:s.metadata,data:()=>s.exists?dec(s.data()):undefined});
+const wrapQ=q=>({empty:q.empty,size:q.size,metadata:q.metadata,docs:q.docs.map(wrapDoc)});
 const DB={doc:p=>{const r=fs.doc(p);return{set:d=>r.set(enc(d,false,false)),update:d=>r.set(enc(d,false,true),{merge:true}),delete:()=>r.delete(),get:()=>r.get().then(wrapDoc),onSnapshot:(f,e)=>r.onSnapshot(s=>f(wrapDoc(s)),e)}},
   collection:p=>({onSnapshot:(f,e)=>fs.collection(p).onSnapshot(q=>f(wrapQ(q)),e)}),
   query:(p,field,val)=>({onSnapshot:(f,e)=>fs.collection(p).where(field,'==',val).onSnapshot(q=>f(wrapQ(q)),e)})};
@@ -3101,7 +3101,7 @@ function start(d){boot=d||{};if(d?.FF)FF=d.FF;if(d?.ED)ED=d.ED}
 window.claude?.hot?.snapshot(()=>({FF,ED:ED&&JSON.parse(JSON.stringify(ED)),M:M&&JSON.parse(JSON.stringify(M)),vals:M?formVals():{}}));
 const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{});
 
-window.__rex=()=>({S,kAct,today,cStat,deco,kList,prim,TVQ:typeof TVQ!=='undefined'?TVQ:null});function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
+function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
 addEventListener('hashchange',mktOpen);mktOpen();
 function alunoInit(){const cid=HOST.cid;
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data())};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true}okSnap(s);fill();renderAP()},errSnap);
