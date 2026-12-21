@@ -3100,7 +3100,7 @@ function start(d){boot=d||{};if(d?.FF)FF=d.FF;if(d?.ED)ED=d.ED}
 window.claude?.hot?.snapshot(()=>({FF,ED:ED&&JSON.parse(JSON.stringify(ED)),M:M&&JSON.parse(JSON.stringify(M)),vals:M?formVals():{}}));
 const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{});
 
-window.__rex=()=>({S,kAct,today,cStat,TVQ:typeof TVQ!=='undefined'?TVQ:null});function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
+window.__rex=()=>({S,kAct,today,cStat,deco,kList,prim,TVQ:typeof TVQ!=='undefined'?TVQ:null});function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
 addEventListener('hashchange',mktOpen);mktOpen();
 function alunoInit(){const cid=HOST.cid;
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data())};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true}okSnap(s);fill();renderAP()},errSnap);
