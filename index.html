@@ -573,7 +573,7 @@ const okSnap=s=>{if(!s.metadata.fromCache){clearTimeout(timer);st('Online')}};
 const errSnap=e=>{clearTimeout(timer);st(e?.code==='revoked'?'Sem acesso ao banco':'Erro de conexão')};
 function subCol(col,key,cb){return db.collection(col).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S[key]=o;okSnap(s);cb?cb():fill()},errSnap)}
 function subMap(path,cb){return db.doc(path).onSnapshot(s=>{cb((s.exists&&s.data().lista)||{});okSnap(s)},errSnap)}
-async function putItems(path,items){const r=db.doc(path),g=await r.get();if(g.exists)await r.update({lista:items});else await r.set({lista:items})}
+async function putItems(path,items){const r=db.doc(path);if(window.HOST?.mode==='agendar')return r.update({lista:items});const g=await r.get();if(g.exists)await r.update({lista:items});else await r.set({lista:items})}
 async function delItem(path,id){const r=db.doc(path),g=await r.get();if(!g.exists)return;const d=g.data(),l={...d.lista};delete l[id];await r.set({...d,lista:l})}
 async function getMonths(ms){const out={};await Promise.all(ms.map(async m=>{if(m===today().slice(0,7)){out[m]=S.vAt;return}try{const g=await db.doc('vendas/'+m).get();out[m]=(g.exists&&g.data().lista)||{}}catch(e){out[m]={}}}));return out}
 const flat=byM=>Object.entries(byM).flatMap(([m,l])=>Object.entries(l).map(([id,v])=>({...v,_id:id,_m:m})));
