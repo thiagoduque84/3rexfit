@@ -421,7 +421,7 @@ button.avp{padding:0;min-height:0}
 (function(){
 const CFG={apiKey:"AIzaSyDGHSS8ZGUGrEY-9-XUE5QUB1eZc6WoHPc",authDomain:"rex-fit-10f0d.firebaseapp.com",projectId:"rex-fit-10f0d",storageBucket:"rex-fit-10f0d.firebasestorage.app",messagingSenderId:"587908407696",appId:"1:587908407696:web:8a05f56b4f2b395ff89315"};
 const MODE=window.REX_MODE||'sistema',ALUNO_DOM='@aluno.3rexfit.app';
-const APP=firebase.initializeApp(CFG,MODE==='aluno'?'aluno':'equipe');const fs=APP.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=APP.auth();
+const APP=firebase.initializeApp(CFG,MODE==='aluno'?'aluno':MODE==='agendar'?'publico':'equipe');const fs=APP.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=APP.auth();
 const FV=firebase.firestore.FieldValue;
 const isDel=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===1&&o.__delete__===true;
 const enc=(o,inArr,del)=>{if(Array.isArray(o)){const a=o.map(x=>enc(x,true,false));return inArr?{__a:a}:a}
@@ -489,7 +489,7 @@ function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo
     try{for(let i=0;i<ps.length;i+=400){const b=fs.batch();ps.slice(i,i+400).forEach(p=>b.set(fs.doc(p),enc(d.docs[p],false,false)));await b.commit();n+=Math.min(400,ps.length-i);s.textContent='Importados '+n+' de '+ps.length+'…'}
       s.style.color='#0a7d32';s.textContent='Pronto! '+n+' registros importados. Toque em Fechar.'}catch(e){s.textContent='Erro: '+(e.code||e.message)}}}
 window.HOST={mode:MODE,fs,auth,DB,
-  start:async()=>{if(MODE==='agendar'){try{const u=auth.currentUser||(await auth.signInAnonymously()).user;HOST.uid=u.uid}catch(e){tela('<h1>Ops!</h1><p>Não foi possível abrir o agendamento agora. Tente de novo em instantes ou fale com a 3REX pelo WhatsApp.</p><p class="hl-sm"><a href="https://wa.me/5527999680024">Falar no WhatsApp</a></p>');throw e}}else if(MODE==='aluno'){const r=await loginAluno();HOST.cid=r.cid}else{await loginEquipe();if(location.hash==='#importar')importador()}return DB},importar:importador,
+  start:async()=>{if(MODE==='agendar'){try{const u=(await new Promise(r=>{const x=auth.onAuthStateChanged(v=>{x();r(v)})}))||(await auth.signInAnonymously()).user;HOST.uid=u.uid}catch(e){tela('<h1>Ops!</h1><p>Não foi possível abrir o agendamento agora. Tente de novo em instantes ou fale com a 3REX pelo WhatsApp.</p><p class="hl-sm"><a href="https://wa.me/5527999680024">Falar no WhatsApp</a></p>');throw e}}else if(MODE==='aluno'){const r=await loginAluno();HOST.cid=r.cid}else{await loginEquipe();if(location.hash==='#importar')importador()}return DB},importar:importador,
   sair:()=>auth.signOut().then(()=>location.reload())};
 })();
 
