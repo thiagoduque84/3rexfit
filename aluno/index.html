@@ -47,6 +47,8 @@ body.m-aluno .ph-n{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .inst{position:fixed;left:10px;right:10px;bottom:max(84px,calc(env(safe-area-inset-bottom) + 84px));z-index:30;background:#fff;color:#111;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgb(0 0 0/.35);display:grid;gap:8px;font:15px/1.45 Roboto,system-ui,sans-serif}.inst b{font-size:16px}.inst .r{display:flex;gap:8px;justify-content:flex-end}.inst button{min-height:42px;border-radius:10px;border:0;padding:0 16px;font:inherit;font-weight:700;cursor:pointer}.inst .p{background:#1f3a8a;color:#fff}.inst .l{background:#eee}
 body.m-aluno .phone,body.m-pro .phone{grid-template-rows:auto 1fr auto}
 body.m-aluno .ph-n button,body.m-pro .ph-n button{align-content:center}
+.hl-logo{align-items:center;gap:10px}.probadge{background:#e82a7a;color:#fff;font:800 15px/1 Roboto,system-ui,sans-serif;letter-spacing:.06em;padding:5px 8px;border-radius:6px}
+body.m-pro .ph-lg{display:flex;align-items:center;gap:8px}body.m-pro .ph-lg::after{content:'PRO';background:#e82a7a;color:#fff;font:800 12px/1 Roboto,system-ui,sans-serif;letter-spacing:.06em;padding:4px 6px;border-radius:5px}
 </style>
 </head>
 <body>
@@ -423,7 +425,7 @@ const DOWN={save:async({filename,data})=>{const b=data instanceof Blob?data:new 
 window.claude={use:async n=>n==='db'?DB:n==='assets'?ASSETS:n==='downloads'?DOWN:null};
 window.blobSrc=id=>String(id||'').startsWith('data:')?id:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LOGO=()=>document.getElementById('lgsrc')?.innerHTML||'<b>3REX FIT</b>';
+const LOGO=()=>(document.getElementById('lgsrc')?.innerHTML||'<b>3REX FIT</b>')+(MODE==='pro'?'<span class="probadge">PRO</span>':'');
 function tela(html){let el=document.getElementById('hostlg');if(!el){el=document.createElement('div');el.id='hostlg';document.body.appendChild(el)}el.innerHTML=`<div class="hl-box"><div class="hl-logo">${LOGO()}</div>${html}</div>`;return el}
 function fechaTela(){document.getElementById('hostlg')?.remove()}
 const dig=s=>String(s||'').replace(/\D/g,'');
@@ -3126,8 +3128,8 @@ function alunoInit(){const cid=HOST.cid;
  let ev=null,ja=false;try{ja=localStorage.getItem('rexInstOff')==='1'}catch(e){}
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),mostra=html=>{if(ja||document.querySelector('.inst'))return;const d=document.createElement('div');d.className='inst';d.innerHTML=html;document.body.appendChild(d);
    d.querySelector('.l').onclick=()=>{d.remove();try{localStorage.setItem('rexInstOff','1')}catch(e){}};const p=d.querySelector('.p');if(p)p.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null}d.remove()}};
- window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;setTimeout(()=>mostra('<b>Instale o app da 3REX</b><span>Fica com ícone na tela do celular e recebe os avisos da academia.</span><div class="r"><button class="l">Agora não</button><button class="p">Instalar</button></div>'),2500)});
- if(ios)setTimeout(()=>mostra('<b>Instale o app da 3REX no iPhone</b><span>Toque em <b>Compartilhar</b> (o quadrado com a seta, na barra do Safari) e depois em <b>Adicionar à Tela de Início</b>.</span><div class="r"><button class="l">Entendi</button></div>'),3500);
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;setTimeout(()=>mostra('<b>Instale o '+(window.REX_MODE==='pro'?'3REX FIT PRO':'app da 3REX')+'</b><span>Fica com ícone na tela do celular e '+(window.REX_MODE==='pro'?'abre direto na sua agenda de aulas.':'recebe os avisos da academia.')+'</span><div class="r"><button class="l">Agora não</button><button class="p">Instalar</button></div>'),2500)});
+ if(ios)setTimeout(()=>mostra('<b>Instale o '+(window.REX_MODE==='pro'?'3REX FIT PRO':'app da 3REX')+' no iPhone</b><span>Toque em <b>Compartilhar</b> (o quadrado com a seta, na barra do Safari) e depois em <b>Adicionar à Tela de Início</b>.</span><div class="r"><button class="l">Entendi</button></div>'),3500);
  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
