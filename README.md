@@ -1,2 +1,10 @@
-# 3rexfit
-3REX FIT - sistema da 3REX Training Club
+# 3REX FIT
+
+Sistema da 3REX Training Club.
+
+- `/` sistema da academia (equipe)
+- `/aluno/` app do aluno (instalável)
+- `/pro/` 3REX FIT PRO (professor)
+- `/tv/` tela de check-in da recepção
+
+Os dados ficam no Firebase (projeto rex-fit-10f0d), protegidos por login e regras de acesso.
