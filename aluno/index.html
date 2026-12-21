@@ -404,7 +404,7 @@ button.avp{padding:0;min-height:0}
 (function(){
 const CFG={apiKey:"AIzaSyDGHSS8ZGUGrEY-9-XUE5QUB1eZc6WoHPc",authDomain:"rex-fit-10f0d.firebaseapp.com",projectId:"rex-fit-10f0d",storageBucket:"rex-fit-10f0d.firebasestorage.app",messagingSenderId:"587908407696",appId:"1:587908407696:web:8a05f56b4f2b395ff89315"};
 const MODE=window.REX_MODE||'sistema',ALUNO_DOM='@aluno.3rexfit.app';
-firebase.initializeApp(CFG);const fs=firebase.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=firebase.auth();
+const APP=firebase.initializeApp(CFG,MODE==='aluno'?'aluno':'equipe');const fs=APP.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=APP.auth();
 const FV=firebase.firestore.FieldValue;
 const isDel=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===1&&o.__delete__===true;
 const enc=(o,inArr,del)=>{if(Array.isArray(o)){const a=o.map(x=>enc(x,true,false));return inArr?{__a:a}:a}
