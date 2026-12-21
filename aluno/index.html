@@ -406,11 +406,15 @@ const CFG={apiKey:"AIzaSyDGHSS8ZGUGrEY-9-XUE5QUB1eZc6WoHPc",authDomain:"rex-fit-
 const MODE=window.REX_MODE||'sistema',ALUNO_DOM='@aluno.3rexfit.app';
 firebase.initializeApp(CFG);const fs=firebase.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=firebase.auth();
 const FV=firebase.firestore.FieldValue;
-const conv=o=>{if(Array.isArray(o))return o.map(conv);if(o&&typeof o==='object'&&!(o instanceof Date)){const k=Object.keys(o);if(k.length===1&&k[0]==='__delete__'&&o.__delete__===true)return FV.delete();const r={};k.forEach(x=>r[x]=conv(o[x]));return r}return o};
-const strip=o=>{if(Array.isArray(o))return o.map(strip);if(o&&typeof o==='object'){const r={};Object.keys(o).forEach(x=>{const v=o[x];if(v&&typeof v==='object'&&Object.keys(v).length===1&&v.__delete__===true)return;r[x]=strip(v)});return r}return o};
-const DB={doc:p=>{const r=fs.doc(p);return{set:d=>r.set(strip(d)),update:d=>r.set(conv(d),{merge:true}),delete:()=>r.delete(),get:()=>r.get(),onSnapshot:(f,e)=>r.onSnapshot(f,e)}},
-  collection:p=>({onSnapshot:(f,e)=>fs.collection(p).onSnapshot(f,e)}),
-  query:(p,field,val)=>({onSnapshot:(f,e)=>fs.collection(p).where(field,'==',val).onSnapshot(f,e)})};
+const isDel=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===1&&o.__delete__===true;
+const enc=(o,inArr,del)=>{if(Array.isArray(o)){const a=o.map(x=>enc(x,true,false));return inArr?{__a:a}:a}
+  if(o&&typeof o==='object'&&!(o instanceof Date)){if(isDel(o))return del?FV.delete():undefined;const r={};Object.keys(o).forEach(k=>{const v=enc(o[k],false,del);if(v!==undefined)r[k]=v});return r}return o};
+const dec=o=>{if(Array.isArray(o))return o.map(dec);if(o&&typeof o==='object'&&!(o instanceof Date)){const k=Object.keys(o);if(k.length===1&&k[0]==='__a'&&Array.isArray(o.__a))return o.__a.map(dec);const r={};k.forEach(x=>r[x]=dec(o[x]));return r}return o};
+const wrapDoc=s=>({id:s.id,exists:s.exists,data:()=>s.exists?dec(s.data()):undefined});
+const wrapQ=q=>({empty:q.empty,size:q.size,docs:q.docs.map(wrapDoc)});
+const DB={doc:p=>{const r=fs.doc(p);return{set:d=>r.set(enc(d,false,false)),update:d=>r.set(enc(d,false,true),{merge:true}),delete:()=>r.delete(),get:()=>r.get().then(wrapDoc),onSnapshot:(f,e)=>r.onSnapshot(s=>f(wrapDoc(s)),e)}},
+  collection:p=>({onSnapshot:(f,e)=>fs.collection(p).onSnapshot(q=>f(wrapQ(q)),e)}),
+  query:(p,field,val)=>({onSnapshot:(f,e)=>fs.collection(p).where(field,'==',val).onSnapshot(q=>f(wrapQ(q)),e)})};
 const fileToData=(f,max)=>new Promise((ok,no)=>{if(f.size>max)return no(new Error('grande'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
 const ASSETS={upload:async f=>{if(!/^image\//.test(f.type))throw new Error('Envio de vídeo ainda não disponível na versão hospedada. Use o link do YouTube.');return {id:await fileToData(f,700000)}}};
 const DOWN={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
@@ -465,7 +469,7 @@ function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo
   document.getElementById('im_x').onclick=e=>{e.preventDefault();fechaTela();location.hash=''};
   document.getElementById('im_b').onclick=async()=>{const f=document.getElementById('im_f').files[0],s=document.getElementById('im_s');if(!f)return s.textContent='Escolha o arquivo.';
     let d;try{d=JSON.parse(await f.text())}catch(e){return s.textContent='Arquivo inválido.'}const ps=Object.keys(d.docs||{});let n=0;
-    try{for(let i=0;i<ps.length;i+=400){const b=fs.batch();ps.slice(i,i+400).forEach(p=>b.set(fs.doc(p),d.docs[p]));await b.commit();n+=Math.min(400,ps.length-i);s.textContent='Importados '+n+' de '+ps.length+'…'}
+    try{for(let i=0;i<ps.length;i+=400){const b=fs.batch();ps.slice(i,i+400).forEach(p=>b.set(fs.doc(p),enc(d.docs[p],false,false)));await b.commit();n+=Math.min(400,ps.length-i);s.textContent='Importados '+n+' de '+ps.length+'…'}
       s.style.color='#0a7d32';s.textContent='Pronto! '+n+' registros importados. Toque em Fechar.'}catch(e){s.textContent='Erro: '+(e.code||e.message)}}}
 window.HOST={mode:MODE,fs,auth,DB,
   start:async()=>{if(MODE==='aluno'){const r=await loginAluno();HOST.cid=r.cid}else{await loginEquipe();if(location.hash==='#importar')importador()}return DB},importar:importador,
