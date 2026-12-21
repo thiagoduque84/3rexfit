@@ -96,9 +96,11 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
  <a href="#clientes"><span class="mi">people</span><span>Clientes</span></a>
  <a href="#agenda"><span class="mi">date_range</span><span>Agenda</span></a>
  <a href="#leads"><span class="mi">person_add</span><span>Oportunidades</span></a>
- <div class="navg"><span class="mi">campaign</span><span>Marketing</span></div>
+ <button type="button" class="navg" id="mktb" aria-expanded="false" aria-controls="mkts" onclick="(()=>{const s=document.getElementById('mkts'),o=s.hidden;s.hidden=!o;this.setAttribute('aria-expanded',o);this.querySelector('.car').textContent=o?'expand_less':'expand_more'})()"><span class="mi">campaign</span><span>Marketing</span><span class="mi car">expand_more</span></button>
+ <div id="mkts" hidden>
  <a class="sub" href="#automacoes"><span class="mi">bolt</span><span>Automações</span></a>
  <a class="sub" href="#mensagens"><span class="mi">forum</span><span>Histórico de mensagens</span></a>
+ </div>
  <a href="#financeiro"><span class="mi">local_atm</span><span>Financeiro</span></a>
  <a href="#pay"><span class="mi">credit_card</span><span>3REX Pay</span></a>
  <a href="#treinos"><span class="mi">fitness_center</span><span>Treinos</span></a>
@@ -212,7 +214,7 @@ body.tvm .tot h1{font-size:clamp(30px,4vw,64px)}body.tvm .tot .stp div{font-size
 .ap-push.pv{position:static;box-shadow:0 2px 8px rgb(0 0 0/.15);cursor:default;background:#f3f3f5}
 .ap-bell{position:relative;background:none;border:0;color:#fff;min-height:0;padding:4px;margin-right:8px;cursor:pointer}.ap-bell i{position:absolute;top:-2px;right:-4px;background:#e5287f;color:#fff;font-style:normal;font-size:10px;font-weight:700;border-radius:99px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 3px}
 .ap-msg{display:flex;gap:10px;background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px}.ap-msg .mi{color:var(--blue);flex:none}.ap-msg.un{border-left:4px solid var(--pink)}.ap-msg small{color:var(--mut);font-size:11px}.ap-msg b{display:block}.ap-msg p{margin:2px 0 0;font-size:14px}
-#nav .navg{display:flex;align-items:center;gap:14px;padding:10px 18px 4px;font-size:14px;color:var(--ink);font-weight:500}#nav .navg .mi{color:var(--blue)}#nav a.sub{padding-left:56px;font-size:13.5px}body.mini #nav .navg span:not(.mi){display:none}body.mini #nav a.sub{padding-left:18px}
+#nav .navg{display:flex;align-items:center;gap:14px;padding:10px 18px;font:500 14px/1.4 inherit;color:var(--ink);width:100%;background:none;border:0;cursor:pointer;text-align:left;min-height:44px}#nav .navg:hover{background:var(--pn)}#nav .navg .car{margin-left:auto;color:var(--mut)}#mkts[hidden]{display:none}body.mini #nav .navg .car{display:none}#nav .navg .mi{color:var(--blue)}#nav a.sub{padding-left:56px;font-size:13.5px}body.mini #nav .navg span:not(.mi){display:none}body.mini #nav a.sub{padding-left:18px}
 #aph{display:flex;align-items:center}
 .paybox{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:8px;padding:12px 16px;margin-bottom:16px;box-shadow:0 1px 3px rgb(0 0 0/.08)}.paybox>.mi{color:#00b1ea;font-size:30px}.paybox>div{flex:1}
 .paylk,.paysim{display:grid;gap:6px;background:var(--pn);border-radius:8px;padding:12px}.paylk b{word-break:break-all}.btn.wa2{background:#1fa34a;color:#fff;border-color:#1fa34a}
@@ -229,7 +231,7 @@ body.tvm .tot h1{font-size:clamp(30px,4vw,64px)}body.tvm .tot .stp div{font-size
 .pst{width:46px;min-height:46px;border-radius:12px;border:0;display:grid;place-items:center;align-content:center;flex:none;color:#fff;font:inherit;padding:2px}.pst small{font-size:10px;line-height:1}.pst.g{background:#1fa34a}.pst.r{background:#d32f2f;cursor:pointer}.pst.w{background:#c9ccd3}.pst.man{outline:2px dashed #fff;outline-offset:-5px;cursor:pointer}
 .pro-tip{font-size:12px;color:var(--mut);text-align:center;margin:4px 0 0}
 .pro-cols{display:flex;justify-content:flex-end;gap:10px;font-size:11px;color:var(--mut);padding-right:12px;margin-bottom:-6px}.pro-cols span{width:46px;text-align:center}
-.tapp:not(:empty){display:flex;align-items:center;gap:16px;border-top:1px solid #2a2b31;padding-top:14px;margin-top:12px}.tapq{background:#fff;border-radius:10px;padding:6px;width:clamp(90px,11vw,150px);flex:none}.tapq svg{width:100%;height:auto;display:block}.tapp b{display:block;font-size:clamp(16px,1.6vw,24px)}.tapp span{color:#c9cbd3;font-size:clamp(13px,1.2vw,18px)}
+.tapp:not(:empty){display:flex;align-items:center;gap:16px;position:absolute;right:clamp(16px,2.5vw,40px);bottom:clamp(16px,2.5vw,40px);z-index:1;max-width:min(420px,38vw);background:#16171b;border:1px solid #2a2b31;border-radius:14px;padding:14px}.tapq{background:#fff;border-radius:10px;padding:6px;width:clamp(90px,11vw,150px);flex:none}.tapq svg{width:100%;height:auto;display:block}.tapp b{display:block;font-size:clamp(16px,1.6vw,24px)}.tapp span{color:#c9cbd3;font-size:clamp(13px,1.2vw,18px)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <main id="v"><p class="empty">Carregando o 3REX FIT…</p></main>
@@ -3099,6 +3101,8 @@ function start(d){boot=d||{};if(d?.FF)FF=d.FF;if(d?.ED)ED=d.ED}
 window.claude?.hot?.snapshot(()=>({FF,ED:ED&&JSON.parse(JSON.stringify(ED)),M:M&&JSON.parse(JSON.stringify(M)),vals:M?formVals():{}}));
 const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{});
 
+function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
+addEventListener('hashchange',mktOpen);mktOpen();
 function alunoInit(){const cid=HOST.cid;
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data())};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true}okSnap(s);fill();renderAP()},errSnap);
   [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));
