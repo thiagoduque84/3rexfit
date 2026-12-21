@@ -3095,7 +3095,7 @@ window.claude?.hot?.snapshot(()=>({FF,ED:ED&&JSON.parse(JSON.stringify(ED)),M:M&
 const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{});
 
 function alunoInit(){const cid=HOST.cid;
-  db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists)S.cli={[cid]:deco(s.data())};okSnap(s);fill()},errSnap);
+  db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data())};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true}okSnap(s);fill();renderAP()},errSnap);
   [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg},errSnap);
   subMap('checkins/'+today(),l=>{S.chk=l;fill()});
