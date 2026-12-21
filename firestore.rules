@@ -5,6 +5,7 @@ service cloud.firestore {
     function admin() { return logado() && request.auth.token.email in ['thiagoduque84@gmail.com','box3rex@outlook.com'] && request.auth.token.email_verified == true; }
     function equipe() { return admin() || (logado() && (exists(/databases/$(database)/documents/equipe/$(request.auth.uid)) || (request.auth.token.email_verified == true && exists(/databases/$(database)/documents/equipe/$(request.auth.token.email))))); }
     function aluno() { return logado() && request.auth.token.email.matches('[0-9]{11}@aluno[.]3rexfit[.]app'); }
+    function anon() { return logado() && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
     function cpf() { return request.auth.token.email.split('@')[0]; }
     function meuCli(cid) { return aluno() && get(/databases/$(database)/documents/clientes/$(cid)).data.cpf == cpf(); }
 
@@ -20,12 +21,25 @@ service cloud.firestore {
       match /{sub}/{id} { allow read: if meuCli(cid); }
     }
     match /planos/{id} { allow read: if aluno(); }
-    match /modalidades/{id} { allow read: if aluno(); }
-    match /aulas/{id} { allow read: if aluno(); }
+    match /modalidades/{id} { allow read: if aluno() || anon(); }
+    match /aulas/{id} { allow read: if aluno() || anon(); }
     match /exercicios/{id} { allow read: if aluno(); }
     match /automacoes/{id} { allow read: if aluno(); }
     match /config/{id} { allow read: if aluno(); }
-    match /agenda/{d} { allow read, write: if aluno(); }
+    match /agenda/{d} {
+      allow read, write: if aluno();
+      allow create: if anon() && request.resource.data.keys().hasOnly(['lista']) && request.resource.data.lista.size() == 1;
+      allow update: if anon() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lista'])
+        && request.resource.data.lista.diff(resource.data.lista).addedKeys().size() == 1
+        && request.resource.data.lista.diff(resource.data.lista).changedKeys().size() == 0
+        && request.resource.data.lista.diff(resource.data.lista).removedKeys().size() == 0;
+    }
+    match /leads/{id} {
+      allow create: if anon() && request.resource.data.origem == 'Agendamento online' && request.resource.data.anon == request.auth.uid
+        && request.resource.data.keys().hasOnly(['nome','tel','email','obj','origem','anon','criado','hora','contato','aulas']);
+      allow update: if anon() && resource.data.anon == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aulas','perdido','nome','email','obj']);
+    }
     match /checkins/{d} { allow read, write: if aluno(); }
     match /negados/{d} { allow read, write: if aluno(); }
     match /mensagens/{id} { allow read: if aluno() && resource.data.cpf == cpf(); }
