@@ -259,7 +259,13 @@ body.tvm{background:#0b0b0d}body.tvm main{max-width:none;padding:0;margin:0}
 .ap-pay.bad{background:#fde8ea;color:#8a1022}.ap-pay.bad>.mi{color:#d32f2f}.ap-pay.ok{background:#e3f4e8;color:#1a6b34;cursor:default}.ap-pay.ok>.mi{color:#1fa34a}
 .mpbox{display:grid;gap:8px;background:#fff;color:#111;border-radius:14px;padding:12px;width:100%;max-width:300px}.mpbox small{color:#555;font-size:12px}.mpbox button{min-height:44px;border-radius:10px;border:2px solid #ddd;background:#fff;color:#111;font:inherit;cursor:pointer}.mpbox button.on{border-color:#00b1ea;background:#e6f7fd}
 .fpg{display:grid;gap:6px}.fpg .opt button{flex:1 1 200px;text-align:left}.fpg .opt b{display:block}
-.phone.pro{grid-template-rows:auto auto 1fr}.aj-q{position:relative;margin-bottom:14px;max-width:720px}.aj-q input{width:100%;min-height:52px;font-size:16px;padding-left:46px}.aj-q .mi{position:absolute;left:14px;top:14px;color:var(--mut)}
+.phone.pro{grid-template-rows:auto auto 1fr auto}.phone.pro .ph-n{grid-template-columns:1fr 1fr}
+.sum>div{gap:12px}.sum>div>:last-child:not(:first-child){flex:none;max-width:70%;text-align:right}
+.pro-q{width:100%;min-height:48px;font-size:16px;border-radius:12px}.pro-f{display:flex;gap:8px;flex-wrap:wrap}.pro-f[hidden]{display:none}.pro-f button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;text-transform:none;cursor:pointer}.pro-f button.on{background:#000;color:#fff;border-color:#000}
+.pro-l{display:grid;gap:8px}.pro-l .i{min-width:0}.pro-l .i b,.pro-l .i small{overflow:hidden;text-overflow:ellipsis}.pro-l .tag{flex:none;max-width:112px;white-space:normal;text-align:center;font-size:11px}
+.pro-l .av,.pro-id .av{width:42px;height:42px;border-radius:50%;background:#3a3e44;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none;object-fit:cover}
+.pro-id>div{flex:1;min-width:0}.pro-id .tag{flex:none;max-width:112px;white-space:normal;text-align:center}.ap-card.pro-k{display:grid;gap:8px}.pro-k1{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.pro-k .tag{flex:none}.pro-k .ap-btn{background:var(--blueb);color:#fff;border:0}.ap-btn.pro-o{background:none;border:1px solid var(--line);color:var(--ink)}
+.aj-q{position:relative;margin-bottom:14px;max-width:720px}.aj-q input{width:100%;min-height:52px;font-size:16px;padding-left:46px}.aj-q .mi{position:absolute;left:14px;top:14px;color:var(--mut)}
 .aj-g{columns:2 380px;column-gap:14px}.aj-g .box{break-inside:avoid;margin:0 0 14px}.aj-g h2{display:flex;align-items:center;gap:8px}.aj-g h2 .mi{color:var(--blue)}
 .aj-i{border-top:1px solid var(--line)}.aj-i:first-of-type{border-top:0}.aj-i summary{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;list-style:none;font-weight:500}.aj-i summary::-webkit-details-marker{display:none}.aj-i summary span:first-child{flex:1}.aj-i summary .mi{color:var(--mut)}
 .aj-i[open] summary{color:var(--blue);font-weight:700}.aj-i[open] summary .mi{transform:rotate(180deg)}.aj-i ul{margin:0 0 12px;padding-left:20px;display:grid;gap:8px;line-height:1.5}.aj-i a.ib{display:inline-flex;margin-bottom:14px;text-decoration:none}
@@ -2481,7 +2487,35 @@ function proSub(){PRO.u.forEach(f=>f());PRO.u=[];PRO.ag={};PRO.day=PRO.day||toda
 function proClose(){PRO.u.forEach(f=>f());PRO.u=[]}
 const profs=()=>[...new Set(Object.values(S.aul).map(a=>(a.prof||'').trim()).filter(Boolean))].sort();
 function proAulas(d){const w=new Date(d+'T12:00').getDay();return sorted(S.aul,'hora').filter(([,a])=>(a.dias||[]).map(Number).includes(w)&&!isM(a.mod)&&(!PRO.prof||(a.prof||'').trim()===PRO.prof))}
-function proRender(){const el=$('prc');if(!el)return;const d=PRO.day,ag=PRO.ag[d]||{};
+/* professor também cadastra, vende e renova; excluir cadastro e estornar ficam só no sistema */
+const ePro=()=>window.HOST?.mode==='pro',quemSou=()=>window.HOST?.auth?.currentUser?.email||'';
+function irCli(id){if(ePro()||view==='pro'){PRO.tab='alunos';PRO.cid=id;if(view!=='pro')location.hash='pro';else proRender()}else location.hash='cliente-'+id}
+const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const proAten=c=>{if(parc(c))return false;const s=cStat(c);return s==='venc'||(s==='ativo'&&c.contrato?.fim&&daysTo(c.contrato.fim)<=5)};
+function proLista(){const q=semAc($('paq').value.trim()),dq=dig(q),L=sorted(S.cli).filter(([,c])=>q?semAc(c.nome).includes(q)||(dq.length>2&&(dig(c.cpf).includes(dq)||dig(c.telefone).includes(dq))):PRO.fil!=='aten'||proAten(c));
+  if(!q&&PRO.fil==='aten')L.sort((a,b)=>String(a[1].contrato?.fim).localeCompare(String(b[1].contrato?.fim)));const nA=Object.values(S.cli).filter(proAten).length;
+  $('paf').hidden=!!q;$('paf').innerHTML=[['todos','Todos'],['aten','Vencendo e vencidos ('+nA+')']].map(([k,n])=>`<button data-pf="${k}" class="${PRO.fil===k?'on':''}" aria-pressed="${PRO.fil===k}">${n}</button>`).join('');
+  $('paf').querySelectorAll('button').forEach(b=>b.onclick=()=>{PRO.fil=b.dataset.pf;proLista()});
+  $('pal').innerHTML=(L.slice(0,60).map(([id,c])=>`<button class="pro-cl" data-pc="${esc(id)}">${c.foto?`<img class="av" src="${esc(blobSrc(c.foto))}" alt="">`:`<span class="av">${esc(inic(c.nome))}</span>`}<span class="i"><b>${esc(c.nome)}</b><small>${esc(parc(c)?parc(c):(planosAtivos(c)||'Sem plano ativo'))}</small></span>${parc(c)?'':sit(c)}</button>`).join('')||`<div class="ap-card ap-mut">${q?'Nenhum aluno encontrado.':PRO.fil==='aten'?'Nenhum plano vencido nem vencendo nos próximos 5 dias.':'Nenhum aluno cadastrado.'}</div>`)+(L.length>60?'<p class="pro-tip">Mostrando 60. Use a busca para achar os outros.</p>':'');
+  $('pal').querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{PRO.cid=b.dataset.pc;proRender();$('prc').scrollTop=0})}
+function proAlunos(el){PRO.fil=PRO.fil||'todos';const c=PRO.cid&&S.cli[PRO.cid];
+  if(!c){PRO.cid=null;if(el.dataset.k!=='lista'){el.dataset.k='lista';el.innerHTML=`<div class="ap-hi"><h2>Alunos</h2></div><button class="ap-btn bsv" id="pan"><span class="mi">person_add</span> Novo aluno</button><input id="paq" class="pro-q" type="search" placeholder="Buscar por nome, CPF ou telefone" aria-label="Buscar aluno" autocomplete="off" value="${esc(PRO.q||'')}"><div class="pro-f" id="paf"></div><div class="pro-l" id="pal"></div>`;
+      $('pan').onclick=()=>openModal({kind:'cli'});$('paq').oninput=()=>{PRO.q=$('paq').value;proLista()}}return proLista()}
+  el.dataset.k='ficha';const cid=PRO.cid,pa=parc(c),ks=(c._ks||[]).filter(k=>!k.cancelado&&(kAct(k)||kBlq(k)||k.inicio>today())).sort((a,b)=>b.fim.localeCompare(a.fim)),ult=!ks.length&&(c._ks||[]).filter(k=>!k.cancelado).sort((a,b)=>b.fim.localeCompare(a.fim))[0],v=ult?[ult]:ks;
+  el.innerHTML=`<button class="pro-bk" id="prb"><span class="mi">arrow_back</span> Alunos</button>
+   <div class="ap-card pro-id">${c.foto?`<img class="av" src="${esc(blobSrc(c.foto))}" alt="">`:`<span class="av">${esc(inic(c.nome))}</span>`}<div><b>${esc(c.nome)}</b><small>${esc(fcpf(c.cpf))}${c.telefone?' · '+esc(ftel(c.telefone)):''}</small></div>${pa?'':sit(c)}</div>
+   <h3 class="ap-h">${pa?'Acesso':v.length>1?'Contratos':'Contrato'}</h3>
+   ${pa?`<div class="ap-card"><div><b>${pa}</b><small>Agenda e faz check-in pelo app ${pa}</small></div></div>`:''}
+   ${v.map(k=>{const[s,cl]=kStat(k),n=daysTo(k.fim);return `<div class="ap-card pro-k"><div class="pro-k1"><b>${esc(k.plano)}</b><span class="tag ${cl}">${esc(s)}</span></div><small>${fd(k.inicio)} a ${fd(k.fim)} · ${n>1?'faltam '+n+' dias':n===1?'falta 1 dia':n===0?'vence hoje':'venceu há '+-n+' dia'+(n<-1?'s':'')}</small><button class="ap-btn" data-pren="${esc(k.venda)}"><span class="mi">autorenew</span> Renovar</button></div>`}).join('')||(pa?'':'<div class="ap-card ap-mut">Nenhum contrato ainda.</div>')}
+   <button class="ap-btn bsv" id="pvd"><span class="mi">add_shopping_cart</span> Vender plano</button>
+   <button class="ap-btn pro-o" id="ped"><span class="mi">edit</span> Editar cadastro</button>
+   ${dig(c.telefone).length>=10?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(c.telefone,'Olá, '+pn(c.nome)+'! Aqui é da 3REX.'))}">${WA} WhatsApp</a>`:''}`;
+  $('prb').onclick=()=>{PRO.cid=null;proRender();el.scrollTop=0};$('pvd').onclick=()=>venda(cid);$('ped').onclick=()=>openModal({kind:'cli',arg:cid});
+  el.querySelectorAll('[data-pren]').forEach(b=>b.onclick=()=>renovar(cid,b.dataset.pren))}
+function proRender(){const el=$('prc');if(!el)return;
+  if($('prn')){$('prn').innerHTML=[['aulas','event','Aulas'],['alunos','people','Alunos']].map(([k,ic,n])=>`<button data-pt="${k}" class="${(PRO.tab||'aulas')===k?'on':''}"><span class="mi">${ic}</span>${n}</button>`).join('');
+    $('prn').querySelectorAll('button').forEach(b=>b.onclick=()=>{PRO.tab=b.dataset.pt;PRO.cid=null;PRO.aid=null;PRO.q='';el.dataset.k='';proRender();el.scrollTop=0})}
+  if(PRO.tab==='alunos')return proAlunos(el);el.dataset.k='aulas';const d=PRO.day,ag=PRO.ag[d]||{};
   if(!PRO.aid){const dl=[...Array(7)].map((_,i)=>addD(today(),i));
     el.innerHTML=`<div class="ap-hi"><small>${esc(PRO.prof||'Todas as turmas')}</small><h2>Minhas aulas</h2></div>
     <div class="ap-days">${dl.map(x=>`<button data-pd="${x}" class="${x===d?'on':''}"><small>${x===today()?'Hoje':DIAS[new Date(x+'T12:00').getDay()]}</small><b>${x.slice(8)}</b></button>`).join('')}</div>
@@ -2552,7 +2586,7 @@ const AJ=[
  ['Tirar um relatório','relatorio lista aniversariante abandono frequencia evasao ocupacao planilha',['Abra <b>Relatórios</b> e escolha um.','Ajuste os filtros.','Baixe a planilha ou copie para o Excel.'],'relatorios']]],
 ['Apps e acesso','smartphone',[
  ['Como o aluno entra no app','senha login app aluno entrar acesso instalar cpf primeiro celular',['O aluno abre <b>thiagoduque84.github.io/3rexfit/aluno</b> ou lê o QR do app na TV.','Entra com o <b>CPF</b>. No primeiro acesso, a senha são os 6 números do nascimento (DDMMAA). Exemplo: 05/03/1990 vira 050390.','Para instalar, ele aceita o convite que aparece na tela.','Se não entrar, confira o CPF e o nascimento no cadastro.'],'app'],
- ['Usar o app do professor','pro professor app presenca chamada aulas',['O professor abre <b>thiagoduque84.github.io/3rexfit/pro</b> e entra com o acesso da equipe.','Toca na aula para ver quem agendou e quem já chegou.','Tocar no vermelho marca a presença.'],'pro'],
+ ['Usar o app do professor','pro professor app presenca chamada aulas vender renovar cadastrar',['O professor abre <b>thiagoduque84.github.io/3rexfit/pro</b> e entra com o acesso da equipe.','Toca na aula para ver quem agendou e quem já chegou.','Tocar no vermelho marca a presença.','Na aba <b>Alunos</b>, ele cadastra aluno novo, vende plano e renova contrato.','Excluir cadastro e estornar pagamento só dá para fazer no sistema. O que o professor recebe aparece no <b>Financeiro</b>, com a indicação do app do professor.'],'pro'],
  ['A tela não atualizou ou está sem conexão','erro travou internet conexao atualizar nao abre lento recarregar problema',['Confira a internet.','No computador, aperte <b>Ctrl + F5</b>. No celular, feche o app e abra de novo.','Veja no topo se aparece <b>Online</b>. Seus dados ficam guardados no banco, não no aparelho.'],'']]]
 ];
 const ajN=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/<[^>]+>/g,' ').replace(/[^a-z0-9]+/g,' ').trim(),AJX=new Set('colocar por botar como faco fazer faz para pra que qual quais uma um uns umas dos das de do da no na nos nas em com por o a os as e ou eu ele ela meu minha se ao aos quero preciso posso consigo onde quando sistema aluno alunos cliente clientes dentro coisa tem ter ser esta isso'.split(' '));
@@ -2581,7 +2615,7 @@ wod:()=>hd('WOD','')+`<p class="mut" style="margin-top:-6px">O treino vem sozinh
  <div class="tools"><button id="wp" aria-label="Mês anterior"><span class="mi">chevron_left</span></button><button id="wh">Hoje</button><button id="wn" aria-label="Próximo mês"><span class="mi">chevron_right</span></button><b id="wt" style="font-size:16px"></b></div>
  <div class="g2"><section class="box"><div class="wcal" id="wc"></div></section><section class="box" id="wx"></section></div>`,
 pro:()=>hd('3REX FIT PRO <span class="tag" style="vertical-align:4px">simulação</span>',`<label style="min-width:240px">Ver como professor<select id="prs"><option value="">Todas as turmas</option>${opts(profs().map(p=>[p,p]),PRO.prof)}</select></label>`)+`<p class="mut" style="margin-top:-6px">App do professor: abre a aula e vê quem agendou e quem já chegou. Verde = agendado / chegou; vermelho = agendou e ainda não fez check-in. Tocar no vermelho marca a presença. O nome do professor vem da Grade de horários.</p>
- <div class="phone pro"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}<b class="prot">PRO</b></span></div><div class="ph-b" id="prc"></div></div>`,
+ <div class="phone pro"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}<b class="prot">PRO</b></span></div><div class="ph-b" id="prc"></div><div class="ph-n" id="prn"></div></div>`,
 pay:()=>hd('3REX Pay <span class="tag" style="vertical-align:4px">simulação</span>','<button class="p" id="pyn">+ Nova assinatura</button>')+`<p class="mut" style="margin-top:-6px">Cobrança automática no cartão de crédito, todo mês, no dia do vencimento. Quando a cobrança é aprovada, o contrato renova sozinho e o aluno recebe a notificação. Por enquanto as cobranças são simuladas aqui; depois de hospedado, quem cobra é o Mercado Pago.</p>
  <div class="kp" id="pyk"></div><div class="lds" id="pyf"></div><section class="box"><div id="pyl"></div></section>`,
 automacoes:()=>hd('Automações','<button class="p" id="aun">+ Automação</button>')+`<p class="mut" style="margin-top:-6px">Mensagens que chegam sozinhas como notificação no app do aluno. Escolha o gatilho, o horário e deixe ligada ou desligada. Use {nome}, {plano} e {vencimento} no texto.</p><section class="box"><div id="aul"></div></section>`,
@@ -2829,7 +2863,7 @@ financeiro(){
   const sel=$('fpl'),cur=FF.pl||'';sel.innerHTML='<option value="">Todos</option>'+opts(sorted(S.pla).map(([id,p])=>[id,p.nome]),cur);
   const all=finRows(),tot=all.reduce((s,v)=>s+(+v.valor||0),0),des=all.reduce((s,v)=>s+(+v.desconto||0),0),pl=all.filter(v=>v.tipo==='plano').length;
   $('fk').innerHTML=`<div class="big"><b>${brl(tot)}</b><span>recebido no período</span></div><div><b>${all.length}</b><span>recebimentos</span></div><div><b>${pl}</b><span>planos vendidos</span></div><div><b>${brl(all.length?tot/all.length:0)}</b><span>ticket médio</span></div><div class="r"><b>${brl(des)}</b><span>em descontos</span></div>`;
-  $('fta').innerHTML=`<h2>Recebimentos de ${fd(FF.de)} a ${fd(FF.at)}</h2>`+(all.length?`<table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>Descrição</th><th>Valor</th><th></th></tr></thead><tbody>${all.map((v,i)=>`<tr><td>${fd(v.pagoEm)} <span class="mut">${esc(v.hora)}</span></td><td>${v.cid&&S.cli[v.cid]?`<a href="#cliente-${esc(v.cid)}"><b>${esc(v.nome)}</b></a>`:`<b>${esc(v.nome)}</b>`}</td><td>${esc(v.desc)}${v.fim?`<br><span class="mut">${fd(v.inicio)} a ${fd(v.fim)}</span>`:''}</td><td>${brl(v.valor)}${+v.desconto?`<br><span class="mut">desconto ${brl(v.desconto)}</span>`:''}</td><td><button class="s" data-i="${i}">Comprovante</button></td></tr>`).join('')}</tbody></table>`
+  $('fta').innerHTML=`<h2>Recebimentos de ${fd(FF.de)} a ${fd(FF.at)}</h2>`+(all.length?`<table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>Descrição</th><th>Valor</th><th></th></tr></thead><tbody>${all.map((v,i)=>`<tr><td>${fd(v.pagoEm)} <span class="mut">${esc(v.hora)}</span></td><td>${v.cid&&S.cli[v.cid]?`<a href="#cliente-${esc(v.cid)}"><b>${esc(v.nome)}</b></a>`:`<b>${esc(v.nome)}</b>`}</td><td>${esc(v.desc)}${v.fim?`<br><span class="mut">${fd(v.inicio)} a ${fd(v.fim)}</span>`:''}${v.via==='pro'?`<br><span class="mut">Recebido no app do professor${v.por?' por '+esc(v.por):''}</span>`:''}</td><td>${brl(v.valor)}${+v.desconto?`<br><span class="mut">desconto ${brl(v.desconto)}</span>`:''}</td><td><button class="s" data-i="${i}">Comprovante</button></td></tr>`).join('')}</tbody></table>`
     :'<p class="empty">Nenhum recebimento com esses filtros.</p>');
   $('fta').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const v=all[+b.dataset.i];openModal({kind:'comp',mes:v._m,id:v._id,v})});
 },
@@ -3244,7 +3278,7 @@ function renderModal(){
     <div class="f2"><label>Sexo<select id="m_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],c.sexo||'')}</select></label><label>Origem<select id="m_orig">${opts(ORIG.map(o=>[o,o]),c.origem||'Particular')}</select></label></div>
     <label>Observações<textarea id="m_obs" rows="2">${esc(c.obs)}</textarea></label>
     <p class="mut"><span style="color:var(--pink)">*</span> obrigatório</p>
-    <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
+    <div class="acts">${a&&!ePro()?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
     $('m_cpf').oninput=e=>{const d=dig(e.target.value).slice(0,11);e.target.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
     $('m_ok').onclick=async()=>{
       const nome=val('m_nome'),cpf=dig(val('m_cpf')),tel=dig(val('m_tel')),nasc=val('m_nasc');
@@ -3254,8 +3288,8 @@ function renderModal(){
       if(!nasc)return toast('Preencha a data de nascimento.');
       if(tel.length<10)return toast('Preencha o telefone com DDD.');
       const{_raw,_ks,contrato:_c,...cc0}=c;const id=a||nid(),d={...(c._raw||cc0),nome,cpf,telefone:tel,nascimento:nasc,email:val('m_email'),sexo:val('m_sex'),origem:val('m_orig'),obs:val('m_obs'),criado:c.criado||today()};
-      try{await db.doc('clientes/'+id).set(d);if(!a&&M.lead&&S.lea[M.lead])db.doc('leads/'+M.lead).update({cid:id,matriculado:today()}).catch(()=>{});if(a){toast('Cadastro salvo.');closeModal()}else{toast('Cliente cadastrado.');S.cli[id]=deco(d);location.hash='cliente-'+id;venda(id)}}catch(e){fail(e)}};
-    if(a)twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{if(fPode())db.doc('rostos/'+a).delete().catch(()=>{});closeModal();toast('Cliente excluído.');location.hash='clientes'},fail));
+      try{await db.doc('clientes/'+id).set(d);if(!a&&M.lead&&S.lea[M.lead])db.doc('leads/'+M.lead).update({cid:id,matriculado:today()}).catch(()=>{});if(a){toast('Cadastro salvo.');closeModal()}else{toast('Cliente cadastrado.');S.cli[id]=deco(d);irCli(id);venda(id)}}catch(e){fail(e)}};
+    if($('m_del'))twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{if(fPode())db.doc('rostos/'+a).delete().catch(()=>{});closeModal();toast('Cliente excluído.');location.hash='clientes'},fail));
   }
   else if(k==='assn'){const cands=sorted(S.cli).filter(([cid,c])=>(!c.origem||c.origem==='Particular')&&!(S.ass[cid]&&S.ass[cid].st!=='cancelada'));
     const kv=(id,d)=>M.rr&&$(id)&&$(id).value!==''?$(id).value:d,cid=kv('y_c',M.cid||cands[0]?.[0]||''),c=S.cli[cid],ka=c?(c._ks||[]).filter(k2=>kAct(k2)&&!k2.cancelado).sort((x,y)=>y.fim.localeCompare(x.fim))[0]:null,pid=kv('y_p',ka?.planoId||sorted(S.pla)[0]?.[0]),p=S.pla[pid];
@@ -3363,7 +3397,7 @@ function renderModal(){
     else if(M.step===3){const r=calc(M),per=k==='venda'?r.p?.periodo||'Mensal':'',fim=k==='venda'?addP(M.venc||today(),per):'';
       b.innerHTML=`<h2>Recebimento</h2>${steps(3)}${quem}
       <div class="sum"><div><span>${esc(k==='venda'?r.p?.nome:M.descr)}</span><span>${brl(r.bruto)}</span></div>${r.desc?`<div><span>Desconto</span><span>− ${brl(r.desc)}</span></div>`:''}<div class="t"><span>A receber</span><span>${brl(r.total)}</span></div></div>
-      ${k==='venda'?`<div class="fpg"><span class="mut">Forma de cobrança</span><div class="opt"><button data-fp="manual" class="${M.forma!=='pay'?'on':''}"><b>Cobrança manual</b><small>Recebi agora (Pix, dinheiro ou cartão)</small></button><button data-fp="pay" class="${M.forma==='pay'?'on':''}"><b>3REX Pay</b><small>Cobrança automática no cartão todo mês</small></button></div></div>`:''}
+      ${k==='venda'&&!ePro()?`<div class="fpg"><span class="mut">Forma de cobrança</span><div class="opt"><button data-fp="manual" class="${M.forma!=='pay'?'on':''}"><b>Cobrança manual</b><small>Recebi agora (Pix, dinheiro ou cartão)</small></button><button data-fp="pay" class="${M.forma==='pay'?'on':''}"><b>3REX Pay</b><small>Cobrança automática no cartão todo mês</small></button></div></div>`:''}
       ${k==='venda'&&M.forma==='pay'?`<label class="req">E-mail do aluno para o link de cadastro do cartão<input id="m_pem" type="email" autocomplete="email" value="${esc(M.pem??c.email??'')}" placeholder="email@exemplo.com"></label>
        <p class="mut" style="margin:0">O aluno recebe o link neste e-mail e também vê o aviso "Ative o pagamento automático" no app. O plano começa quando o cartão for cadastrado e a primeira cobrança de <b>${brl(r.total)}</b> for aprovada; depois, cobra todo mês no vencimento.</p>`
       :k==='venda'?`<label>Data de vencimento (início do plano)<input id="m_venc" type="date" value="${esc(M.venc||today())}"></label><p class="mut" id="m_fim">Plano válido até ${fd(fim)}.</p>`:''}
@@ -3381,7 +3415,7 @@ function renderModal(){
         const cid=k==='venda'?a:(M.cid||''),cc=S.cli[cid],id=nid(),vm=today().slice(0,7);
         const v={cid,nome:cc?.nome||String(M.nomeAv).trim(),cpf:cc?.cpf||'',desc:k==='venda'?r.p.nome:M.descr,bruto:r.bruto,desconto:r.desc,valor:r.total,pagoEm:today(),hora:now(),comp:String(Date.now()).slice(-7),tipo:k==='venda'?'plano':'avulso'};
         if(k==='venda'){v.planoId=M.planoId;v.inicio=venc;v.fim=addP(venc,per)}
-        try{await putItems('vendas/'+vm,{[id]:v});
+        v.por=quemSou();if(ePro())v.via='pro';try{await putItems('vendas/'+vm,{[id]:v});
           if(k==='venda'){await storeK(cid,mm=>{mm[id]={planoId:M.planoId,plano:r.p.nome,inicio:v.inicio,fim:v.fim,valor:v.valor,mes:vm}});setTimeout(()=>autoEvento('venda',cid,{plano:r.p.nome,fim:v.fim}),800)}
           toast('Pagamento recebido.');M={kind:'comp',mes:vm,id,v};renderModal()}catch(err){e.target.disabled=false;fail(err)}};
     }
@@ -3390,10 +3424,10 @@ function renderModal(){
   else if(k==='comp'){const v=M.v,txt=recibo(v),tel=S.cli[v.cid]?.telefone;
     b.innerHTML=`<h2>Comprovante</h2>${v.tipo==='plano'&&M.mes===today().slice(0,7)&&v.pagoEm===today()?steps(4):''}
     <div class="rec"><h3>3REX <b>TRAINING CLUB</b></h3>${esc(txt.split('\n').slice(1).join('\n'))}</div>
-    <div class="acts"><button class="l" id="m_es">Estornar</button><button id="m_cp">Copiar texto</button><a class="btn" href="${esc(wa(tel,txt))}" target="_blank" rel="noopener">${WA} Enviar no WhatsApp</a><button class="p" id="m_x">Concluir</button></div>
+    <div class="acts">${ePro()?'':'<button class="l" id="m_es">Estornar</button>'}<button id="m_cp">Copiar texto</button><a class="btn" href="${esc(wa(tel,txt))}" target="_blank" rel="noopener">${WA} Enviar no WhatsApp</a><button class="p" id="m_x">Concluir</button></div>
     ${dig(tel).length>=10?'':'<p class="mut">Sem telefone no cadastro: o WhatsApp vai abrir para você escolher o contato.</p>'}`;
     $('m_cp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Comprovante copiado.')}catch(e){toast('Não foi possível copiar. Selecione o texto e copie.')}};
-    twoStep($('m_es'),async()=>{try{await delItem('vendas/'+M.mes,M.id);const c=S.cli[v.cid];if(c&&c._ks.some(k=>k.venda===M.id))await storeK(v.cid,mm=>{const e=mm[M.id];delete mm[M.id];if(e?.anterior)mm[e.anterior.venda]=e.anterior.k});closeModal();toast('Recebimento estornado.');if(view==='financeiro')loadFin();if(CP)loadHist()}catch(err){fail(err)}},'Confirmar estorno');
+    if($('m_es'))twoStep($('m_es'),async()=>{try{await delItem('vendas/'+M.mes,M.id);const c=S.cli[v.cid];if(c&&c._ks.some(k=>k.venda===M.id))await storeK(v.cid,mm=>{const e=mm[M.id];delete mm[M.id];if(e?.anterior)mm[e.anterior.venda]=e.anterior.k});closeModal();toast('Recebimento estornado.');if(view==='financeiro')loadFin();if(CP)loadHist()}catch(err){fail(err)}},'Confirmar estorno');
   }
   else if(k==='contrato'){const v=M.v,md=M.mode,cur=suspHoje(v)||susFutura(v),canc=!!v.cancelado,enc=!canc&&v.fim<today();
     const box=`<div class="sum"><div><span>Aluno</span><b>${esc(v.nome)}</b></div><div><span>Início</span><b>${fd(v.inicio)}</b></div><div><span>Vencimento</span><b>${fd(v.fim)}</b></div><div><span>Valor pago</span><b>${brl(v.valor)}</b></div>${+v.desconto?`<div><span>Desconto</span><b>${brl(v.desconto)}</b></div>`:''}<div><span>Pago em</span><b>${fd(v.pagoEm)} às ${esc(v.hora)}</b></div><div><span>Comprovante</span><b>nº ${esc(v.comp)}</b></div>${canc?`<div><span>Cancelado em</span><b>${fd(v.cancelado.data)}</b></div>`:''}</div>`;
@@ -3471,7 +3505,7 @@ function renderModal(){
       const dv2=+String(M.dv||'').replace(',','.')||0;let d2=M.dt==='p'?bruto*dv2/100:M.dt==='r'?dv2:0;d2=Math.max(0,Math.min(bruto,Math.round(d2*100)/100));const t2=Math.round((bruto-d2)*100)/100;
       e.target.disabled=true;const id=nid(),vm=today().slice(0,7);
       const v={cid:M.cid,nome:c.nome,cpf:c.cpf||'',desc:kk.plano,bruto,desconto:d2,valor:t2,pagoEm:today(),hora:now(),comp:String(Date.now()).slice(-7),tipo:'plano',planoId:kk.planoId,inicio:ini,fim,renovacao:true,renovaDe:M.kid,log:[{d:today(),h:now(),t:'Renovação: vencimento passou de '+fd(kk.fim)+' para '+fd(fim)+' ('+brl(t2)+').'}]};
-      try{await putItems('vendas/'+vm,{[id]:v});await storeK(M.cid,mm=>{const old={...mm[M.kid]};delete old.anterior;delete mm[M.kid];mm[id]={planoId:kk.planoId,plano:kk.plano,inicio:kk.inicio<ini?kk.inicio:ini,fim,valor:t2,mes:vm,anterior:{venda:M.kid,k:old}}});
+      v.por=quemSou();if(ePro())v.via='pro';try{await putItems('vendas/'+vm,{[id]:v});await storeK(M.cid,mm=>{const old={...mm[M.kid]};delete old.anterior;delete mm[M.kid];mm[id]={planoId:kk.planoId,plano:kk.plano,inicio:kk.inicio<ini?kk.inicio:ini,fim,valor:t2,mes:vm,anterior:{venda:M.kid,k:old}}});
         if(CP)loadHist();autoEvento('renov',M.cid,{plano:kk.plano,fim});toast('Plano renovado até '+fd(fim)+'.');M={kind:'comp',mes:vm,id,v};renderModal()}catch(err){e.target.disabled=false;fail(err)}};
   }
   else if(k==='yt'){const x=exInfo(M.n)||{};
