@@ -136,6 +136,7 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
 .qz-o{display:grid;gap:8px}.qz-o.nn{grid-template-columns:repeat(6,minmax(0,1fr))}
 .qz-o button{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;padding:8px 12px;text-align:left;cursor:pointer}.qz-o.nn button{text-align:center;padding:8px 0;font-weight:700}
 .qz-o button.on{border-color:var(--pink);background:light-dark(#fdeaf3,#3a1a2a);font-weight:700}
+.ap-card.trc{display:grid;gap:8px;border-left:4px solid var(--pink)}.trc p{margin:0;color:var(--mut);line-height:1.45}.trc .ap-sm{width:100%;min-height:46px}
 .qz-p{margin:0 2px 10px;color:var(--mut);font-size:14px;line-height:1.45}.qz-go{width:100%;min-height:50px;font-size:16px;margin:4px 0 12px}.qz-go:disabled{opacity:.45}
 .ap-card.qz-w{display:grid;justify-items:center;text-align:center;gap:8px;padding:28px 18px}.qz-w .mi{font-size:44px;width:44px;color:var(--pink)}.qz-w b{font-size:18px}.qz-w p{margin:0;color:var(--mut);line-height:1.5}
 .an-l{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:6px}.an-l span{display:block;font-size:13px}
@@ -2121,6 +2122,7 @@ function msgsCli(cid){const c=S.cli[cid];if(!c)return[];const ts=agoraTs(),out=[
   Object.entries(S.aut||{}).forEach(([aid,a])=>{if(!a.on||a.gat==='venda'||a.gat==='renov')return;ocorr(a,c).forEach(x=>{const h=a.hora||'08:00';if(x.d+' '+h<=ts)out.push({key:aid+':'+x.key,aid,tit:txtVar(a.tit,c,x.k),txt:txtVar(a.txt,c,x.k),d:x.d,h,gat:a.gat})})});
   Object.entries(S.msg||{}).forEach(([id,m])=>{if(m.para==='cli:'+cid&&m.d>=addD(today(),-60))out.push({key:'m:'+id,tit:m.tit,txt:m.txt,d:m.d,h:m.h,gat:m.gat||'aviso'})});
   if(AP&&AP.cid===cid)Object.entries(AP.treAll||{}).forEach(([id,x])=>{if(!x.auto||tEspera(x))return;const q=new Date(x.lib&&x.libEm?x.libEm:x.liberaEm||x.criado+'T12:00');out.push({key:'tre:'+id+':'+x.criado,tit:'Seu treino está pronto!',txt:'Abra a aba Treinos e escolha a série de hoje. Bom treino!',d:ld(q),h:p2(q.getHours())+':'+p2(q.getMinutes()),gat:'aviso'})});
+  if(AP&&AP.cid===cid){const v=tVenc(AP.treAll);if(v&&tMusc(cid)){const d=addD(v[1].validade,1);if(d+' 08:00'<=ts)out.push({key:'trv:'+v[0]+':'+v[1].validade,tit:'Hora de trocar o treino',txt:'Seu treino completou o prazo. Abra a aba Treinos e toque em Solicitar troca de treino.',d,h:'08:00',gat:'aviso'})}}
   return out.sort((x,y)=>(y.d+y.h).localeCompare(x.d+x.h))}
 async function autoEvento(gat,cid,k){const c=S.cli[cid];if(!c)return;const a=Object.entries(S.aut||{}).find(([,x])=>x.on&&x.gat===gat);if(!a)return;
   if(gat==='venda'&&(c._ks||[]).length>1)return;
@@ -2187,7 +2189,8 @@ const tNivel=r=>r.exp==='nunca'?'a':r.exp==='antes'&&r.niv==='c'?'b':r.niv||'a';
 /* quem precisa do professor antes de o treino aparecer */
 function tConferir(r,idd){const m=[];if((r.dor||[]).some(x=>x!=='nao'))m.push('dor ou lesão');if((r.sau||[]).some(x=>x!=='nao'))m.push('condição de saúde');if(idd===null||idd===undefined)m.push('idade não cadastrada');else if(idd<16)m.push('menor de 16 anos');else if(idd>=60)m.push('60 anos ou mais');return m}
 const tTempo=ex=>Math.round((300+ex.reduce((s,e)=>s+(+e.s)*(40+(+e.i))+60,0))/60);
-function montaTreino(r){const nv=tNivel(r),d=Math.max(1,Math.min(6,+r.dias||3)),dor=(r.dor||[]).filter(x=>'jlo'.includes(x)&&x.length===1),f=r.foco;
+/* ant: exercícios do treino anterior; na troca, os que ainda não foram usados vêm primeiro */
+function montaTreino(r,ant){const nv=tNivel(r),d=Math.max(1,Math.min(6,+r.dias||3)),dor=(r.dor||[]).filter(x=>'jlo'.includes(x)&&x.length===1),f=r.foco;
   const P=nv==='a'?{s:3,r:r.obj==='emag'?'15':'12',i:r.obj==='emag'?45:60}:{emag:{s:3,r:'15',i:45},massa:{s:nv==='c'?4:3,r:'10',i:60},forca:{s:4,r:'6',i:90,ac:1},saude:{s:3,r:'12',i:60}}[r.obj]||{s:3,r:'12',i:60};
   const sup=['costas','peito','ombro','costas','bi','tri','peito','abd','ombro','bi','tri'],inf=['quad','post','glut','quad','pant','glut','post','abd','quad','pant'],
    push=['peito','peito','ombro','tri','peito','ombro','tri','abd','ombro','tri'],pull=['costas','costas','bi','costas','ombro','bi','costas','abd','bi'],
@@ -2199,7 +2202,7 @@ function montaTreino(r){const nv=tNivel(r),d=Math.max(1,Math.min(6,+r.dias||3)),
   else if(d===4)S0=f==='inf'?[inf,push,gl,pull]:f==='sup'?[push,inf,pull,bra]:[push,inf,pull,gl];
   else if(d===5)S0=f==='sup'?[push,inf,pull,gl,bra]:f==='inf'?[inf,push,gl,pull,inf]:[push,inf,pull,gl,bra];
   else S0=f==='inf'?[inf,sup,gl]:[push,inf,pull];
-  const usado={};
+  const usado={};(ant||[]).forEach(n=>usado[n]=1);
   const sess=S0.map((ord,si)=>{const ex=[],ns=new Set();let lista=[...ord];if(S0.length<=2&&f==='inf'&&lista.includes('quad')&&d<=3&&nv==='a')lista=['quad','glut',...lista.filter((g,i)=>!(g==='quad'&&i===0)&&g!=='glut'),'glut'];
     if(S0.length<=2&&f==='sup'&&nv==='a'&&d<=3)lista=['costas','peito','quad','ombro','bi','tri','post',...lista];
     for(const g of [...lista,...lista,'costas','bi','tri','abd','glut','post','pant']){const op=TG[g].filter(([n,l,ev])=>l.includes(nv)&&!ns.has(n)&&!dor.some(x=>ev.includes(x)));if(!op.length)continue;
@@ -2216,21 +2219,32 @@ const tOp=(q,v)=>(TQ.find(x=>x[0]===q)?.[2].find(o=>o[0]===v)||[])[1]||'';
 const tResp=r=>TQ.filter(([k])=>r[k]!==undefined&&r[k]!=='').map(([k,p])=>[p,(Array.isArray(r[k])?r[k]:[r[k]]).map(v=>tOp(k,v)).filter(Boolean).join(', ')]);
 /* o treino automático só aparece para o aluno depois do tempo de espera e, se precisar, da liberação do professor */
 const tEspera=x=>!!x.auto&&!x.lib&&(!!x.conf||(x.liberaEm&&new Date().toISOString()<x.liberaEm));
-const tVis=o=>Object.fromEntries(Object.entries(o||{}).filter(([,x])=>!tEspera(x)));
+const TDIAS=30,tOrd=x=>(x.criado||'')+(x.liberaEm||'');
+const tVis=o=>{const l=Object.entries(o||{}).filter(([,x])=>!tEspera(x)),a=l.filter(([,x])=>x.auto).sort((x,y)=>tOrd(y[1]).localeCompare(tOrd(x[1])))[0];return Object.fromEntries(l.filter(([id,x])=>!x.auto||id===a[0]))};
+const tVal=t=>t.validade?(t.validade<today()?'venceu em ':'válido até ')+fd(t.validade):'';
+/* treino automático vencido: o aluno pode pedir a troca (o atual continua disponível até o novo sair) */
+const tVenc=o=>Object.entries(tVis(o)).find(([,x])=>x.auto&&x.validade&&x.validade<today());
+function trocaBox(){const w=Object.values(AP.treAll||{}).find(tEspera),v=tVenc(AP.treAll);
+  if(w)return `<div class="ap-card trc"><b>Troca de treino solicitada</b><p>${w.conf?'Um professor da 3REX vai conferir o novo treino com você antes de liberar. Fale com ele na sua próxima visita.':'Seu novo treino vai aparecer aqui em breve.'} Enquanto isso, siga com o atual.</p></div>`;
+  if(!v||!tMusc(AP.cid)||!S.cli[AP.cid]?.anam)return '';
+  return `<div class="ap-card trc"><b>Hora de trocar o treino</b><p>Seu treino venceu em ${fd(v[1].validade)}. Conte o que mudou e receba um novo.</p><button class="ap-sm bl" data-troca>Solicitar troca de treino</button></div>`}
+function trocaIni(){const a=S.cli[AP.cid].anam||{},cap=(acesso(AP.cid)||{}).musc||0;AP.q={exp:'atual',niv:tNivel(a),obj:a.obj,foco:a.foco};if(a.dias&&(!cap||+a.dias<=cap))AP.q.dias=a.dias;AP.troca=true}
 const tMin=()=>{const n=S.cfgTre?.min;return Number.isFinite(+n)&&n!==''&&n!==undefined?+n:120};
 const tMusc=cid=>{const a=acesso(cid);return !a||(!a.none&&'musc' in a)};
-function quizHTML(c){const w=Object.values(AP.treAll||{}).find(tEspera);
+function quizHTML(c){const tr=AP.troca,w=!tr&&Object.values(AP.treAll||{}).find(tEspera);
   if(w)return `<div class="ap-card qz-w"><span class="mi">${w.conf?'how_to_reg':'hourglass_top'}</span><b>Recebemos suas respostas!</b><p>${w.conf?'Pelas suas respostas, um professor da 3REX vai conferir o treino com você antes de liberar. Fale com ele na sua próxima visita.':'Seu treino está sendo montado e vai aparecer aqui em breve.'}</p></div>`;
   if(!tMusc(AP.cid))return '<div class="ap-empty"><span class="mi">fitness_center</span>Seu plano atual não inclui musculação. Fale com a recepção se quiser incluir.</div>';
-  const r=AP.q=AP.q||{},cap=(acesso(AP.cid)||{}).musc||0,ps=TQ.filter(([k])=>!(k==='niv'&&r.exp==='nunca')),ok=ps.every(([k])=>Array.isArray(r[k])?r[k].length:r[k]);
-  return `<div class="ap-hi"><small>Você ainda não tem um treino ativo</small><h2>Vamos montar o seu?</h2></div><p class="qz-p">Responda às perguntas abaixo. Leva 1 minuto.</p>
+  const r=AP.q=AP.q||{},cap=(acesso(AP.cid)||{}).musc||0,ps=TQ.filter(([k])=>!(k==='niv'&&r.exp==='nunca')&&!(tr&&k==='exp')),ok=ps.every(([k])=>Array.isArray(r[k])?r[k].length:r[k]);
+  return `${tr?'<button class="ap-link" data-trx>‹ Voltar ao treino atual</button><div class="ap-hi"><small>Solicitar troca de treino</small><h2>O que mudou?</h2></div><p class="qz-p">Já marcamos o que você respondeu da última vez. Mude só o que for diferente agora e responda de novo às duas últimas perguntas, sobre dor e saúde.</p>':'<div class="ap-hi"><small>Você ainda não tem um treino ativo</small><h2>Vamos montar o seu?</h2></div><p class="qz-p">Responda às perguntas abaixo. Leva 1 minuto.</p>'}
   ${ps.map(([k,p,o,mu],i)=>`<div class="ap-card qz"><b>${i+1}. ${esc(p)}</b>${mu?'<small>Pode marcar mais de uma.</small>':''}<div class="qz-o${k==='dias'?' nn':''}">${o.filter(([v])=>k!=='dias'||!cap||+v<=cap).map(([v,tx])=>{const on=mu?(r[k]||[]).includes(v):r[k]===v;return `<button type="button" data-qk="${k}" data-qv="${v}" aria-pressed="${on}" class="${on?'on':''}">${esc(tx)}</button>`}).join('')}</div></div>`).join('')}
-  <button class="ap-sm bl qz-go" id="qz_go" ${ok?'':'disabled'}>Enviar respostas</button><p class="qz-p" style="font-size:12px">Suas respostas sobre saúde ficam só no seu cadastro e a equipe da 3REX usa para cuidar do seu treino.</p>`}
+  <button class="ap-sm bl qz-go" id="qz_go" ${ok?'':'disabled'}>${tr?'Solicitar novo treino':'Enviar respostas'}</button><p class="qz-p" style="font-size:12px">Suas respostas sobre saúde ficam só no seu cadastro e a equipe da 3REX usa para cuidar do seu treino.</p>`}
 function quizBind(){const el=$('apc');el.querySelectorAll('[data-qk]').forEach(b=>b.onclick=()=>{const k=b.dataset.qk,v=b.dataset.qv,r=AP.q;
     if(TQ.find(x=>x[0]===k)[3]){let a=r[k]||[];a=v==='nao'?['nao']:a.includes(v)?a.filter(x=>x!==v):[...a.filter(x=>x!=='nao'),v];r[k]=a}else r[k]=v;if(k==='exp'&&v==='nunca')delete r.niv;renderAP()});
-  const g=$('qz_go');if(g)g.onclick=async()=>{g.disabled=true;const cid=AP.cid,c=S.cli[cid],r={...AP.q},m=tConferir(r,idade(c.nascimento)),x=montaTreino(r),em=new Date();
+  el.querySelectorAll('[data-trx]').forEach(b=>b.onclick=()=>{AP.troca=false;AP.q=null;renderAP()});
+  const g=$('qz_go');if(g)g.onclick=async()=>{g.disabled=true;const cid=AP.cid,c=S.cli[cid],r={...AP.q},m=tConferir(r,idade(c.nascimento)),tr=AP.troca,at=tr&&tVenc(AP.treAll),x=montaTreino(r,at?(at[1].sessoes||[]).flatMap(s=>(s.ex||[]).map(e=>e.n)):[]),em=new Date(),lb=new Date(em.getTime()+tMin()*60000);
+    if(tr&&!at){AP.troca=false;AP.q=null;return renderAP()}
     try{await db.doc('clientes/'+cid).update({anam:{niv:'',...r,visto:false,data:today(),hora:now(),conf:m}});
-      await db.doc('clientes/'+cid+'/treinos/auto').set({...x,auto:true,lib:false,conf:m.length>0,liberaEm:new Date(em.getTime()+tMin()*60000).toISOString(),criado:today(),alterado:today(),validade:addD(today(),60)});AP.q=null;$('apc').scrollTop=0}catch(e){g.disabled=false;fail(e)}}}
+      await db.doc('clientes/'+cid+'/treinos/auto'+(tr?'-'+today():'')).set({...x,auto:true,lib:false,conf:m.length>0,liberaEm:lb.toISOString(),criado:today(),alterado:today(),validade:addD(ld(lb),TDIAS)});AP.q=null;AP.troca=false;AP.tid=null;AP.ses=null;renderAP();$('apc').scrollTop=0}catch(e){g.disabled=false;fail(e)}}}
 /* sistema: respostas do aluno e liberação */
 function anamBox(c){const w=Object.entries(CP.tre).find(([,x])=>tEspera(x)),r=c.anam;if(!r)return '';
   return `<section class="box tr-an"><div class="hd" style="margin:0"><h2 style="margin:0;margin-right:auto">Questionário do aluno</h2>${w?`<span class="tag ${w[1].conf?'at':'pe'}">${w[1].conf?'Conferir antes de liberar':'Libera às '+new Date(w[1].liberaEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(ld(new Date(w[1].liberaEm))===today()?'':' de '+fd(ld(new Date(w[1].liberaEm))).slice(0,5))}</span><button class="p" data-lib="${esc(w[0])}">Liberar treino agora</button>`:''}</div>
@@ -2630,11 +2644,12 @@ financeiro(c){const h=hist(),tot=h?h.reduce((s,v)=>s+(+v.valor||0),0):0;
   $('cpc').innerHTML=`<div class="hd"><h1 style="font-size:17px">Financeiro</h1><button class="p" id="cpa">+ Recebimento avulso</button></div><div class="kp"><div class="big"><b>${brl(tot)}</b><span>total pago (2 anos)</span></div><div><b>${h?h.length:'…'}</b><span>pagamentos</span></div><div><b>${h&&h[0]?fd(h[0].pagoEm):'–'}</b><span>último pagamento</span></div></div>
   <section class="box">${h===null?'<p class="empty">Carregando…</p>':h.length?`<table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th><th></th></tr></thead><tbody>${h.map((v,i)=>`<tr><td>${fd(v.pagoEm)}</td><td>${esc(v.desc)}</td><td>${brl(v.valor)}${+v.desconto?`<br><span class="mut">desconto ${brl(v.desconto)}</span>`:''}</td><td><button class="s" data-i="${i}">Comprovante</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhum pagamento registrado.</p>'}</section>`;
   $('cpa').onclick=()=>openModal({kind:'avulsa',step:1,cid:CP.id});$('cpc').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const v=h[+b.dataset.i];openModal({kind:'comp',mes:v._m,id:v._id,v})})},
-treinos(c){const l=Object.entries(CP.tre).sort((a,b)=>(b[1].criado||'').localeCompare(a[1].criado||''));
-  $('cpc').innerHTML=`<div class="hd"><h1 style="font-size:17px">Treinos</h1><button class="p" id="ctn">+ Treino</button></div>`+anamBox(c)+(l.length?l.map(([id,t])=>`<section class="box tr-s"><div class="hd" style="margin:0"><h2 style="margin:0;margin-right:auto">${esc(t.nome)}</h2><button class="s" data-ed="${esc(id)}">Editar</button><a class="btn o" style="min-height:36px" target="_blank" rel="noopener" href="${esc(wa(c.telefone,treinoTxt(c,t)))}">${WA} Enviar no WhatsApp</a></div>
-   <p class="mut" style="margin:4px 0">${esc(t.tipo||'')}${t.nivel?' · '+esc(t.nivel):''} · desde ${fd(t.criado)}${t.validade?' · válido até '+fd(t.validade):''}</p>
+treinos(c){const vis=tVis(CP.tre),l=Object.entries(CP.tre).sort((a,b)=>tOrd(b[1]).localeCompare(tOrd(a[1])));
+  $('cpc').innerHTML=`<div class="hd"><h1 style="font-size:17px">Treinos</h1><button class="p" id="ctn">+ Treino</button></div>`+anamBox(c)+(l.length?l.map(([id,t])=>`<section class="box tr-s"><div class="hd" style="margin:0"><h2 style="margin:0;margin-right:auto">${esc(t.nome)}</h2>${t.auto&&!tEspera(t)&&!vis[id]?'<span class="tag">Substituído</span>':t.auto&&!tEspera(t)&&t.validade&&t.validade<today()?'<span class="tag at">Vencido</span>':''}<button class="s" data-ed="${esc(id)}">Editar</button><button class="l" data-dt="${esc(id)}">Apagar</button><a class="btn o" style="min-height:36px" target="_blank" rel="noopener" href="${esc(wa(c.telefone,treinoTxt(c,t)))}">${WA} Enviar no WhatsApp</a></div>
+   <p class="mut" style="margin:4px 0">${esc(t.tipo||'')}${t.nivel?' · '+esc(t.nivel):''} · desde ${fd(t.criado)}${t.validade?' · '+tVal(t):''}</p>
    ${(t.sessoes||[]).map(se=>`<h3>Sessão ${esc(se.nome)}</h3><ol>${(se.ex||[]).map(e=>`<li><b>${esc(e.n)}</b> <span class="mut">${esc(e.s||'')}x${esc(e.r||'')}${e.c?' · '+esc(e.c)+' kg':''}${e.i?' · '+esc(e.i)+'s':''}${e.o?' · '+esc(e.o):''}</span></li>`).join('')}</ol>`).join('')}</section>`).join(''):'<section class="box"><p class="empty">Nenhum treino para este aluno. Toque em + Treino para montar a partir de um modelo.</p></section>');
-  $('cpc').querySelectorAll('[data-lib]').forEach(b=>b.onclick=()=>{b.disabled=true;db.doc('clientes/'+CP.id+'/treinos/'+b.dataset.lib).update({lib:true,conf:false,libEm:new Date().toISOString()}).then(()=>db.doc('clientes/'+CP.id).update({anam:{visto:true}})).then(()=>toast('Treino liberado para o aluno.'),fail)});$('ctn').onclick=()=>openModal({kind:'novoTreino'});
+  $('cpc').querySelectorAll('[data-lib]').forEach(b=>b.onclick=()=>{b.disabled=true;const t=CP.tre[b.dataset.lib],pd=t.liberaEm&&t.validade===addD(ld(new Date(t.liberaEm)),TDIAS);db.doc('clientes/'+CP.id+'/treinos/'+b.dataset.lib).update({lib:true,conf:false,libEm:new Date().toISOString(),...(pd?{validade:addD(today(),TDIAS)}:{})}).then(()=>db.doc('clientes/'+CP.id).update({anam:{visto:true}})).then(()=>toast('Treino liberado para o aluno.'),fail)});$('ctn').onclick=()=>openModal({kind:'novoTreino'});
+  $('cpc').querySelectorAll('[data-dt]').forEach(b=>twoStep(b,()=>{const id=b.dataset.dt,cid=CP.id,w=CP.tre[id]&&tEspera(CP.tre[id]);db.doc('clientes/'+cid+'/treinos/'+id).delete().then(()=>w&&S.cli[cid]?.anam?db.doc('clientes/'+cid).update({anam:{visto:true}}):0).then(()=>toast('Treino apagado.'),fail)},'Confirmar: apagar'));
   $('cpc').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{ED={kind:'aluno',id:b.dataset.ed,d:JSON.parse(JSON.stringify(CP.tre[b.dataset.ed])),cur:0};renderCP()})},
 avaliacoes(c){const l=Object.entries(CP.ava).sort((a,b)=>b[1].data.localeCompare(a[1].data));
   $('cpc').innerHTML=`<div class="hd"><h1 style="font-size:17px">Avaliações físicas</h1><button class="p" id="can">+ Avaliação</button></div><section class="box">${l.length?`<table class="stack"><thead><tr><th>Data</th><th>Próxima</th><th>Peso</th><th>IMC</th><th>% gordura</th><th>Cintura</th></tr></thead><tbody>${l.map(([id,a])=>{const r=avRes(a,c);return `<tr class="ck" data-id="${esc(id)}" tabindex="0"><td><b>${fd(a.data)}</b></td><td>${fd(a.proxima)}</td><td>${num(a.peso)} kg</td><td>${num(r.imc)}</td><td>${r.pg===null?'–':num(r.pg)+'%'}</td><td>${a.per?.Cintura?num(a.per.Cintura)+' cm':'–'}</td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Nenhuma avaliação física ainda.</p>'}</section>`;
@@ -2726,12 +2741,12 @@ inicio(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)),prox=minhasAulas()[0]
   <h3 class="ap-h">Próxima aula</h3>${prox?`<div class="ap-card"><div><b>${esc(S.mod[prox.au.mod]?.nome||'Aula')}</b><small>${prox.d===today()?'Hoje':new Date(prox.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'})} · ${esc(prox.au.hora)}${prox.au.fim?' – '+esc(prox.au.fim):''}</small></div><span class="tag ok">Agendada</span></div>`:'<div class="ap-card ap-mut">Nenhuma aula agendada. <button class="ap-link" data-go="agenda">Agendar agora</button></div>'}
   <div class="ap-grid"><button data-go="treinos"><span class="mi">fitness_center</span>Meus treinos</button><button data-go="agenda"><span class="mi">event_available</span>Agendar aula</button><button data-go="avaliacao"><span class="mi">monitor_weight</span>Avaliação</button><button data-go="perfil"><span class="mi">person</span>Meu perfil</button></div>
   ${tr?`<h3 class="ap-h">Seu treino</h3><button class="ap-card ap-tap" data-tr="${esc(Object.keys(AP.tre)[0])}"><div><b>${esc(tr.nome)}</b><small>${(tr.sessoes||[]).length} sessões · ${esc(tr.tipo||'')}</small></div><span class="mi">chevron_right</span></button>`:''}`},
-treinos(c){const ids=Object.keys(AP.tre);if(!ids.length)return quizHTML(c);
+treinos(c){const ids=Object.keys(AP.tre);if(AP.troca&&!tVenc(AP.treAll))AP.troca=false;if(!ids.length||AP.troca)return quizHTML(c);
   if(!AP.tid||!AP.tre[AP.tid])AP.tid=ids.length===1?ids[0]:null;
-  if(!AP.tid)return `<h3 class="ap-h">Meus treinos</h3>`+ids.map(id=>{const t=AP.tre[id];return `<button class="ap-card ap-tap" data-tr="${esc(id)}"><div><b>${esc(t.nome)}</b><small>${(t.sessoes||[]).length} séries${t.validade?' · válido até '+fd(t.validade):''}</small></div><span class="mi">chevron_right</span></button>`}).join('');
+  if(!AP.tid)return trocaBox()+`<h3 class="ap-h">Meus treinos</h3>`+ids.map(id=>{const t=AP.tre[id];return `<button class="ap-card ap-tap" data-tr="${esc(id)}"><div><b>${esc(t.nome)}</b><small>${(t.sessoes||[]).length} séries${t.validade?' · '+tVal(t):''}</small></div><span class="mi">chevron_right</span></button>`}).join('');
   const t=AP.tre[AP.tid],ss=t.sessoes||[];
   if(AP.ses===null||AP.ses===undefined||!ss[AP.ses]){
-    return `${ids.length>1?'<button class="ap-link" data-back>‹ Meus treinos</button>':''}<div class="ap-hi"><small>${esc(t.tipo||'Treino')}${t.validade?' · válido até '+fd(t.validade):''}</small><h2 style="font-size:19px">${esc(t.nome)}</h2></div>
+    return `${ids.length>1?'<button class="ap-link" data-back>‹ Meus treinos</button>':''}<div class="ap-hi"><small>${esc(t.tipo||'Treino')}</small><h2 style="font-size:19px">${esc(t.nome)}</h2>${t.validade?`<span class="tag ${t.validade<today()?'at':'ok'}" style="margin-top:6px;display:inline-block">Treino ${tVal(t)}</span>`:''}</div>${trocaBox()}
     <h3 class="ap-h">Qual série você vai fazer hoje?</h3>
     ${ss.map((s,i)=>{const w=AP.wk[AP.tid+':'+i],nd=w?Object.values(w).filter(x=>x.done).length:0,n=(s.ex||[]).length;
       return `<button class="ap-serie" data-se="${i}"><span class="lt">${esc(s.nome)}</span><span class="tx"><b>Série ${esc(s.nome)}</b><small>${n} exercício${n===1?'':'s'}${nd?` · <span style="color:#1fa34a">${nd} feito${nd>1?'s':''} hoje</span>`:''}</small><small class="ex1">${esc((s.ex||[]).slice(0,3).map(e=>String(e.n).split(' - ')[0]).join(' · '))}${n>3?'…':''}</small></span><span class="mi">chevron_right</span></button>`}).join('')}
@@ -2787,7 +2802,7 @@ const APB={
 wod(){$('apc').querySelectorAll('[data-wdy]').forEach(b=>b.onclick=()=>{AP.wday=b.dataset.wdy;renderAP()});const s=$('apc').querySelector('.ap-days');if(s)s.scrollLeft=s.scrollWidth},
 msgs(c){const l=msgsCli(AP.cid).filter(m=>!c.lidas?.[m.key]);if(l.length){const o={};l.forEach(m=>o[m.key]=true);db.doc('clientes/'+AP.cid).update({lidas:o}).catch(()=>{})}},
 inicio(){const ckb=$('apc').querySelector('[data-ck]');if(ckb)ckb.onclick=ckScan;const pyb=$('apc').querySelector('[data-pay]');if(pyb)pyb.onclick=apCartao;$('apc').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.go;renderAP()});$('apc').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{AP.tab='treinos';AP.tid=b.dataset.tr;AP.ses=null;renderAP()})},
-treinos(){if(!Object.keys(AP.tre).length)return quizBind();const q=s=>$('apc').querySelectorAll(s),W=()=>{const k=AP.tid+':'+AP.ses;return AP.wk[k]=AP.wk[k]||{}},X=i=>{const w=W();return w[i]=w[i]||{sets:[],kg:[]}};
+treinos(){if(!Object.keys(AP.tre).length||AP.troca)return quizBind();$('apc').querySelectorAll('[data-troca]').forEach(b=>b.onclick=()=>{trocaIni();renderAP();$('apc').scrollTop=0});const q=s=>$('apc').querySelectorAll(s),W=()=>{const k=AP.tid+':'+AP.ses;return AP.wk[k]=AP.wk[k]||{}},X=i=>{const w=W();return w[i]=w[i]||{sets:[],kg:[]}};
   const ex=i=>((AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[])[i];
   const fim=i=>{const x=X(i);x.done=true;AP.open=null;const e2=(AP.tre[AP.tid].sessoes[AP.ses].ex||[]);const nx=e2.findIndex((e,k)=>!W()[k]?.done);AP.open=nx>=0?nx:null;renderAP()};
   q('[data-tr]').forEach(b=>b.onclick=()=>{AP.tid=b.dataset.tr;AP.ses=null;renderAP()});q('[data-back]').forEach(b=>b.onclick=()=>{AP.tid=null;renderAP()});
