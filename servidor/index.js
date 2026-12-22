@@ -2,7 +2,7 @@
 const functions = require('@google-cloud/functions-framework');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const { tratarAviso, chaveOk } = require('./nucleo');
+const { tratarAviso, chaveOk, formato } = require('./nucleo');
 initializeApp();
 const db = getFirestore();
 
@@ -42,7 +42,7 @@ functions.http('totalpass', async (req, res) => {
   if (!chaveOk(req.query.k, process.env.WEBHOOK_KEY)) return res.status(403).end();
   try {
     const r = await tratarAviso(req.body, { validar, banco });
-    console.log('totalpass:', r.r);
+    console.log('totalpass:', r.r, '|', formato(req.body));
     res.status(r.http).json({ resultado: r.r });
   } catch (e) { console.error('totalpass: erro', e.code || e.message); res.status(500).end(); }
 });
