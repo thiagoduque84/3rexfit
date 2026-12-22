@@ -323,7 +323,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-
 .ap-th img{width:100%;height:100%;object-fit:cover}.ap-th .pl{position:absolute;inset:auto auto 4px 4px;font-size:18px;width:22px;height:22px;border-radius:50%;background:rgb(0 0 0/.6);display:grid;place-items:center}
 .ap-th .bd{position:absolute;top:3px;right:3px;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#000;font:700 11px/20px Roboto;padding:0 5px}
 .ap-x.ok .ap-th .bd{background:#1fa34a;color:#fff}
-.ap-vp{align-content:center;padding:18px;gap:14px}.ap-vp video{width:100%;max-height:62%;border-radius:12px;background:#000}.ap-vp .vt{font-size:16px;text-align:center;padding:0 20px}
+.ap-vp{align-content:center;padding:18px;gap:14px}.ap-vp video{width:100%;max-height:62%;border-radius:12px;background:#000}.ap-rt.ap-vp{border-radius:inherit}.ap-rt.ap-vp .vt{position:static;display:block;font:700 18px/1.35 Roboto;text-align:center;padding:0 20px}.ytb{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;display:block}.ap-vp .ytl{color:#fff;font-size:14px;padding:12px;text-decoration:underline}
 .ap-vp .vx{position:absolute;top:14px;right:14px;width:40px;height:40px;min-height:0;border-radius:50%;border:0;background:#fff;color:#000;padding:0;display:grid;place-items:center}
 .exr{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.exr:first-of-type{border-top:0}
 .exr .n{flex:1 1 220px}.exr .n b{display:block;font-size:14.5px}.exr .n small{display:block;margin-top:2px}
@@ -603,6 +603,8 @@ async function getMonths(ms){const out={};await Promise.all(ms.map(async m=>{if(
 const flat=byM=>Object.entries(byM).flatMap(([m,l])=>Object.entries(l).map(([id,v])=>({...v,_id:id,_m:m})));
 const exKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,150)||'x';
 const exInfo=n=>S.exs[exKey(n)]||null;
+/* na versão hospedada o vídeo toca dentro do app; no Claude só dá para abrir o link */
+const ytBox=(u,n)=>{const i=ytId(u);return window.HOST&&i?`<iframe class="ytb" src="https://www.youtube-nocookie.com/embed/${i}?autoplay=1&mute=1&playsinline=1&rel=0" title="Vídeo: ${esc(n)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`:''};
 const ytId=u=>{const m=String(u||'').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null};
 function allExNames(){const s=new Map();Object.values(S.mdl).forEach(t=>(t.sessoes||[]).forEach(se=>(se.ex||[]).forEach(e=>{if(e.n)s.set(exKey(e.n),e.n)})));Object.entries(S.exs).forEach(([k,x])=>s.set(k,x.nome||k));return [...s.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'))}
 async function exVideoUp(nome,f){if(!f)return;if(!/^video\//.test(f.type))return toast('Escolha um arquivo de vídeo.');if(f.size>32*1024*1024)return toast('Vídeo muito grande (máx. 32 MB). Use um vídeo curto, de até 15 segundos.');
@@ -2796,7 +2798,7 @@ function restTimer(sec,txt){stopRT();beep(660,.05);const el=document.createEleme
   const tick=()=>{const left=Math.max(0,Math.round((end-Date.now())/1000));$('rtt').textContent=Math.floor(left/60)+':'+p2(left%60);$('rtc').style.strokeDashoffset=String(327*(1-left/tot));if(left<=3&&left>0&&left!==RT.last){RT.last=left;beep(880,.08)}if(left<=0){beep(1200,.5);stopRT()}};
   RT={el,iv:setInterval(tick,250),last:null};tick();$('rtp').onclick=()=>{end+=15000;tot+=15};$('rts').onclick=stopRT}
 function exPlayer(n){const x=exInfo(n)||{};const el=document.createElement('div');el.className='ap-rt ap-vp';
-  el.innerHTML=`<button class="vx" aria-label="Fechar"><span class="mi">close</span></button><b class="vt"></b>${x.video?`<video src="${esc(blobSrc(x.video))}" autoplay muted loop playsinline controls></video>`:''}${x.yt?`<a class="ap-btn" style="background:#e5287f;color:#fff;padding:0 18px" href="${esc(x.yt)}" target="_blank" rel="noopener"><span class="mi">smart_display</span> ${x.video?'Ver também no YouTube':'Abrir vídeo no YouTube'}</a>`:''}`;
+  el.innerHTML=`<button class="vx" aria-label="Fechar"><span class="mi">close</span></button><b class="vt"></b>${x.video?`<video src="${esc(blobSrc(x.video))}" autoplay muted loop playsinline controls></video>`:''}${x.yt&&!x.video?ytBox(x.yt,n):''}${x.yt&&window.HOST?`<a class="ytl" href="${esc(x.yt)}" target="_blank" rel="noopener">Não abriu? Ver no YouTube</a>`:x.yt?`<a class="ap-btn" style="background:#e5287f;color:#fff;padding:0 18px" href="${esc(x.yt)}" target="_blank" rel="noopener"><span class="mi">smart_display</span> ${x.video?'Ver também no YouTube':'Abrir vídeo no YouTube'}</a>`:''}`;
   el.querySelector('.vt').textContent=n;el.querySelector('.vx').onclick=()=>el.remove();el.onclick=e=>{if(e.target===el)el.remove()};document.querySelector('.phone')?.appendChild(el)}
 function stopRT(){if(RT){clearInterval(RT.iv);RT.el.remove();RT=null}}
 const APB={
@@ -3132,7 +3134,7 @@ function renderModal(){
   }
   else if(k==='exv'){const x=exInfo(M.n)||{};
     b.innerHTML=`<h2>${esc(M.n)}</h2>${x.video?`<video src="${esc(blobSrc(x.video))}" controls autoplay muted loop playsinline style="width:100%;border-radius:8px;background:#000;max-height:60vh"></video>`:''}
-    ${x.yt?`<a class="btn" style="background:#e5287f" href="${esc(x.yt)}" target="_blank" rel="noopener"><span class="mi">smart_display</span> Abrir no YouTube</a>`:''}
+    ${x.yt&&!x.video?ytBox(x.yt,M.n):''}${x.yt?`<a class="btn" style="background:#e5287f" href="${esc(x.yt)}" target="_blank" rel="noopener"><span class="mi">smart_display</span> Abrir no YouTube</a>`:''}
     <div class="acts">${x.video?'<button class="l" id="v_rm">Remover vídeo</button>':''}<button class="p" id="m_x">Fechar</button></div>`;
     if($('v_rm'))twoStep($('v_rm'),async()=>{const k2=exKey(M.n);const{video,...r2}=S.exs[k2]||{};try{await db.doc('exercicios/'+k2).set(r2);closeModal();toast('Vídeo removido.')}catch(e){fail(e)}},'Confirmar');
   }
