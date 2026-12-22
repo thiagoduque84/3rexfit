@@ -275,6 +275,7 @@ body.tvm{background:#0b0b0d}body.tvm main{max-width:none;padding:0;margin:0}
 .in-au.k-cross{--c:#1c3d8f}.in-au.k-hyrox{--c:#d81b73}.in-au.k-pilates{--c:#1b7f3b}
 .in-sg{display:flex;background:var(--pn);border-radius:10px;padding:3px;gap:3px}.in-sg button{flex:1;min-height:40px;border:0;border-radius:8px;background:none;color:var(--mut);font:500 14px Roboto,sans-serif;text-transform:none;cursor:pointer}.in-sg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
 .in-tt{margin:12px 0 4px;color:var(--mut)}.in-tt b{color:var(--ink);font-size:18px}.in-gr{display:flex;gap:8px;height:170px;align-items:stretch}.in-gr>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}.in-gr span{font-size:12px;font-weight:600;margin-bottom:4px;white-space:nowrap}.in-gr i{width:100%;max-width:44px;background:#9fb3e3;border-radius:6px 6px 0 0;flex:0 1 auto}.in-gr small{font-size:12px;color:var(--mut);border-top:1px solid var(--line);width:100%;text-align:center;padding-top:6px}.in-gr .h i{background:var(--blueb)}.in-gr .h small{color:var(--ink);font-weight:700}
+.ib.xc,.ap-btn.pro-o.xc{color:#b3261e}.xc .mi{color:inherit}.xc-ok{background:#1b1c20;color:#fff;border-color:#1b1c20;display:inline-flex;align-items:center;gap:6px}.xc-av{display:flex;gap:10px;align-items:flex-start;background:#fff1de;color:#7a4300;border-radius:10px;padding:12px}
 .pro-q{width:100%;min-height:48px;font-size:16px;border-radius:12px}.pro-f{display:flex;gap:8px;flex-wrap:wrap}.pro-f[hidden]{display:none}.pro-f button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;text-transform:none;cursor:pointer}.pro-f button.on{background:#000;color:#fff;border-color:#000}
 .pro-l{display:grid;gap:8px}.pro-l .i{min-width:0}.pro-l .i b,.pro-l .i small{overflow:hidden;text-overflow:ellipsis}.pro-l .tag{flex:none;max-width:112px;white-space:normal;text-align:center;font-size:11px}
 .pro-l .av,.pro-id .av{width:42px;height:42px;border-radius:50%;background:#3a3e44;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none;object-fit:cover}
@@ -2503,6 +2504,14 @@ const profs=()=>[...new Set(Object.values(S.aul).map(a=>(a.prof||'').trim()).fil
 function proAulas(d){const w=new Date(d+'T12:00').getDay();return sorted(S.aul,'hora').filter(([,a])=>(a.dias||[]).map(Number).includes(w)&&!isM(a.mod)&&(!PRO.prof||(a.prof||'').trim()===PRO.prof))}
 /* atendimento pelo celular: mesmo acesso e mesmas funções do sistema (3REX Pay fica de fora enquanto for simulação) */
 const ePro=()=>window.HOST?.mode==='pro';
+/* apaga tudo o que é do aluno; o cadastro sai por último, para poder tentar de novo se a internet cair no meio */
+async function excluirCli(id){
+  const ds=[...Array(15)].map((_,i)=>addD(today(),i)),ag=await docsLista('agenda',ds);
+  for(const d of ds)for(const [k,x] of Object.entries(ag[d]||{})){if(x?.cid!==id||x.pres)continue;if(x.tp)await db.doc('tpFila/'+x.tp).set({feito:'',nome:'',dia:d,em:today(),por:window.HOST?.auth?.currentUser?.email||''});await delItem('agenda/'+d,k)}
+  if(window.HOST?.fs)for(const s of ['treinos','avaliacoes']){const q=await HOST.fs.collection('clientes/'+id+'/'+s).get();for(const x of q.docs)await HOST.fs.doc('clientes/'+id+'/'+s+'/'+x.id).delete()}
+  if(S.ass[id])await db.doc('assinaturas/'+id).delete();
+  if(fPode())await db.doc('rostos/'+id).delete();
+  await db.doc('clientes/'+id).delete()}
 function irCli(id){if(ePro()||view==='pro'){PRO.tab='alunos';PRO.cid=id;if(view!=='pro')location.hash='pro';else proRender()}else location.hash='cliente-'+id}
 const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const proAten=c=>{if(parc(c))return false;const s=cStat(c);return s==='venc'||(s==='ativo'&&c.contrato?.fim&&daysTo(c.contrato.fim)<=5)};
@@ -2523,8 +2532,9 @@ function proAlunos(el){PRO.fil=PRO.fil||'todos';const c=PRO.cid&&S.cli[PRO.cid];
    ${v.map(k=>{const[s,cl]=kStat(k),n=daysTo(k.fim);return `<div class="ap-card pro-k"><div class="pro-k1"><b>${esc(k.plano)}</b><span class="tag ${cl}">${esc(s)}</span></div><small>${fd(k.inicio)} a ${fd(k.fim)} · ${n>1?'faltam '+n+' dias':n===1?'falta 1 dia':n===0?'vence hoje':'venceu há '+-n+' dia'+(n<-1?'s':'')}</small><button class="ap-btn" data-pren="${esc(k.venda)}"><span class="mi">autorenew</span> Renovar</button></div>`}).join('')||(pa?'':'<div class="ap-card ap-mut">Nenhum contrato ainda.</div>')}
    <button class="ap-btn bsv" id="pvd"><span class="mi">add_shopping_cart</span> Vender plano</button>
    <button class="ap-btn pro-o" id="ped"><span class="mi">edit</span> Editar cadastro</button>
+   <button class="ap-btn pro-o xc" id="pxc"><span class="mi">delete</span> Excluir cadastro</button>
    ${dig(c.telefone).length>=10?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(c.telefone,'Olá, '+pn(c.nome)+'! Aqui é da 3REX.'))}">${WA} WhatsApp</a>`:''}`;
-  $('prb').onclick=()=>{PRO.cid=null;proRender();el.scrollTop=0};$('pvd').onclick=()=>venda(cid);$('ped').onclick=()=>openModal({kind:'cli',arg:cid});
+  $('prb').onclick=()=>{PRO.cid=null;proRender();el.scrollTop=0};$('pvd').onclick=()=>venda(cid);$('pxc').onclick=()=>openModal({kind:'excli',arg:cid});$('ped').onclick=()=>openModal({kind:'cli',arg:cid});
   el.querySelectorAll('[data-pren]').forEach(b=>b.onclick=()=>renovar(cid,b.dataset.pren))}
 function proRender(){const el=$('prc');if(!el)return;
   if($('prn')){$('prn').innerHTML=[['aulas','event','Aulas'],['alunos','people','Alunos']].map(([k,ic,n])=>`<button data-pt="${k}" class="${(PRO.tab||'aulas')===k?'on':''}"><span class="mi">${ic}</span>${n}</button>`).join('');
@@ -2563,7 +2573,7 @@ const AJ=[
  ['Cadastrar um aluno novo','matricular matricula cadastro novo cliente aluno registrar incluir adicionar',['Abra <b>Clientes</b> e toque em <b>+ Novo cliente</b>.','Preencha nome, CPF, data de nascimento e telefone. O aluno usa o CPF e o nascimento para entrar no app.','Em <b>Origem</b>, escolha Particular, Wellhub ou TotalPass.','Toque em <b>Cadastrar e vender plano</b>. Para aluno particular, a venda do plano abre em seguida.'],'clientes'],
  ['Corrigir os dados ou trocar a foto do aluno','colocar editar alterar mudar telefone email nome cpf nascimento foto cadastro origem',['Abra <b>Clientes</b> e toque no nome do aluno.','Para corrigir os dados, toque em <b>Cadastro</b>, altere e toque em <b>Salvar</b>.','Para trocar a foto, toque no <b>+</b> rosa em cima da foto.'],'clientes'],
  ['Entender as cores do aluno','situacao ativo vencido suspenso inativo bolinha cor verde vermelho status',['<b>Ativo</b>: plano em dia.','<b>Vencido</b>: o plano acabou e o check-in fica bloqueado até renovar.','<b>Suspenso</b>: o plano está parado por um tempo.','<b>Inativo</b>: não tem plano.','Em <b>Clientes</b>, use o filtro ao lado da busca para ver só um grupo.'],'clientes'],
- ['Excluir (apagar) um cadastro','apagar deletar remover excluir cliente aluno',['Abra a ficha do aluno e toque em <b>Cadastro</b>.','Toque em <b>Excluir</b> e confirme.','<b>Atenção:</b> não dá para desfazer. Se o aluno só parou de treinar, deixe o cadastro: ele fica como inativo e pode voltar depois.'],'clientes']]],
+ ['Excluir (apagar) um cadastro','apagar deletar remover excluir cliente aluno',['Abra a ficha do aluno e toque em <b>Excluir</b>.','Leia o que será apagado e toque em <b>Excluir de vez</b>.','Os recebimentos continuam no Financeiro.','<b>Atenção:</b> não dá para desfazer. Se o aluno só parou de treinar, deixe o cadastro: ele fica como inativo e pode voltar depois.'],'clientes']]],
 ['Planos e contratos','content_paste',[
  ['Vender um plano','venda vender contratar plano matricula desconto pagamento receber',['Abra a ficha do aluno e toque em <b>Novo plano</b>.','Escolha o plano e toque em <b>Continuar</b>.','Coloque o desconto, se tiver, e confirme o recebimento.','No fim, envie o comprovante pelo WhatsApp ou copie o texto.'],'clientes'],
  ['Renovar um plano','renovacao renovar mensalidade pagar vencimento vencido bloqueado mes',['Abra a ficha do aluno e toque em <b>Renovar</b>.','Confira a nova vigência e o valor. Se precisar, coloque um desconto.','Toque em <b>Renovar e confirmar recebimento</b>. O contrato continua o mesmo, com a data nova.'],'clientes'],
@@ -2968,9 +2978,9 @@ function renderCP(){
   const c=S.cli[CP.id];if(!c){$('cph').innerHTML='<p class="empty">Cliente não encontrado.</p>';$('ctb').innerHTML=$('cpc').innerHTML='';return}
   const ida=idade(c.nascimento);
   $('cph').innerHTML=`<div class="ph"><div class="avw" id="avw" style="--sc:${DOT[cStat(c)][0]}" title="${DOT[cStat(c)][1]}"><div class="av">${c.foto?`<img src="${esc(blobSrc(c.foto))}" alt="Foto de ${esc(c.nome)}">`:esc(inic(c.nome))}</div><button class="avp" id="avf" title="${c.foto?'Trocar foto':'Adicionar foto'}" aria-label="${c.foto?'Trocar foto':'Adicionar foto'}"><span class="mi">add</span></button></div><div><h1>${dot(c)}${esc(c.nome)} ${sit(c)}</h1><span class="mut">${ida!==null?ida+' anos':''}${c.sexo?', '+esc(c.sexo):''}${c.origem&&c.origem!=='Particular'?' · '+esc(c.origem):''}</span>
-   <div class="acts"><button class="ib pr" id="cpe"><span class="mi">edit</span>Cadastro</button><a class="wab" href="${esc(wa(c.telefone,''))}" target="_blank" rel="noopener" aria-label="Conversar no WhatsApp" title="Conversar no WhatsApp">${WA}</a>${c._ks.some(k=>!k.cancelado)?'<button class="ib ren" id="cpr"><span class="mi">autorenew</span>Renovar</button>':''}<button class="ib" id="cpv"><span class="mi">add</span>Novo plano</button></div></div></div>`;
+   <div class="acts"><button class="ib pr" id="cpe"><span class="mi">edit</span>Cadastro</button><a class="wab" href="${esc(wa(c.telefone,''))}" target="_blank" rel="noopener" aria-label="Conversar no WhatsApp" title="Conversar no WhatsApp">${WA}</a>${c._ks.some(k=>!k.cancelado)?'<button class="ib ren" id="cpr"><span class="mi">autorenew</span>Renovar</button>':''}<button class="ib" id="cpv"><span class="mi">add</span>Novo plano</button><button class="ib xc" id="cpx"><span class="mi">delete</span>Excluir</button></div></div></div>`;
   $('avf').onclick=()=>openModal({kind:'fsrc',cid:CP.id});
-  $('cpe').onclick=()=>openModal({kind:'cli',arg:CP.id});$('cpv').onclick=()=>venda(CP.id);if($('cpr'))$('cpr').onclick=()=>renovar(CP.id);
+  $('cpx').onclick=()=>openModal({kind:'excli',arg:CP.id});$('cpe').onclick=()=>openModal({kind:'cli',arg:CP.id});$('cpv').onclick=()=>venda(CP.id);if($('cpr'))$('cpr').onclick=()=>renovar(CP.id);
   $('ctb').innerHTML=TABS.map(([k,t])=>`<button role="tab" data-t="${k}" class="${CP.tab===k?'on':''}">${t}</button>`).join('');
   $('ctb').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(CP.tab==='treinos'&&!trLivre())return;if(CP.avEd?.sujo)return toast('Salve ou cancele a avaliação primeiro.');CP.avEd=null;CP.tab=b.dataset.t;ED=null;trR()});
   if(CP.tab==='treinos'&&ED&&ED.kind==='aluno'){if(!$('ted'))$('cpc').innerHTML='<div id="ted"></div>',renderEd($('ted'));return}
@@ -3326,6 +3336,12 @@ const steps=n=>`<div class="steps">${['Plano','Desconto','Recebimento','Comprova
 
 function renderModal(){
   const b=$('mb'),k=M.kind,a=M.arg;M.live=false;b.style.width='';
+  if(k==='excli'){const id=M.arg,c=S.cli[id];if(!c)return closeModal();const at=c._ks.filter(x=>!x.cancelado&&x.fim>=today());
+    b.innerHTML=`<h2>Excluir cadastro</h2><p><b>${esc(c.nome)}</b></p>${at.length?`<p class="xc-av"><span class="mi">warning</span><span>Este aluno tem plano em dia: <b>${esc(at.map(x=>x.plano).join(' + '))}</b>, até ${fd(at.reduce((m,x)=>x.fim>m?x.fim:m,''))}.</span></p>`:''}
+     <p><b>Será apagado:</b> cadastro, foto, contratos, treinos, avaliações, rosto e aulas agendadas daqui para a frente.</p><p><b>Continua guardado:</b> os recebimentos no Financeiro e os check-ins que já aconteceram.</p><p class="mut">Não dá para desfazer. Se ele só parou de treinar, pode deixar o cadastro: ele fica como inativo.</p>
+     <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="xc-ok" id="m_xc"><span class="mi">delete</span>Excluir de vez</button></div>`;
+    $('m_x').onclick=closeModal;$('m_xc').onclick=async()=>{const bt=$('m_xc');bt.disabled=$('m_x').disabled=true;bt.textContent='Excluindo...';
+      try{await excluirCli(id);closeModal();toast('Cadastro excluído.');if(view==='pro'){PRO.cid=null;proRender()}else location.hash='clientes'}catch(e){closeModal();fail(e)}};return}
   if(k==='cli'){const L=M.lead&&S.lea[M.lead],c=S.cli[a]||(L?{origem:'Particular',nome:L.nome,telefone:L.tel,email:L.email,obs:L.obj?'Objetivo: '+L.obj:''}:{origem:'Particular'});
     b.innerHTML=`<h2>${a?'Editar cadastro':'Novo cliente'}</h2>
     <label class="req">Nome completo<input id="m_nome" value="${esc(c.nome)}" autocomplete="off"></label>
@@ -3345,7 +3361,7 @@ function renderModal(){
       if(tel.length<10)return toast('Preencha o telefone com DDD.');
       const{_raw,_ks,contrato:_c,...cc0}=c;const id=a||nid(),d={...(c._raw||cc0),nome,cpf,telefone:tel,nascimento:nasc,email:val('m_email'),sexo:val('m_sex'),origem:val('m_orig'),obs:val('m_obs'),criado:c.criado||today()};
       try{await db.doc('clientes/'+id).set(d);if(!a&&M.lead&&S.lea[M.lead])db.doc('leads/'+M.lead).update({cid:id,matriculado:today()}).catch(()=>{});if(a){toast('Cadastro salvo.');closeModal()}else{toast('Cliente cadastrado.');S.cli[id]=deco(d);irCli(id);venda(id)}}catch(e){fail(e)}};
-    if($('m_del'))twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{if(fPode())db.doc('rostos/'+a).delete().catch(()=>{});closeModal();toast('Cliente excluído.');if(view==='pro'){PRO.cid=null;proRender()}else location.hash='clientes'},fail));
+    if($('m_del'))$('m_del').onclick=()=>openModal({kind:'excli',arg:a});
   }
   else if(k==='assn'){const cands=sorted(S.cli).filter(([cid,c])=>(!c.origem||c.origem==='Particular')&&!(S.ass[cid]&&S.ass[cid].st!=='cancelada'));
     const kv=(id,d)=>M.rr&&$(id)&&$(id).value!==''?$(id).value:d,cid=kv('y_c',M.cid||cands[0]?.[0]||''),c=S.cli[cid],ka=c?(c._ks||[]).filter(k2=>kAct(k2)&&!k2.cancelado).sort((x,y)=>y.fim.localeCompare(x.fim))[0]:null,pid=kv('y_p',ka?.planoId||sorted(S.pla)[0]?.[0]),p=S.pla[pid];
