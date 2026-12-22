@@ -7,6 +7,7 @@ const reservas = require('./reservas');
 initializeApp();
 const db = getFirestore();
 const { WEBHOOK_KEY, TP_PARCEIRO, TP_UNIDADE } = process.env;
+const EU = 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpass', dormir = ms => new Promise(f => setTimeout(f, ms));
 /* Reservas so ligam depois do reservas.sh, que guarda as duas chaves no servidor. */
 const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ teste: TP_UNIDADE.startsWith('tp_sbx_'), db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
 
@@ -53,13 +54,25 @@ functions.http('totalpass', async (req, resp) => {
     const acao = req.query.a;
     if (acao === 'sync' || acao === 'ligar') {
       if (!res) return resp.status(200).json({ ok: false, r: 'reservas ainda nao ligadas' });
-      const z = acao === 'ligar' ? await res.ligar('https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpass?k=' + WEBHOOK_KEY) : await res.sincronizar();
+      const z = acao === 'ligar' ? await res.ligar(EU + '?k=' + WEBHOOK_KEY) : await res.sincronizar();
       console.log('totalpass reservas:', JSON.stringify(z)); return resp.status(200).json(z);
     }
     const rs = [req.body, req.body?.data, req.body?.booking].find(x => x && typeof x === 'object' && x.slot);
     if (rs) {
-      const z = res ? await res.reserva(rs) : 'reservas nao ligadas';
-      console.log('totalpass reserva:', z, '| status', String(rs.slot.status).slice(0, 20), '|', formato(req.body)); return resp.status(200).json({ resultado: z });
+      const tratar = async quando => {
+        const z = res ? await res.reserva(rs) : 'reservas nao ligadas';
+        console.log('totalpass reserva:', z, '| status', String(rs.slot.status).slice(0, 20), '|', quando, '|', formato(req.body)); return z;
+      };
+      /* A TotalPass so espera a confirmacao depois do nosso "recebi". Por isso o servidor responde na hora e
+         chama a si mesmo para tratar a reserva em seguida (depois da resposta, a nuvem pausa este pedido). */
+      if (acao === 'depois') {
+        await dormir(2000); const z = await tratar('depois da resposta');
+        if (z.startsWith('teste do portal')) { await dormir(4000); await res.reserva(rs); }
+        return resp.status(200).json({ resultado: z });
+      }
+      const chamada = fetch(EU + '?a=depois', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-chave': WEBHOOK_KEY }, body: JSON.stringify(req.body) }).then(r => r.ok, () => false);
+      const foi = await Promise.race([chamada, dormir(700).then(() => true)]);
+      return resp.status(200).json({ resultado: foi ? 'recebido' : await tratar('na hora') });
     }
     const r = await tratarAviso(req.body, { validar, banco });
     console.log('totalpass:', r.r, '|', formato(req.body));

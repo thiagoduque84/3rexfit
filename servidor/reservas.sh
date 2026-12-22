@@ -20,7 +20,7 @@ D="$(mktemp -d)"; git clone -q --depth 1 https://github.com/thiagoduque84/3rexfi
 echo "1/3 Atualizando o servidor (uns 3 minutos, nao feche)..."
 gcloud services enable cloudscheduler.googleapis.com --project "$PROJ" --quiet </dev/null
 gcloud functions deploy totalpass --gen2 --project "$PROJ" --region "$REG" --runtime nodejs22 --source "$D/servidor" --entry-point totalpass \
-  --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 3 \
+  --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 6 \
   --update-env-vars "^@@^TP_PARCEIRO=$P@@TP_UNIDADE=$U" --quiet >/dev/null </dev/null
 echo "2/3 Ligando na TotalPass e enviando as aulas (ate 2 minutos)..."
 R="$(curl -s -m 150 -X POST -H "x-chave: $K" -H 'Content-Type: application/json' -d '{}' "$URL?a=ligar")" || R="sem resposta"

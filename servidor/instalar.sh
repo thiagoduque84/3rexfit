@@ -16,7 +16,7 @@ echo "1/3 Ligando os servicos do Google (pode levar 1 ou 2 minutos)..."
 gcloud services enable cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJ" --quiet
 echo "2/3 Instalando o servidor (uns 3 minutos)..."
 gcloud functions deploy totalpass --gen2 --project "$PROJ" --region "$REG" --runtime nodejs22 --source . --entry-point totalpass \
-  --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 3 --update-env-vars "WEBHOOK_KEY=$KEY" --quiet >/dev/null
+  --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 6 --update-env-vars "WEBHOOK_KEY=$KEY" --quiet >/dev/null
 URL="https://$REG-$PROJ.cloudfunctions.net/totalpass"
 echo "- resposta do servidor: $(curl -s -m 30 "$URL")"
 if [[ "$PLACE_KEY" == tp_sbx_* ]]; then
