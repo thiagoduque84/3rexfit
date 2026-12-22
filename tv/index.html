@@ -2218,8 +2218,8 @@ const tOp=(q,v)=>(TQ.find(x=>x[0]===q)?.[2].find(o=>o[0]===v)||[])[1]||'';
 const tResp=r=>TQ.filter(([k])=>r[k]!==undefined&&r[k]!=='').map(([k,p])=>[p,(Array.isArray(r[k])?r[k]:[r[k]]).map(v=>tOp(k,v)).filter(Boolean).join(', ')]);
 /* o treino automático só aparece para o aluno depois do tempo de espera e, se precisar, da liberação do professor */
 const tEspera=x=>!!x.auto&&!x.lib&&(!!x.conf||(x.liberaEm&&new Date().toISOString()<x.liberaEm));
-const TDIAS=30,tOrd=x=>(x.criado||'')+(x.liberaEm||'');
-const tVis=o=>{const l=Object.entries(o||{}).filter(([,x])=>!tEspera(x)),a=l.filter(([,x])=>x.auto).sort((x,y)=>tOrd(y[1]).localeCompare(tOrd(x[1])))[0];return Object.fromEntries(l.filter(([id,x])=>!x.auto||id===a[0]))};
+const TDIAS=30,tOrd=([id,x])=>(x.criado||'')+' '+id; /* no mesmo dia, 'auto' < 'auto-data' */
+const tVis=o=>{const l=Object.entries(o||{}).filter(([,x])=>!tEspera(x)),a=l.filter(([,x])=>x.auto).sort((x,y)=>tOrd(y).localeCompare(tOrd(x)))[0];return Object.fromEntries(l.filter(([id,x])=>!x.auto||id===a[0]))};
 const tVal=t=>t.validade?(t.validade<today()?'venceu em ':'válido até ')+fd(t.validade):'';
 /* treino automático vencido: o aluno pode pedir a troca (o atual continua disponível até o novo sair) */
 const tVenc=o=>Object.entries(tVis(o)).find(([,x])=>x.auto&&x.validade&&x.validade<today());
@@ -2242,8 +2242,9 @@ function quizBind(){const el=$('apc');el.querySelectorAll('[data-qk]').forEach(b
   el.querySelectorAll('[data-trx]').forEach(b=>b.onclick=()=>{AP.troca=false;AP.q=null;renderAP()});
   const g=$('qz_go');if(g)g.onclick=async()=>{g.disabled=true;const cid=AP.cid,c=S.cli[cid],r={...AP.q},m=tConferir(r,idade(c.nascimento)),tr=AP.troca,at=tr&&tVenc(AP.treAll),x=montaTreino(r,at?(at[1].sessoes||[]).flatMap(s=>(s.ex||[]).map(e=>e.n)):[]),em=new Date(),lb=new Date(em.getTime()+tMin()*60000);
     if(tr&&!at){AP.troca=false;AP.q=null;return renderAP()}
+    let idn='auto';if(tr)for(let i=0;AP.treAll[idn=('auto-'+addD(today(),i))];i++);
     try{await db.doc('clientes/'+cid).update({anam:{niv:'',...r,visto:false,data:today(),hora:now(),conf:m}});
-      await db.doc('clientes/'+cid+'/treinos/auto'+(tr?'-'+today():'')).set({...x,auto:true,lib:false,conf:m.length>0,liberaEm:lb.toISOString(),criado:today(),alterado:today(),validade:addD(ld(lb),TDIAS)});AP.q=null;AP.troca=false;AP.tid=null;AP.ses=null;renderAP();$('apc').scrollTop=0}catch(e){g.disabled=false;fail(e)}}}
+      await db.doc('clientes/'+cid+'/treinos/'+idn).set({...x,auto:true,lib:false,conf:m.length>0,liberaEm:lb.toISOString(),criado:today(),alterado:today(),validade:addD(ld(lb),TDIAS)});AP.q=null;AP.troca=false;AP.tid=null;AP.ses=null;renderAP();$('apc').scrollTop=0}catch(e){g.disabled=false;fail(e)}}}
 /* sistema: respostas do aluno e liberação */
 function anamBox(c){const w=Object.entries(CP.tre).find(([,x])=>tEspera(x)),r=c.anam;if(!r)return '';
   return `<section class="box tr-an"><div class="hd" style="margin:0"><h2 style="margin:0;margin-right:auto">Questionário do aluno</h2>${w?`<span class="tag ${w[1].conf?'at':'pe'}">${w[1].conf?'Conferir antes de liberar':'Libera às '+new Date(w[1].liberaEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(ld(new Date(w[1].liberaEm))===today()?'':' de '+fd(ld(new Date(w[1].liberaEm))).slice(0,5))}</span><button class="p" data-lib="${esc(w[0])}">Liberar treino agora</button>`:''}</div>
@@ -2643,7 +2644,7 @@ financeiro(c){const h=hist(),tot=h?h.reduce((s,v)=>s+(+v.valor||0),0):0;
   $('cpc').innerHTML=`<div class="hd"><h1 style="font-size:17px">Financeiro</h1><button class="p" id="cpa">+ Recebimento avulso</button></div><div class="kp"><div class="big"><b>${brl(tot)}</b><span>total pago (2 anos)</span></div><div><b>${h?h.length:'…'}</b><span>pagamentos</span></div><div><b>${h&&h[0]?fd(h[0].pagoEm):'–'}</b><span>último pagamento</span></div></div>
   <section class="box">${h===null?'<p class="empty">Carregando…</p>':h.length?`<table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th><th></th></tr></thead><tbody>${h.map((v,i)=>`<tr><td>${fd(v.pagoEm)}</td><td>${esc(v.desc)}</td><td>${brl(v.valor)}${+v.desconto?`<br><span class="mut">desconto ${brl(v.desconto)}</span>`:''}</td><td><button class="s" data-i="${i}">Comprovante</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhum pagamento registrado.</p>'}</section>`;
   $('cpa').onclick=()=>openModal({kind:'avulsa',step:1,cid:CP.id});$('cpc').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const v=h[+b.dataset.i];openModal({kind:'comp',mes:v._m,id:v._id,v})})},
-treinos(c){const vis=tVis(CP.tre),l=Object.entries(CP.tre).sort((a,b)=>tOrd(b[1]).localeCompare(tOrd(a[1])));
+treinos(c){const vis=tVis(CP.tre),l=Object.entries(CP.tre).sort((a,b)=>tOrd(b).localeCompare(tOrd(a)));
   $('cpc').innerHTML=`<div class="hd"><h1 style="font-size:17px">Treinos</h1><button class="p" id="ctn">+ Treino</button></div>`+anamBox(c)+(l.length?l.map(([id,t])=>`<section class="box tr-s"><div class="hd" style="margin:0"><h2 style="margin:0;margin-right:auto">${esc(t.nome)}</h2>${t.auto&&!tEspera(t)&&!vis[id]?'<span class="tag">Substituído</span>':t.auto&&!tEspera(t)&&t.validade&&t.validade<today()?'<span class="tag at">Vencido</span>':''}<button class="s" data-ed="${esc(id)}">Editar</button><button class="l" data-dt="${esc(id)}">Apagar</button><a class="btn o" style="min-height:36px" target="_blank" rel="noopener" href="${esc(wa(c.telefone,treinoTxt(c,t)))}">${WA} Enviar no WhatsApp</a></div>
    <p class="mut" style="margin:4px 0">${esc(t.tipo||'')}${t.nivel?' · '+esc(t.nivel):''} · desde ${fd(t.criado)}${t.validade?' · '+tVal(t):''}</p>
    ${(t.sessoes||[]).map(se=>`<h3>Sessão ${esc(se.nome)}</h3><ol>${(se.ex||[]).map(e=>`<li><b>${esc(e.n)}</b> <span class="mut">${esc(e.s||'')}x${esc(e.r||'')}${e.c?' · '+esc(e.c)+' kg':''}${e.i?' · '+esc(e.i)+'s':''}${e.o?' · '+esc(e.o):''}</span></li>`).join('')}</ol>`).join('')}</section>`).join(''):'<section class="box"><p class="empty">Nenhum treino para este aluno. Toque em + Treino para montar a partir de um modelo.</p></section>');
