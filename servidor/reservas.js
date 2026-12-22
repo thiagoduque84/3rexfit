@@ -53,7 +53,7 @@ function acharAula(r, ocor, aulas, mods) {
   const k = [...ach][0]; return { dia: k.slice(0, 10), aid: k.slice(11) };
 }
 
-function criar({ db, api, APAGA, segredo, log = () => {}, agora = () => new Date() }) {
+function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora = () => new Date() }) {
   const todos = async c => Object.fromEntries((await db.collection(c).get()).docs.map(d => [d.id, d.data()]));
   const ler = async p => { const s = await db.doc(p).get(); return s.exists ? s.data() : null; };
   const ctx = async () => { const [aulas, mods, o] = await Promise.all([todos('aulas'), todos('modalidades'), ler('integracoes/tpAulas')]); return { aulas, mods, ocor: o?.ocor || {} }; };
@@ -116,8 +116,8 @@ function criar({ db, api, APAGA, segredo, log = () => {}, agora = () => new Date
     const est = db.doc('integracoes/totalpass'), ms = agora().getTime();
     const livre = await db.runTransaction(async t => { const s = await t.get(est); if ((s.data()?.trava || 0) > ms) return false; t.set(est, { trava: ms + 180000 }, { merge: true }); return true; });
     if (!livre) return { ok: true, r: 'ocupado' };
-    const n = { criadas: 0, ajustadas: 0, removidas: 0, reservas: 0, canceladas: 0, erros: 0 }; let erro = '';
-    const falhou = (o, x) => { n.erros++; erro = erro || o + ' (' + x.status + ')'; log(o + ' ' + x.status + ' ' + JSON.stringify(x.j?.message ?? '').slice(0, 200)); };
+    const n = { criadas: 0, ajustadas: 0, removidas: 0, reservas: 0, canceladas: 0, erros: 0 }, falhas = new Set(); let erro = '';
+    const falhou = (o, x) => { n.erros++; falhas.add(o + ' ' + x.status); erro = erro || o + ' (' + x.status + ')'; log(o + ' ' + x.status + ' ' + JSON.stringify(x.j?.message ?? '').slice(0, 200)); };
     try {
       const { dia: hoje, hora } = agoraBR(agora()), dias = [...Array(DIAS)].map((_, i) => soma(hoje, i));
       // 1. cancelamentos feitos na recepcao
@@ -130,7 +130,8 @@ function criar({ db, api, APAGA, segredo, log = () => {}, agora = () => new Date
       const c = await ctx();
       const ls = await api('GET', `/partner/slot?slotDateFrom=${hoje}&slotDateTo=${soma(hoje, DIAS)}`);
       if (ls.ok && Array.isArray(ls.j)) for (const s of ls.j) { try { if (/^(agendada|cancelada)/.test(await reserva(s, c))) n.reservas++; } catch (e) { n.erros++; erro = erro || 'ler reserva'; log('reserva ' + e.message); } }
-      else if (ls.status !== 404) falhou('ler reservas', ls);
+      else if (ls.status === 404) falhas.add('ler reservas 404'); // pode ser so lista vazia
+      else falhou('ler reservas', ls);
       // 3. grade: cria as aulas e ajusta as vagas que sobraram
       const vale = new Set();
       for (const d of dias) {
@@ -168,16 +169,17 @@ function criar({ db, api, APAGA, segredo, log = () => {}, agora = () => new Date
         if (limpa) await db.doc('integracoes/tpAulas').set({ ocor: { [k]: APAGA } }, { merge: true });
       }
       await est.set({ trava: 0, dia: hoje, hora, erro, n }, { merge: true });
-      return { ok: !n.erros, r: 'sincronizado', ...n, erro };
+      return { ok: !n.erros, r: 'sincronizado', ...n, erro, falhas: [...falhas] };
     } catch (e) { await est.set({ trava: 0, erro: 'falha no servidor' }, { merge: true }).catch(() => {}); throw e; }
   }
 
   /* Liga a conta: login, endereco dos avisos, confirmacao de vaga e primeira sincronizacao. */
   async function ligar(url) {
     const p = await api('POST', '/partner/webhook/subscribe', { webhook_url: url });
-    if (!p.ok) return { ok: false, r: 'endereco nao aceito', status: p.status };
+    // o ambiente de testes deles nao tem este cadastro (404): sem o aviso, a conferencia a cada 5 minutos busca as reservas
+    if (!p.ok && !(teste && p.status === 404)) return { ok: false, r: 'endereco nao aceito', status: p.status };
     const f = await api('PUT', '/partner/places/update-configs', { hasSlotConfirmation: true });
-    return { confirmacao: f.ok ? 'ligada' : 'nao aceita (' + f.status + ')', ...(await sincronizar()) };
+    return { aviso: p.ok ? 'ligado' : 'so pela conferencia', confirmacao: f.ok ? 'ligada' : 'nao aceita (' + f.status + ')', ...(await sincronizar()) };
   }
   return { reserva, sincronizar, ligar };
 }

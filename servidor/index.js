@@ -8,7 +8,7 @@ initializeApp();
 const db = getFirestore();
 const { WEBHOOK_KEY, TP_PARCEIRO, TP_UNIDADE } = process.env;
 /* Reservas so ligam depois do reservas.sh, que guarda as duas chaves no servidor. */
-const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
+const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ teste: TP_UNIDADE.startsWith('tp_sbx_'), db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
 
 const banco = {
   jaTratado: async id => (await db.doc('integracoesLog/' + id).get()).exists,
