@@ -1,0 +1,4 @@
+node_modules
+instalar.sh
+*.test.js
+README.md
