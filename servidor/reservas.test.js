@@ -67,6 +67,8 @@ test('portal testa com aula inventada: confirma so no ambiente de testes', async
     assert.match(r, teste ? /portal confirmado/ : /recusada: canceled_event/); assert.equal(c.fez('confirmSlot')[0][2].state, teste ? 'confirmed' : 'denied'); assert.equal(Object.keys(c.d).length, antes); assert.equal(Object.keys(c.ag()).length, 1); } });
 test('link de confirmacao: usa o da TotalPass e ignora outros', async () => {
   const L = 'https://developers-api.totalpass.com/sandbox/partner/slot/confirmSlot/' + S1;
-  for (const [u, certo] of [[L, true], ['https://mal.com/confirmSlot/x', false], ['https://booking-api.totalpass.com.mal.com/confirmSlot/x', false], ['http://booking-api.totalpass.com/confirmSlot/x', false]]) { const c = cena(); const b = av(); b.slot.confirmation_url = u; assert.equal(await c.s.reserva(b), 'agendada'); assert.equal(c.fez('confirmSlot')[0][1] === u, certo); }
+  for (const [u, certo] of [[L, true], ['https://admin.totalpass.com/webhook_confirmations/abc?x=1', true], ['https://mal.com/confirmSlot/x', false], ['https://booking-api.totalpass.com.mal.com/confirmSlot/x', false], ['http://booking-api.totalpass.com/confirmSlot/x', false]]) { const c = cena(); const b = av(); b.slot.confirmation_url = u; assert.equal(await c.s.reserva(b), 'agendada'); assert.equal(c.fez('confirmSlot')[0][1] === u, certo); }
   const c = cena(); const b = av(); b.slot.confirmation_url = L; c.lá.queda = (m, r) => r === L; assert.equal(await c.s.reserva(b), 'agendada'); assert.equal(c.fez('confirmSlot').length, 2);
 });
+test('portal: link que so aceita POST; em producao so PUT', async () => {
+  const L = 'https://admin.totalpass.com/webhook_confirmations/abc123'; for (const teste of [true, false]) { const c = cena({ teste }); c.lá.queda = (m, r) => r === L && m !== 'POST'; await c.s.reserva({ ...av(), confirmation_url: L }); assert.equal(c.lá.ch.some(x => x[0] === 'POST' && x[1] === L), teste); assert.ok(c.ag()['tp' + S1].tpOk); } });

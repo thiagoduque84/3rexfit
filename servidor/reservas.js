@@ -2,12 +2,11 @@
 /* Reservas da TotalPass (Booking API): espelha a grade no app deles, recebe reservas e devolve cancelamentos.
    Rede e banco entram por parametro, para poder ser testado sozinho. */
 const crypto = require('crypto');
-const { agoraBR, dig } = require('./nucleo');
+const { agoraBR, dig, links } = require('./nucleo');
 const DIAS = 3;                          // hoje e os 2 dias seguintes
 const FORA = /pilates|muscula/i;         // pilates nao aceita TotalPass; musculacao nao tem agendamento
 const CANC = /cancel|denied|fail|expired/i;
 const HEX = /^[\w-]{6,64}$/;
-const LINK = /^https:\/\/(booking-api|developers-api)\.totalpass\.com\/[\w\/-]+$/; // so confirma em endereco da propria TotalPass
 
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const semana = d => new Date(d + 'T12:00:00Z').getUTCDay();
@@ -34,7 +33,7 @@ function lerReserva(b) {
   return {
     id: String(s.id || s._id || ''), status: String(s.status || ''), uuid: String(e.eventOccurrenceUuid || b?.eventOccurrenceUuid || e.id || ''),
     eventId: String(b?.eventId ?? ''), titulo: String(e.title || ''), data: String(s.date || b?.slotDate || ''), hora: String(b?.startTime || '').slice(0, 5),
-    link: [s.confirmation_url, b?.confirmation_url].find(x => typeof x === 'string' && LINK.test(x)) || '',
+    link: (l => (l.find(([k]) => /confirm/i.test(k)) || l.find(([k, u]) => /confirm/i.test(u)) || l.find(([k]) => k === 'endpoint') || [])[1] || '')(links(b)), // so enderecos da propria TotalPass
     nome: String(u.name || 'Aluno TotalPass').trim().slice(0, 80), cpf: dig(u.document_number), tel: dig(u.phone), email: String(u.email || '').trim().slice(0, 120)
   };
 }
@@ -72,9 +71,11 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
 
   /* Usa o link que veio no aviso; se ele nao servir, usa o caminho da documentacao. */
   async function responder(r, corpo) {
-    let x = r.link ? await api('PUT', r.link, corpo) : null;
-    if (!x?.ok) { const l = x?.status; x = await api('PUT', '/partner/slot/confirmSlot/' + r.id, corpo); log(`resposta ${corpo.state}: link ${l ?? 'nao veio'}, caminho ${x.status} ${String(x.j?.status || x.j?.message || '').slice(0, 80)}`); }
-    else log(`resposta ${corpo.state}: link ${x.status} ${String(x.j?.status || '').slice(0, 30)}`);
+    let x = null; const tent = [];
+    // a documentacao usa PUT; no ambiente de testes, se nao servir, tenta os outros jeitos
+    if (r.link) for (const m of teste ? ['PUT', 'POST', 'PATCH'] : ['PUT']) { x = await api(m, r.link, corpo); tent.push(m + ' ' + x.status + ' ' + JSON.stringify(x.j?.message ?? x.j?.status ?? '').slice(0, 80)); if (x.ok) break; }
+    if (!x?.ok) { const l = tent.join(', ') || 0; x = await api('PUT', '/partner/slot/confirmSlot/' + r.id, corpo); log(`resposta ${corpo.state}: link ${l || 'nao veio'}, caminho ${x.status} ${String(x.j?.status || x.j?.message || '').slice(0, 80)}`); }
+    else log(`resposta ${corpo.state}: link ${tent.join(', ')}`);
     return x;
   }
   async function recusar(r, motivo) {

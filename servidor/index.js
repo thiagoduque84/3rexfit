@@ -56,9 +56,10 @@ functions.http('totalpass', async (req, resp) => {
       const z = acao === 'ligar' ? await res.ligar('https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpass?k=' + WEBHOOK_KEY) : await res.sincronizar();
       console.log('totalpass reservas:', JSON.stringify(z)); return resp.status(200).json(z);
     }
-    if (req.body?.slot) {
-      const z = res ? await res.reserva(req.body) : 'reservas nao ligadas';
-      console.log('totalpass reserva:', z, '| status', String(req.body.slot.status).slice(0, 20), '|', formato(req.body)); return resp.status(200).json({ resultado: z });
+    const rs = [req.body, req.body?.data, req.body?.booking].find(x => x && typeof x === 'object' && x.slot);
+    if (rs) {
+      const z = res ? await res.reserva(rs) : 'reservas nao ligadas';
+      console.log('totalpass reserva:', z, '| status', String(rs.slot.status).slice(0, 20), '|', formato(req.body)); return resp.status(200).json({ resultado: z });
     }
     const r = await tratarAviso(req.body, { validar, banco });
     console.log('totalpass:', r.r, '|', formato(req.body));
