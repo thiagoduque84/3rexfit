@@ -2487,8 +2487,8 @@ function proSub(){PRO.u.forEach(f=>f());PRO.u=[];PRO.ag={};PRO.day=PRO.day||toda
 function proClose(){PRO.u.forEach(f=>f());PRO.u=[]}
 const profs=()=>[...new Set(Object.values(S.aul).map(a=>(a.prof||'').trim()).filter(Boolean))].sort();
 function proAulas(d){const w=new Date(d+'T12:00').getDay();return sorted(S.aul,'hora').filter(([,a])=>(a.dias||[]).map(Number).includes(w)&&!isM(a.mod)&&(!PRO.prof||(a.prof||'').trim()===PRO.prof))}
-/* professor também cadastra, vende e renova; excluir cadastro e estornar ficam só no sistema */
-const ePro=()=>window.HOST?.mode==='pro',quemSou=()=>window.HOST?.auth?.currentUser?.email||'';
+/* atendimento pelo celular: mesmo acesso e mesmas funções do sistema (3REX Pay fica de fora enquanto for simulação) */
+const ePro=()=>window.HOST?.mode==='pro';
 function irCli(id){if(ePro()||view==='pro'){PRO.tab='alunos';PRO.cid=id;if(view!=='pro')location.hash='pro';else proRender()}else location.hash='cliente-'+id}
 const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const proAten=c=>{if(parc(c))return false;const s=cStat(c);return s==='venc'||(s==='ativo'&&c.contrato?.fim&&daysTo(c.contrato.fim)<=5)};
@@ -2586,7 +2586,7 @@ const AJ=[
  ['Tirar um relatório','relatorio lista aniversariante abandono frequencia evasao ocupacao planilha',['Abra <b>Relatórios</b> e escolha um.','Ajuste os filtros.','Baixe a planilha ou copie para o Excel.'],'relatorios']]],
 ['Apps e acesso','smartphone',[
  ['Como o aluno entra no app','senha login app aluno entrar acesso instalar cpf primeiro celular',['O aluno abre <b>thiagoduque84.github.io/3rexfit/aluno</b> ou lê o QR do app na TV.','Entra com o <b>CPF</b>. No primeiro acesso, a senha são os 6 números do nascimento (DDMMAA). Exemplo: 05/03/1990 vira 050390.','Para instalar, ele aceita o convite que aparece na tela.','Se não entrar, confira o CPF e o nascimento no cadastro.'],'app'],
- ['Usar o app do professor','pro professor app presenca chamada aulas vender renovar cadastrar',['O professor abre <b>thiagoduque84.github.io/3rexfit/pro</b> e entra com o acesso da equipe.','Toca na aula para ver quem agendou e quem já chegou.','Tocar no vermelho marca a presença.','Na aba <b>Alunos</b>, ele cadastra aluno novo, vende plano e renova contrato.','Excluir cadastro e estornar pagamento só dá para fazer no sistema. O que o professor recebe aparece no <b>Financeiro</b>, com a indicação do app do professor.'],'pro'],
+ ['Usar o 3REX FIT PRO no celular','pro professor app presenca chamada aulas vender renovar cadastrar',['Abra <b>thiagoduque84.github.io/3rexfit/pro</b> no celular e entre com o mesmo acesso do sistema.','Na aba <b>Aulas</b>, toque na aula para ver quem agendou e quem já chegou. Tocar no vermelho marca a presença.','Na aba <b>Alunos</b>, cadastre aluno novo, venda plano e renove contrato na hora. Tudo aparece também no sistema.'],'pro'],
  ['A tela não atualizou ou está sem conexão','erro travou internet conexao atualizar nao abre lento recarregar problema',['Confira a internet.','No computador, aperte <b>Ctrl + F5</b>. No celular, feche o app e abra de novo.','Veja no topo se aparece <b>Online</b>. Seus dados ficam guardados no banco, não no aparelho.'],'']]]
 ];
 const ajN=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/<[^>]+>/g,' ').replace(/[^a-z0-9]+/g,' ').trim(),AJX=new Set('colocar por botar como faco fazer faz para pra que qual quais uma um uns umas dos das de do da no na nos nas em com por o a os as e ou eu ele ela meu minha se ao aos quero preciso posso consigo onde quando sistema aluno alunos cliente clientes dentro coisa tem ter ser esta isso'.split(' '));
@@ -2863,7 +2863,7 @@ financeiro(){
   const sel=$('fpl'),cur=FF.pl||'';sel.innerHTML='<option value="">Todos</option>'+opts(sorted(S.pla).map(([id,p])=>[id,p.nome]),cur);
   const all=finRows(),tot=all.reduce((s,v)=>s+(+v.valor||0),0),des=all.reduce((s,v)=>s+(+v.desconto||0),0),pl=all.filter(v=>v.tipo==='plano').length;
   $('fk').innerHTML=`<div class="big"><b>${brl(tot)}</b><span>recebido no período</span></div><div><b>${all.length}</b><span>recebimentos</span></div><div><b>${pl}</b><span>planos vendidos</span></div><div><b>${brl(all.length?tot/all.length:0)}</b><span>ticket médio</span></div><div class="r"><b>${brl(des)}</b><span>em descontos</span></div>`;
-  $('fta').innerHTML=`<h2>Recebimentos de ${fd(FF.de)} a ${fd(FF.at)}</h2>`+(all.length?`<table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>Descrição</th><th>Valor</th><th></th></tr></thead><tbody>${all.map((v,i)=>`<tr><td>${fd(v.pagoEm)} <span class="mut">${esc(v.hora)}</span></td><td>${v.cid&&S.cli[v.cid]?`<a href="#cliente-${esc(v.cid)}"><b>${esc(v.nome)}</b></a>`:`<b>${esc(v.nome)}</b>`}</td><td>${esc(v.desc)}${v.fim?`<br><span class="mut">${fd(v.inicio)} a ${fd(v.fim)}</span>`:''}${v.via==='pro'?`<br><span class="mut">Recebido no app do professor${v.por?' por '+esc(v.por):''}</span>`:''}</td><td>${brl(v.valor)}${+v.desconto?`<br><span class="mut">desconto ${brl(v.desconto)}</span>`:''}</td><td><button class="s" data-i="${i}">Comprovante</button></td></tr>`).join('')}</tbody></table>`
+  $('fta').innerHTML=`<h2>Recebimentos de ${fd(FF.de)} a ${fd(FF.at)}</h2>`+(all.length?`<table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>Descrição</th><th>Valor</th><th></th></tr></thead><tbody>${all.map((v,i)=>`<tr><td>${fd(v.pagoEm)} <span class="mut">${esc(v.hora)}</span></td><td>${v.cid&&S.cli[v.cid]?`<a href="#cliente-${esc(v.cid)}"><b>${esc(v.nome)}</b></a>`:`<b>${esc(v.nome)}</b>`}</td><td>${esc(v.desc)}${v.fim?`<br><span class="mut">${fd(v.inicio)} a ${fd(v.fim)}</span>`:''}</td><td>${brl(v.valor)}${+v.desconto?`<br><span class="mut">desconto ${brl(v.desconto)}</span>`:''}</td><td><button class="s" data-i="${i}">Comprovante</button></td></tr>`).join('')}</tbody></table>`
     :'<p class="empty">Nenhum recebimento com esses filtros.</p>');
   $('fta').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const v=all[+b.dataset.i];openModal({kind:'comp',mes:v._m,id:v._id,v})});
 },
@@ -3278,7 +3278,7 @@ function renderModal(){
     <div class="f2"><label>Sexo<select id="m_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],c.sexo||'')}</select></label><label>Origem<select id="m_orig">${opts(ORIG.map(o=>[o,o]),c.origem||'Particular')}</select></label></div>
     <label>Observações<textarea id="m_obs" rows="2">${esc(c.obs)}</textarea></label>
     <p class="mut"><span style="color:var(--pink)">*</span> obrigatório</p>
-    <div class="acts">${a&&!ePro()?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
+    <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
     $('m_cpf').oninput=e=>{const d=dig(e.target.value).slice(0,11);e.target.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
     $('m_ok').onclick=async()=>{
       const nome=val('m_nome'),cpf=dig(val('m_cpf')),tel=dig(val('m_tel')),nasc=val('m_nasc');
@@ -3289,7 +3289,7 @@ function renderModal(){
       if(tel.length<10)return toast('Preencha o telefone com DDD.');
       const{_raw,_ks,contrato:_c,...cc0}=c;const id=a||nid(),d={...(c._raw||cc0),nome,cpf,telefone:tel,nascimento:nasc,email:val('m_email'),sexo:val('m_sex'),origem:val('m_orig'),obs:val('m_obs'),criado:c.criado||today()};
       try{await db.doc('clientes/'+id).set(d);if(!a&&M.lead&&S.lea[M.lead])db.doc('leads/'+M.lead).update({cid:id,matriculado:today()}).catch(()=>{});if(a){toast('Cadastro salvo.');closeModal()}else{toast('Cliente cadastrado.');S.cli[id]=deco(d);irCli(id);venda(id)}}catch(e){fail(e)}};
-    if($('m_del'))twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{if(fPode())db.doc('rostos/'+a).delete().catch(()=>{});closeModal();toast('Cliente excluído.');location.hash='clientes'},fail));
+    if($('m_del'))twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{if(fPode())db.doc('rostos/'+a).delete().catch(()=>{});closeModal();toast('Cliente excluído.');if(view==='pro'){PRO.cid=null;proRender()}else location.hash='clientes'},fail));
   }
   else if(k==='assn'){const cands=sorted(S.cli).filter(([cid,c])=>(!c.origem||c.origem==='Particular')&&!(S.ass[cid]&&S.ass[cid].st!=='cancelada'));
     const kv=(id,d)=>M.rr&&$(id)&&$(id).value!==''?$(id).value:d,cid=kv('y_c',M.cid||cands[0]?.[0]||''),c=S.cli[cid],ka=c?(c._ks||[]).filter(k2=>kAct(k2)&&!k2.cancelado).sort((x,y)=>y.fim.localeCompare(x.fim))[0]:null,pid=kv('y_p',ka?.planoId||sorted(S.pla)[0]?.[0]),p=S.pla[pid];
@@ -3415,7 +3415,7 @@ function renderModal(){
         const cid=k==='venda'?a:(M.cid||''),cc=S.cli[cid],id=nid(),vm=today().slice(0,7);
         const v={cid,nome:cc?.nome||String(M.nomeAv).trim(),cpf:cc?.cpf||'',desc:k==='venda'?r.p.nome:M.descr,bruto:r.bruto,desconto:r.desc,valor:r.total,pagoEm:today(),hora:now(),comp:String(Date.now()).slice(-7),tipo:k==='venda'?'plano':'avulso'};
         if(k==='venda'){v.planoId=M.planoId;v.inicio=venc;v.fim=addP(venc,per)}
-        v.por=quemSou();if(ePro())v.via='pro';try{await putItems('vendas/'+vm,{[id]:v});
+        try{await putItems('vendas/'+vm,{[id]:v});
           if(k==='venda'){await storeK(cid,mm=>{mm[id]={planoId:M.planoId,plano:r.p.nome,inicio:v.inicio,fim:v.fim,valor:v.valor,mes:vm}});setTimeout(()=>autoEvento('venda',cid,{plano:r.p.nome,fim:v.fim}),800)}
           toast('Pagamento recebido.');M={kind:'comp',mes:vm,id,v};renderModal()}catch(err){e.target.disabled=false;fail(err)}};
     }
@@ -3424,7 +3424,7 @@ function renderModal(){
   else if(k==='comp'){const v=M.v,txt=recibo(v),tel=S.cli[v.cid]?.telefone;
     b.innerHTML=`<h2>Comprovante</h2>${v.tipo==='plano'&&M.mes===today().slice(0,7)&&v.pagoEm===today()?steps(4):''}
     <div class="rec"><h3>3REX <b>TRAINING CLUB</b></h3>${esc(txt.split('\n').slice(1).join('\n'))}</div>
-    <div class="acts">${ePro()?'':'<button class="l" id="m_es">Estornar</button>'}<button id="m_cp">Copiar texto</button><a class="btn" href="${esc(wa(tel,txt))}" target="_blank" rel="noopener">${WA} Enviar no WhatsApp</a><button class="p" id="m_x">Concluir</button></div>
+    <div class="acts"><button class="l" id="m_es">Estornar</button><button id="m_cp">Copiar texto</button><a class="btn" href="${esc(wa(tel,txt))}" target="_blank" rel="noopener">${WA} Enviar no WhatsApp</a><button class="p" id="m_x">Concluir</button></div>
     ${dig(tel).length>=10?'':'<p class="mut">Sem telefone no cadastro: o WhatsApp vai abrir para você escolher o contato.</p>'}`;
     $('m_cp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Comprovante copiado.')}catch(e){toast('Não foi possível copiar. Selecione o texto e copie.')}};
     if($('m_es'))twoStep($('m_es'),async()=>{try{await delItem('vendas/'+M.mes,M.id);const c=S.cli[v.cid];if(c&&c._ks.some(k=>k.venda===M.id))await storeK(v.cid,mm=>{const e=mm[M.id];delete mm[M.id];if(e?.anterior)mm[e.anterior.venda]=e.anterior.k});closeModal();toast('Recebimento estornado.');if(view==='financeiro')loadFin();if(CP)loadHist()}catch(err){fail(err)}},'Confirmar estorno');
@@ -3505,7 +3505,7 @@ function renderModal(){
       const dv2=+String(M.dv||'').replace(',','.')||0;let d2=M.dt==='p'?bruto*dv2/100:M.dt==='r'?dv2:0;d2=Math.max(0,Math.min(bruto,Math.round(d2*100)/100));const t2=Math.round((bruto-d2)*100)/100;
       e.target.disabled=true;const id=nid(),vm=today().slice(0,7);
       const v={cid:M.cid,nome:c.nome,cpf:c.cpf||'',desc:kk.plano,bruto,desconto:d2,valor:t2,pagoEm:today(),hora:now(),comp:String(Date.now()).slice(-7),tipo:'plano',planoId:kk.planoId,inicio:ini,fim,renovacao:true,renovaDe:M.kid,log:[{d:today(),h:now(),t:'Renovação: vencimento passou de '+fd(kk.fim)+' para '+fd(fim)+' ('+brl(t2)+').'}]};
-      v.por=quemSou();if(ePro())v.via='pro';try{await putItems('vendas/'+vm,{[id]:v});await storeK(M.cid,mm=>{const old={...mm[M.kid]};delete old.anterior;delete mm[M.kid];mm[id]={planoId:kk.planoId,plano:kk.plano,inicio:kk.inicio<ini?kk.inicio:ini,fim,valor:t2,mes:vm,anterior:{venda:M.kid,k:old}}});
+      try{await putItems('vendas/'+vm,{[id]:v});await storeK(M.cid,mm=>{const old={...mm[M.kid]};delete old.anterior;delete mm[M.kid];mm[id]={planoId:kk.planoId,plano:kk.plano,inicio:kk.inicio<ini?kk.inicio:ini,fim,valor:t2,mes:vm,anterior:{venda:M.kid,k:old}}});
         if(CP)loadHist();autoEvento('renov',M.cid,{plano:kk.plano,fim});toast('Plano renovado até '+fd(fim)+'.');M={kind:'comp',mes:vm,id,v};renderModal()}catch(err){e.target.disabled=false;fail(err)}};
   }
   else if(k==='yt'){const x=exInfo(M.n)||{};
