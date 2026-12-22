@@ -98,6 +98,7 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
  <a href="#recepcao"><span class="mi">how_to_reg</span><span>Recepção</span></a>
  <a href="#clientes"><span class="mi">people</span><span>Clientes</span></a>
  <a href="#agenda"><span class="mi">date_range</span><span>Agenda</span></a>
+ <a href="#wod"><span class="mi">timer</span><span>WOD</span></a>
  <a href="#leads"><span class="mi">person_add</span><span>Oportunidades</span></a>
  <button type="button" class="navg" id="mktb" aria-expanded="false" aria-controls="mkts" onclick="(()=>{const s=document.getElementById('mkts'),o=s.hidden;s.hidden=!o;this.setAttribute('aria-expanded',o);this.querySelector('.car').textContent=o?'expand_less':'expand_more'})()"><span class="mi">campaign</span><span>Marketing</span><span class="mi car">expand_more</span></button>
  <div id="mkts" hidden>
@@ -119,6 +120,18 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
 <div id="shade"></div>
 
 <style>
+.wcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wcal .dw{font-size:12px;color:var(--mut);text-align:center;padding:4px 0}
+.wcal button{min-height:74px;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer;overflow:hidden}
+.wcal button.hj b{background:var(--blueb);color:#fff;border-radius:50%;width:24px;height:24px;display:grid;place-items:center}
+.wcal button.on{outline:2px solid var(--pink);outline-offset:-1px}
+.wcal i{font-style:normal;font-size:11px;line-height:1.35;padding:2px 5px;border-radius:5px;background:var(--pn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wodx{display:grid;gap:12px}.wodx .w1{display:grid;gap:8px}.wodx h3{margin:0;font-size:18px}
+.wodx .inf{display:flex;flex-wrap:wrap;gap:6px}.wodx .inf span{background:var(--pn);border-radius:6px;padding:3px 9px;font-size:13px;font-weight:500}
+.wodx ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:16px;line-height:1.4}.wodx li b,.ap-card.wodx li b{color:var(--pink);display:inline;font-size:inherit}
+.wodx .et{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+@media(max-width:600px){.wcal{gap:3px}.wcal button{min-height:52px;padding:4px;align-items:center}.wcal i{width:8px;height:8px;padding:0;border-radius:50%;background:var(--pink);text-indent:-99px}}
+.phone .ph-n{grid-template-columns:repeat(6,minmax(0,1fr))}
 main{flex:1;max-width:1240px;margin:0 auto;padding:20px 16px 60px}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
 .hd h1{font-size:20px;margin-right:auto}
@@ -489,7 +502,9 @@ function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo
     let d;try{d=JSON.parse(await f.text())}catch(e){return s.textContent='Arquivo inválido.'}const ps=Object.keys(d.docs||{});let n=0;
     try{for(let i=0;i<ps.length;i+=400){const b=fs.batch();ps.slice(i,i+400).forEach(p=>b.set(fs.doc(p),enc(d.docs[p],false,false)));await b.commit();n+=Math.min(400,ps.length-i);s.textContent='Importados '+n+' de '+ps.length+'…'}
       s.style.color='#0a7d32';s.textContent='Pronto! '+n+' registros importados. Toque em Fechar.'}catch(e){s.textContent='Erro: '+(e.code||e.message)}}}
-window.HOST={mode:MODE,fs,auth,DB,
+/* WODs salvos no app 3REX WOD TIMER (projeto rex-wod, somente leitura) */
+function wodSub(ok,er){try{const w=firebase.apps.find(z=>z.name==='wod')||firebase.initializeApp({apiKey:'AIzaSyDVkvEoUIKT5o0KfnDD9KBxuPkbmBeYaFY',projectId:'rex-wod'},'wod');return w.firestore().collection('wods').onSnapshot(q=>ok(q.docs.map(d=>d.data())),e=>{console.warn('wod',e.code);er(e)})}catch(e){er(e)}}
+window.HOST={mode:MODE,wodSub,fs,auth,DB,
   start:async()=>{if(MODE==='agendar'){try{const u=(await new Promise(r=>{const x=auth.onAuthStateChanged(v=>{x();r(v)})}))||(await auth.signInAnonymously()).user;HOST.uid=u.uid}catch(e){tela('<h1>Ops!</h1><p>Não foi possível abrir o agendamento agora. Tente de novo em instantes ou fale com a 3REX pelo WhatsApp.</p><p class="hl-sm"><a href="https://wa.me/5527999680024">Falar no WhatsApp</a></p>');throw e}}else if(MODE==='aluno'){const r=await loginAluno();HOST.cid=r.cid}else{await loginEquipe();if(location.hash==='#importar')importador()}return DB},importar:importador,
   sair:()=>auth.signOut().then(()=>location.reload())};
 })();
@@ -525,7 +540,7 @@ const DOBRAS=['Peitoral','Axilar média','Tríceps','Subescapular','Abdominal','
 const PERIM=['Pescoço','Ombro','Braço relaxado direito','Braço relaxado esquerdo','Braço contraído direito','Braço contraído esquerdo','Antebraço direito','Antebraço esquerdo','Punho','Tórax','Peitoral','Cintura','Abdômen','Quadril','Coxa direita','Coxa esquerda','Panturrilha direita','Panturrilha esquerda'];
 const TIPOS_T=['Musculação','Hipertrofia','Emagrecimento','Força','Resistência','Reabilitação Física','Funcional'];
 const NIVEIS=['','Iniciante','Intermediário','Avançado','Adaptativo'];
-const S={cli:{},pla:{},mod:{},aul:{},mdl:{},chk:{},neg:{},vAt:{},wk:{},exs:{},lea:{},aut:{},msg:{},ass:{}};
+const S={cli:{},pla:{},mod:{},aul:{},mdl:{},wod:null,chk:{},neg:{},vAt:{},wk:{},exs:{},lea:{},aut:{},msg:{},ass:{}};
 let TV='mod';
 let db=null,view='inicio',mes=today().slice(0,7),M=null,timer=null,ready=false;
 let CP=null,ED=null,FF=null,wkStart=null,unWk=[];
@@ -2118,6 +2133,25 @@ function apPush(m){const ph=document.querySelector('.phone');if(!ph)return;const
 function apPushCheck(c){const l=msgsCli(AP.cid),nl=l.filter(m=>!c.lidas?.[m.key]);if(!PUSHSEEN||PUSHSEEN.cid!==AP.cid){PUSHSEEN={cid:AP.cid,s:new Set(l.map(m=>m.key))};if(nl.length)apPush(nl.length===1?nl[0]:{tit:'Você tem '+nl.length+' mensagens novas',txt:nl[0].tit});return}
   nl.filter(m=>!PUSHSEEN.s.has(m.key)).slice(0,2).forEach(apPush);l.forEach(m=>PUSHSEEN.s.add(m.key))}
 const GIC={cadastro:'waving_hand',aniv:'cake',vence:'event_busy',vencido:'event_busy',venda:'verified',renov:'verified',data:'campaign',aviso:'notifications'};
+/* ---------- WOD do dia (vem do app 3REX WOD TIMER) ---------- */
+let WD={mes:'',day:''};
+/* a data vem do nome do WOD: "WOD - 22/12/26" */
+function wodData(ti){const m=String(ti||'').match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})(?!\d)/);if(!m)return '';const a=m[3].length===2?'20'+m[3]:m[3],r=a+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'),d=new Date(r+'T12:00');return !isNaN(d)&&ld(d)===r?r:''}
+function wodMod(ti,d){if(/hyrox/i.test(ti))return 'hyrox';if(/cross/i.test(ti))return 'cross';const w=new Date(d+'T12:00').getDay(),s=new Set(Object.values(S.aul).filter(a=>(a.mod==='cross'||a.mod==='hyrox')&&(a.dias||[]).map(Number).includes(w)).map(a=>a.mod));return s.size===1?[...s][0]:''}
+const wodDia=d=>(S.wod||[]).filter(w=>w.data===d);
+function wodLe(docs){const o=[];docs.forEach(x=>{if(!x||x.del||!x.json)return;try{const w=JSON.parse(x.json),d=wodData(w.title);if(d)o.push({...w,data:d})}catch(e){}});return o.sort((a,b)=>(a._u||0)-(b._u||0))}
+let wodErr='';
+function wodSub(){if(S.wod||wodSub.on)return;if(!window.HOST?.wodSub){wodErr='O WOD aparece na versão hospedada do sistema.';return}wodSub.on=true;
+  HOST.wodSub(l=>{S.wod=wodLe(l);wodErr='';fill()},()=>{wodSub.on=false;wodErr='Ainda não consegui ler os treinos do app do WOD.';fill()})}
+const MNW={'FOR TIME':'For Time','INTERVALADO':'Treino intervalado','MIX TRAINING':'MIX'};
+const wInt=n=>(+n)===1?'1 min':(+n)+' min';
+function wodInf(x,et){const m=et?x.type:x.mode,r=[MNW[m]||m];
+  if(m==='AMRAP')r.push(wInt(et?x.minutes:x.amrapMinutes));else if(m==='FOR TIME'){const c=et?x.minutes:x.timeCap;if(+c)r.push('Time cap '+wInt(c))}
+  else if(m==='EMOM')r.push(wInt(et?x.minutes:x.emomMinutes));else if(m==='INTERVALADO')r.push(x.rounds+' rounds',x.work+'s trabalho',x.rest+'s descanso');
+  return `<div class="inf">${r.filter(Boolean).map(z=>`<span>${esc(z)}</span>`).join('')}</div>`}
+const wodEx=l=>(l||[]).length?`<ul>${l.map(x=>{const m=String(x).match(/^(\d+(?:[-–\/xX]\d+)*(?:\s*(?:KM|M|REPS|CAL|KG)\b)?)\s+(.*)$/i);return `<li>${m?`<b>${esc(m[1])}</b> ${esc(m[2])}`:esc(x)}</li>`}).join('')}</ul>`:'';
+function wodHTML(w){const md=wodMod(w.title,w.data);return `<div class="w1"><div><small class="mut">${md?esc(mNome(md)):'Treino'}</small><h3>${esc(w.title)}</h3></div>${w.mode==='MIX TRAINING'?(w.stages||[]).map((s,i)=>`<div class="et"><b>${i+1}. ${esc(s.name||'')}</b>${wodInf(s,true)}${wodEx(s.exercises)}</div>`).join(''):wodInf(w)+wodEx(w.exercises)}</div>`}
+function wodMes(){const [a,m]=WD.mes.split('-').map(Number),p=new Date(a,m-1,1,12),n=new Date(a,m,0).getDate(),of=(p.getDay()+6)%7,c=[];for(let i=0;i<of;i++)c.push('');for(let d=1;d<=n;d++)c.push(WD.mes+'-'+String(d).padStart(2,'0'));return c}
 /* ---------- 3REX Pay (simulação do Mercado Pago Assinaturas) ---------- */
 const PST={pendente:['Aguardando cartão','pe'],ativa:['Ativa','ok'],falha:['Pagamento recusado','at'],pausada:['Pausada',''],cancelada:['Cancelada','']};
 const CARTS=[['visa','Visa','4242'],['master','Mastercard','5454'],['elo','Elo','6363']];
@@ -2169,7 +2203,7 @@ function proRender(){const el=$('prc');if(!el)return;const d=PRO.day,ag=PRO.ag[d
   el.querySelectorAll('[data-un]').forEach(b=>{if(!b.dataset.un)return;b.onclick=()=>{if(b.dataset.ok!=='1'){b.dataset.ok='1';toast('Toque de novo para desmarcar a presença.');setTimeout(()=>b.dataset.ok='',3000);return}
     putItems('agenda/'+d,{[b.dataset.un]:{pres:{__delete__:true},presVia:{__delete__:true}}}).then(()=>toast('Presença desmarcada.'),fail)}})}
 /* ---------- navegação ---------- */
-const VIEWS=['inicio','recepcao','clientes','agenda','financeiro','treinos','planos','app','checkin','leads','agendar','relatorios','automacoes','mensagens','pay','pro'];
+const VIEWS=['inicio','recepcao','clientes','agenda','financeiro','treinos','planos','app','checkin','leads','agendar','relatorios','automacoes','mensagens','pay','pro','wod'];
 function go(){
   if(!db)return;
   const h=location.hash.slice(1),cm=h.match(/^cliente-([A-Za-z0-9]+)$/);
@@ -2183,6 +2217,9 @@ function fill(){if(!ready)return;FILL[view]?.();if(M&&M.live)renderModal()}
 const hd=(t,btn='')=>`<div class="hd"><h1>${t}</h1>${btn}</div>`;
 
 const SHELL={
+wod:()=>hd('WOD','')+`<p class="mut" style="margin-top:-6px">O treino vem sozinho do app 3REX WOD TIMER. Basta salvar lá com a data no nome, como <b>WOD - ${fd(today()).slice(0,6)+today().slice(2,4)}</b>.</p>
+ <div class="tools"><button id="wp" aria-label="Mês anterior"><span class="mi">chevron_left</span></button><button id="wh">Hoje</button><button id="wn" aria-label="Próximo mês"><span class="mi">chevron_right</span></button><b id="wt" style="font-size:16px"></b></div>
+ <div class="g2"><section class="box"><div class="wcal" id="wc"></div></section><section class="box" id="wx"></section></div>`,
 pro:()=>hd('3REX FIT PRO <span class="tag" style="vertical-align:4px">simulação</span>',`<label style="min-width:240px">Ver como professor<select id="prs"><option value="">Todas as turmas</option>${opts(profs().map(p=>[p,p]),PRO.prof)}</select></label>`)+`<p class="mut" style="margin-top:-6px">App do professor: abre a aula e vê quem agendou e quem já chegou. Verde = agendado / chegou; vermelho = agendou e ainda não fez check-in. Tocar no vermelho marca a presença. O nome do professor vem da Grade de horários.</p>
  <div class="phone pro"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}<b class="prot">PRO</b></span></div><div class="ph-b" id="prc"></div></div>`,
 pay:()=>hd('3REX Pay <span class="tag" style="vertical-align:4px">simulação</span>','<button class="p" id="pyn">+ Nova assinatura</button>')+`<p class="mut" style="margin-top:-6px">Cobrança automática no cartão de crédito, todo mês, no dia do vencimento. Quando a cobrança é aprovada, o contrato renova sozinho e o aluno recebe a notificação. Por enquanto as cobranças são simuladas aqui; depois de hospedado, quem cobra é o Mercado Pago.</p>
@@ -2238,6 +2275,8 @@ planos:()=>hd('Planos','<button class="p" id="pn">+ Novo plano</button>')+`
 };
 
 const bind={
+wod(){WD.mes=WD.mes||today().slice(0,7);WD.day=WD.day||today();const mv=n=>{const [a,m]=WD.mes.split('-').map(Number);WD.mes=ld(new Date(a,m-1+n,1,12)).slice(0,7);FILL.wod()};
+  $('wp').onclick=()=>mv(-1);$('wn').onclick=()=>mv(1);$('wh').onclick=()=>{WD.mes=today().slice(0,7);WD.day=today();FILL.wod()}},
 pro(){proSub();$('prs').onchange=e=>{PRO.prof=e.target.value;PRO.aid=null;proRender()}},
 pay(){window.PYF=window.PYF||'todas';$('pyn').onclick=()=>openModal({kind:'assn'})},
 automacoes(){$('aun').onclick=()=>openModal({kind:'auto'})},
@@ -2285,6 +2324,10 @@ function finRows(){const q=(FF.q||'').toLowerCase(),qd=dig(FF.q);
 const match=(c,q)=>{const d=dig(q);return (c.nome||'').toLowerCase().includes(q)||(d.length>=3&&(dig(c.cpf).includes(d)||dig(c.telefone).includes(d)))};
 
 const FILL={
+wod(){wodSub();const ms=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],[a,m]=WD.mes.split('-');$('wt').textContent=ms[m-1]+' de '+a;
+  $('wc').innerHTML=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<span class="dw">${x}</span>`).join('')+wodMes().map(d=>d?`<button data-wd="${d}" class="${d===today()?'hj ':''}${d===WD.day?'on':''}" aria-label="${fd(d)}"><b>${+d.slice(8)}</b>${wodDia(d).map(w=>{const k=wodMod(w.title,d);return `<i>${esc(k?mNome(k):w.title)}</i>`}).join('')}</button>`:'<span></span>').join('');
+  $('wc').querySelectorAll('[data-wd]').forEach(b=>b.onclick=()=>{WD.day=b.dataset.wd;FILL.wod();if(innerWidth<900)$('wx').scrollIntoView({behavior:'smooth',block:'start'})});
+  const l=wodDia(WD.day);$('wx').innerHTML=`<h2>${WD.day===today()?'Hoje · ':''}${fd(WD.day)}</h2>${wodErr?`<p class="mut">${esc(wodErr)}</p>`:!S.wod?'<p class="mut">Carregando…</p>':l.length?`<div class="wodx">${l.map(wodHTML).join('')}</div>`:'<p class="mut">Nenhum WOD salvo para este dia.</p>'}`},
 pro(){proRender()},
 pay(){const all=Object.entries(S.ass).filter(([cid])=>S.cli[cid]),at=all.filter(([,a])=>a.st==='ativa'),f7=at.filter(([cid])=>assProx(cid)<=addD(today(),7));
   $('pyk').innerHTML=`<div class="big"><b>${at.length}</b><span>assinaturas ativas</span></div><div><b>${brl(at.reduce((s,[,a])=>s+(+a.valor||0),0))}</b><span>receita recorrente por mês</span></div><div><b>${f7.length}</b><span>cobranças nos próximos 7 dias</span></div><div class="r"><b>${all.filter(([,a])=>a.st==='falha').length}</b><span>pagamentos recusados</span></div>`;
@@ -2569,7 +2612,7 @@ function openAP(cid){const keep=AP&&!AP.off?{tab:AP.tab,logged:AP.logged}:{};if(
   for(let i=0;i<7;i++){const d=addD(today(),i);AP.u.push(subMap('agenda/'+d,l=>{AP.ag[d]=l;fill()}))}
   fill()}
 const ACAD_WA='27999680024';
-const apTabs=[['inicio','home','Início'],['treinos','fitness_center','Treinos'],['agenda','event','Agenda'],['avaliacao','monitor_weight','Avaliação'],['perfil','person','Perfil']];
+const apTabs=[['inicio','home','Início'],['treinos','fitness_center','Treinos'],['wod','timer','WOD'],['agenda','event','Agenda'],['avaliacao','monitor_weight','Avaliação'],['perfil','person','Perfil']];
 function podeAula(c,au){if(!(+au.vagas>0))return {ok:false,msg:'Sem agendamento'};const ks=(c._ks||[]).filter(kAct).filter(k=>!suspHoje(k));
   if(!ks.length)return {ok:false,msg:cStat(c)==='susp'?'Plano suspenso':'Plano inativo'};
   if(!ks.some(k=>{const m=S.pla[k.planoId]?.mods;return !m||!m.length||m.includes(au.mod)}))return {ok:false,msg:'Não incluso no seu plano'};return {ok:true}}
@@ -2581,6 +2624,10 @@ function renderAP(){if(!AP||!$('apc'))return;if(!AP.logged)return loginAP();cons
   $('apn').querySelectorAll('button').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.at;renderAP();$('apc').scrollTop=0});
   const el=$('apc'),st=el.scrollTop;el.innerHTML=APV[AP.tab](c);el.scrollTop=st;APB[AP.tab]?.(c);apPushCheck(c)}
 const APV={
+wod(){wodSub();const d0=AP.wday||today(),ds=[...Array(7)].map((_,i)=>addD(today(),i-6)),l=wodDia(d0);
+  return `<div class="ap-hi"><small>${d0===today()?'Treino de hoje':'Treino de '+fd(d0)}</small><h2>WOD</h2></div>
+  <div class="ap-days">${ds.map(x=>`<button data-wdy="${x}" class="${x===d0?'on':''}"><small>${x===today()?'Hoje':DIAS[new Date(x+'T12:00').getDay()]}</small><b>${x.slice(8)}</b></button>`).join('')}</div>
+  ${wodErr?`<div class="ap-card ap-mut">O treino não carregou agora. Tente de novo daqui a pouco.</div>`:!S.wod?'<div class="ap-card ap-mut">Carregando…</div>':l.length?l.map(w=>`<div class="ap-card wodx">${wodHTML(w)}</div>`).join(''):`<div class="ap-card ap-mut">${d0===today()?'O treino de hoje ainda não foi publicado.':'Não teve WOD neste dia.'}</div>`}`},
 msgs(c){const l=msgsCli(AP.cid);return `<h3 class="ap-h" style="margin-top:4px">Mensagens</h3>${l.length?l.map(m=>`<div class="ap-msg${c.lidas?.[m.key]?'':' un'}"><span class="mi">${GIC[m.gat]||'notifications'}</span><div><small>${m.d===today()?'Hoje':fd(m.d)} · ${esc(m.h)}</small><b>${esc(m.tit)}</b><p>${esc(m.txt)}</p></div></div>`).join(''):'<div class="ap-card ap-mut">Nenhuma mensagem ainda.</div>'}`},
 inicio(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)),prox=minhasAulas()[0],tr=Object.values(AP.tre)[0],cs=cStat(c);
   return `<div class="ap-hi"><small>${(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))}</small><h2>Olá, ${esc(String(c.nome).split(' ')[0].toLowerCase().replace(/^./,x=>x.toUpperCase()))}!</h2></div>
@@ -2651,6 +2698,7 @@ function exPlayer(n){const x=exInfo(n)||{};const el=document.createElement('div'
   el.querySelector('.vt').textContent=n;el.querySelector('.vx').onclick=()=>el.remove();el.onclick=e=>{if(e.target===el)el.remove()};document.querySelector('.phone')?.appendChild(el)}
 function stopRT(){if(RT){clearInterval(RT.iv);RT.el.remove();RT=null}}
 const APB={
+wod(){$('apc').querySelectorAll('[data-wdy]').forEach(b=>b.onclick=()=>{AP.wday=b.dataset.wdy;renderAP()});const s=$('apc').querySelector('.ap-days');if(s)s.scrollLeft=s.scrollWidth},
 msgs(c){const l=msgsCli(AP.cid).filter(m=>!c.lidas?.[m.key]);if(l.length){const o={};l.forEach(m=>o[m.key]=true);db.doc('clientes/'+AP.cid).update({lidas:o}).catch(()=>{})}},
 inicio(){const ckb=$('apc').querySelector('[data-ck]');if(ckb)ckb.onclick=ckScan;const pyb=$('apc').querySelector('[data-pay]');if(pyb)pyb.onclick=apCartao;$('apc').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.go;renderAP()});$('apc').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{AP.tab='treinos';AP.tid=b.dataset.tr;AP.ses=null;renderAP()})},
 treinos(){const q=s=>$('apc').querySelectorAll(s),W=()=>{const k=AP.tid+':'+AP.ses;return AP.wk[k]=AP.wk[k]||{}},X=i=>{const w=W();return w[i]=w[i]||{sets:[],kg:[]}};
