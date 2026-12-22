@@ -19,6 +19,10 @@ gcloud functions deploy totalpass --gen2 --project "$PROJ" --region "$REG" --run
   --trigger-http --allow-unauthenticated --memory 256Mi --timeout 60s --min-instances 0 --max-instances 3 --set-env-vars "WEBHOOK_KEY=$KEY" --quiet >/dev/null
 URL="https://$REG-$PROJ.cloudfunctions.net/totalpass"
 echo "- resposta do servidor: $(curl -s -m 30 "$URL")"
+if [[ "$PLACE_KEY" == tp_sbx_* ]]; then
+  # chave de teste: o cadastro e feito a mao no portal, o login da API so aceita chave de producao
+  echo "3/3 Chave de teste: falta colar o endereco no portal da TotalPass."; bash endereco.sh; exit 0
+fi
 echo "3/3 Cadastrando o endereco na TotalPass..."
 if PARTNER_KEY="$PARTNER_KEY" PLACE_KEY="$PLACE_KEY" WEBHOOK_URL="$URL?k=$KEY" node registrar.js; then echo; echo "PRONTO! Servidor no ar e ligado na TotalPass."
 else echo; echo "O servidor foi instalado, mas a TotalPass nao aceitou o cadastro. Mande estas ultimas linhas para o Claude."; fi
