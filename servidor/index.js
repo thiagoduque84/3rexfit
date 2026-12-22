@@ -1,10 +1,14 @@
 'use strict';
 const functions = require('@google-cloud/functions-framework');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { tratarAviso, chaveOk, formato } = require('./nucleo');
+const reservas = require('./reservas');
 initializeApp();
 const db = getFirestore();
+const { WEBHOOK_KEY, TP_PARCEIRO, TP_UNIDADE } = process.env;
+/* Reservas so ligam depois do reservas.sh, que guarda as duas chaves no servidor. */
+const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
 
 const banco = {
   jaTratado: async id => (await db.doc('integracoesLog/' + id).get()).exists,
@@ -16,14 +20,19 @@ const banco = {
     const log = db.doc('integracoesLog/' + r.id), ck = db.doc('checkins/' + r.dia), ag = db.doc('agenda/' + r.dia);
     const [l, c, g] = await Promise.all([t.get(log), t.get(ck), t.get(ag)]);
     if (l.exists) return;
+    // no Firestore, todas as leituras vem antes da primeira gravacao
+    const meus = r.ok && r.cid ? Object.entries(g.data()?.lista || {}).filter(([, x]) => x.cid === r.cid && !x.pres) : [];
+    const l2 = await Promise.all(meus.map(async ([aid, x]) => [aid, x.aula ? (await t.get(db.doc('aulas/' + x.aula))).data() : null]));
     t.set(log, { origem: 'TotalPass', dia: r.dia, hora: r.hora, ok: r.ok, status: r.status, cid: r.cid, plano: r.plano });
     if (!r.ok) { t.set(db.doc('negados/' + r.dia), { lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, msg: r.msg } } }, { merge: true }); return; }
     // aula agendada hoje: marca a presenca
-    const meus = r.cid ? Object.entries(g.data()?.lista || {}).filter(([, x]) => x.cid === r.cid && !x.pres) : [];
     let mod = '';
     if (meus.length) {
-      const [aid, x] = meus[0], aula = x.aula ? await t.get(db.doc('aulas/' + x.aula)) : null;
-      mod = aula?.data()?.mod || '';
+      // mais de uma aula no dia: vale a de horario mais perto do check-in
+      const min = h => { const [a, b] = String(h || '0:0').split(':'); return +a * 60 + +b; };
+      l2.sort((a, b) => Math.abs(min(a[1]?.hora) - min(r.hora)) - Math.abs(min(b[1]?.hora) - min(r.hora)));
+      const [aid, aula] = l2[0];
+      mod = aula?.mod || '';
       t.set(ag, { lista: { [aid]: { pres: r.hora, presVia: 'totalpass' } } }, { merge: true });
     }
     const ja = r.cid && Object.values(c.data()?.lista || {}).some(x => x.cid === r.cid);
@@ -36,13 +45,23 @@ async function validar(link) {
     return { status: r.status, texto: (await r.text()).slice(0, 2000) };
   } catch (e) { return { status: 0, texto: '' }; }
 }
-functions.http('totalpass', async (req, res) => {
-  if (req.method === 'GET') return res.status(200).send('3REX FIT: servidor no ar');
-  if (req.method !== 'POST') return res.status(405).end();
-  if (!chaveOk(req.query.k, process.env.WEBHOOK_KEY)) return res.status(403).end();
+functions.http('totalpass', async (req, resp) => {
+  if (req.method === 'GET') return resp.status(200).send('3REX FIT: servidor no ar');
+  if (req.method !== 'POST') return resp.status(405).end();
+  if (!chaveOk(req.get('x-chave') || req.query.k, WEBHOOK_KEY)) return resp.status(403).end();
   try {
+    const acao = req.query.a;
+    if (acao === 'sync' || acao === 'ligar') {
+      if (!res) return resp.status(200).json({ ok: false, r: 'reservas ainda nao ligadas' });
+      const z = acao === 'ligar' ? await res.ligar('https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpass?k=' + WEBHOOK_KEY) : await res.sincronizar();
+      console.log('totalpass reservas:', JSON.stringify(z)); return resp.status(200).json(z);
+    }
+    if (req.body?.slot) {
+      const z = res ? await res.reserva(req.body) : 'reservas nao ligadas';
+      console.log('totalpass reserva:', z, '| status', String(req.body.slot.status).slice(0, 20)); return resp.status(200).json({ resultado: z });
+    }
     const r = await tratarAviso(req.body, { validar, banco });
     console.log('totalpass:', r.r, '|', formato(req.body));
-    res.status(r.http).json({ resultado: r.r });
-  } catch (e) { console.error('totalpass: erro', e.code || e.message); res.status(500).end(); }
+    resp.status(r.http).json({ resultado: r.r });
+  } catch (e) { console.error('totalpass: erro', e.code || e.message); resp.status(500).end(); }
 });

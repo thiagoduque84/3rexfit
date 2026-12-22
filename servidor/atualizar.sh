@@ -7,7 +7,7 @@ K="$(gcloud functions describe totalpass --gen2 --project "$PROJ" --region "$REG
 D="$(mktemp -d)"; git clone -q --depth 1 https://github.com/thiagoduque84/3rexfit.git "$D" </dev/null
 echo "1/2 Atualizando o servidor (uns 3 minutos, nao feche)..."
 gcloud functions deploy totalpass --gen2 --project "$PROJ" --region "$REG" --runtime nodejs22 --source "$D/servidor" --entry-point totalpass \
-  --trigger-http --allow-unauthenticated --memory 256Mi --timeout 60s --min-instances 0 --max-instances 3 --set-env-vars "WEBHOOK_KEY=$K" --quiet >/dev/null </dev/null
+  --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 3 --update-env-vars "WEBHOOK_KEY=$K" --quiet >/dev/null </dev/null
 T="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo; echo "2/2 AGORA clique em Testar agora no portal da TotalPass. Estou esperando (ate 10 minutos)..."
 for _ in $(seq 60); do
