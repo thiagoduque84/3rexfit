@@ -260,6 +260,13 @@ body.tvm .tot h1{font-size:clamp(30px,4.2vw,70px)}body.tvm .tot .stp div{font-si
 .tlg{max-width:260px}
 .tbx{display:flex;gap:clamp(14px,1.6vw,26px);justify-content:flex-end;align-items:stretch;margin-top:auto;padding-top:clamp(14px,2vh,28px)}
 .tbx:not(:has(:not(:empty))){display:none}
+.tface{display:flex;align-items:center;gap:16px;margin-top:14px;background:#17181d;border:2px solid #2a2b31;border-radius:16px;padding:12px 16px}.tface .fv{width:clamp(110px,9vw,170px);aspect-ratio:4/3;object-fit:cover;border-radius:12px;transform:scaleX(-1);background:#000;flex:none}.tface .fv[hidden]{display:none}.tface .fx{flex:1;min-width:0}.tface .ft{display:block;font-size:clamp(17px,1.7vw,28px);line-height:1.25}.tface small{color:#9b9eaa;font-size:13px}.tface button{background:none;border:1px solid #3a3c44;color:#b9bcc6;min-height:36px;font-size:13px;flex:none}
+body.tvm .tot .stp{display:flex;flex-wrap:wrap;gap:1vh 2vw;margin:1.4vh 0}body.tvm .tot .stp div{font-size:clamp(15px,1.15vw,24px);gap:9px}body.tvm .tot .stp i{white-space:nowrap}
+body.tvm .tot .wl{display:flex;flex-wrap:wrap;gap:8px 22px;padding-top:10px;margin-top:4px;order:1;max-height:76px;overflow:hidden}body.tvm .tot .wl small{width:100%}body.tvm .tot .wl:empty{display:none}body.tvm .tot .wl div>span:nth-of-type(1){margin-right:0!important}body.tvm .tot .wl div{max-width:260px;font-size:15px;white-space:nowrap}
+body.tvm .tface{margin-top:0;padding:16px 20px}body.tvm .tface .fv{width:clamp(140px,12vw,240px)}body.tvm .tbx{order:2}
+@media(max-height:1000px){body.tvm .trc{zoom:.88;height:102vh}}@media(max-height:850px){body.tvm .trc{zoom:.72;height:125vh}}
+.tface[data-c=ok]{border-color:#ffa31a}.tface[data-c=load]{border-color:#4b7bec}.tface[data-c=bom]{border-color:#1fa34a;background:#10261a}.tface[data-c=er]{border-color:#e05656;background:#2a1416}
+.rs-t{margin:0;padding:12px 14px;border-left:4px solid var(--blueb);background:var(--pn);border-radius:8px;line-height:1.5}.rs-v{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}.rs-v video{width:100%;height:100%;object-fit:cover}.rs-v video.esp{transform:scaleX(-1)}.rs-v i{position:absolute;left:50%;top:50%;width:46%;height:76%;transform:translate(-50%,-50%);border:4px dashed #fff9;border-radius:50%}.rs-v i.on{border:4px solid #2fd06a}.rs-p{display:flex;gap:8px;justify-content:center}.rs-p i{width:34px;height:8px;border-radius:4px;background:var(--line)}.rs-p i.on{background:#1fa34a}
 .tapp:not(:empty),.tpix:not(:empty),.twf:not(:empty){display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;width:clamp(180px,15vw,250px);background:#16171b;border:1px solid #2a2b31;border-radius:14px;padding:12px 14px 14px}
 .tpix:empty,.tapp:empty,.twf:empty{display:none}.twf b{display:block;font-size:clamp(13px,1vw,16px);line-height:1.3}.twf span{color:#c9cbd3;font-size:clamp(11.5px,.85vw,14px);line-height:1.4}.tvoe{background:#fff;border-radius:8px;padding:3px 12px;display:flex;align-items:center;height:34px}.tvoe img{height:28px;width:auto;display:block}
 .tbh{width:100%;display:flex;justify-content:center;align-items:center;height:36px;padding-bottom:6px;border-bottom:1px solid #2a2b31;margin-bottom:4px}
@@ -1918,6 +1925,7 @@ async function ckApp(cid,via){const c=S.cli[cid];if(!c)return {ok:false,msg:'Alu
   return {ok:true,msg:(ag?'Presença confirmada na aula de '+mNome(S.aul[S.wk[today()][ag].aula].mod)+'.':'Check-in feito. Bom treino!')+(res?.length?' Nesta semana: '+res.map(resTxt).join(' | ')+'.':'')}}
 let TOT=null;
 function totTick(){if(view!=='checkin'||!$('tqr')){clearInterval(TOT);TOT=null;return}
+  if(TVDAY&&TVDAY!==today()&&document.body.classList.contains('tvm')&&window.HOST&&navigator.onLine){TVDAY=today();location.reload();return} /* TV ligada direto: recomeça a cada dia */
   const t=Date.now(),c=ckCode(t),left=ckLeft(t);if($('tqr').dataset.c!==c){$('tqr').dataset.c=c;$('tqr').innerHTML=qrSvg('3REXFIT-CK:'+c);$('tcd').textContent=c.slice(0,3)+' '+c.slice(3)}
   $('ttb').style.width=(100*left/CKW)+'%';$('tvl').textContent='Código válido até '+(new Date(t).getHours()<12?'12:00':'23:59')}
 function apAviso(msg){const ph=document.querySelector('.phone');if(!ph)return toast(msg);const el=document.createElement('div');el.className='ap-scan';
@@ -1957,6 +1965,8 @@ function ckScan(){const ph=document.querySelector('.phone');if(!ph)return;const 
       while(on&&stream){await new Promise(r=>setTimeout(r,350));if(!on||!stream||v.readyState<2)continue;const l=await qrFrom(v,v.videoWidth,v.videoHeight);if(l===null){st('Este celular não lê o QR ao vivo aqui. Use "Tirar foto do QR" ou digite o código.');break}const h=hitOf(l);if(h){stopCam();v.style.display='none';go2(h);break}}}
     catch(e){stopCam();v.style.display='none';st(e.name==='NotAllowedError'?'A câmera ao vivo não está liberada aqui (no app do Claude ela não funciona). Use "Tirar foto do QR" ou digite o código.':'Não encontrei a câmera. Use "Tirar foto do QR" ou digite o código.')}};
   $('ck_cam').click()}
+/* ao abrir a tela, não repete as boas-vindas de quem entrou antes */
+const tvNovo=x=>{const m=h=>{const[a,b]=String(h||'0:0').split(':');return +a*60+ +b};return m(now())-m(x.hora)<=2};
 let TVQ=[],TVSEEN=new Set(),TVDAY='',TVT=null;
 function tvMode(on){document.body.classList.toggle('tvm',on);try{on?sessionStorage.setItem('3rexTV','1'):sessionStorage.removeItem('3rexTV')}catch(e){}
   if(on&&location.hash!=='#checkin')location.hash='#checkin'}
@@ -1971,6 +1981,56 @@ function tvNext(){if(TVT||!TVQ.length||!$('tvw'))return;const x=TVQ.shift(),c=x.
    ${ags.length?`<div class="pl" style="font-size:clamp(15px,1.6vw,22px)">Suas aulas agendadas</div><div class="ags">${ags.slice(0,4).map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:c?'<div class="pl" style="font-size:clamp(15px,1.6vw,22px)">Nenhuma aula agendada · bom treino!</div>':''}
    <div class="bar2"><i></i></div></div>`;
   beep(990,.12);TVT=setTimeout(()=>{TVT=null;if($('tvw'))$('tvw').innerHTML='';tvNext()},6000)}
+/* ---------- reconhecimento facial ----------
+   Tudo roda no navegador: as imagens da câmera não são gravadas nem enviadas. Em rostos/{cid} fica só o código numérico e a autorização. */
+const FLIM=.43,FFOLGA=.06,FTERMO='Autorizo a 3REX Training Club a usar meu rosto somente para fazer check-in na academia. O sistema guarda um código numérico do rosto, sem fotos. Posso pedir para apagar quando quiser e continuar usando o QR Code.';
+let FLIB=null,FT=null,FROS={},FUN=null;
+const fPode=()=>!!window.HOST&&['sistema','pro','tv'].includes(HOST.mode);
+const fBase=()=>new URL((HOST.mode==='sistema'?'':'../')+'face/',location.origin+location.pathname.replace(/[^/]*$/,'')).href;
+function fLib(){return FLIB=FLIB||(async()=>{if(!window.faceapi)await new Promise((ok,no)=>{const e=document.createElement('script');e.src=fBase()+'face-api.js';e.onload=ok;e.onerror=()=>no(new Error('biblioteca'));document.head.appendChild(e)});
+  const f=window.faceapi;await f.tf.ready();await Promise.all([f.nets.tinyFaceDetector,f.nets.faceLandmark68Net,f.nets.faceRecognitionNet].map(n=>n.loadFromUri(fBase()+'model')));return f})().catch(e=>{FLIB=null;throw e})}
+const fErro=e=>e?.name==='NotAllowedError'?'A câmera está bloqueada. Clique no cadeado ao lado do endereço e permita a câmera.':e?.name==='NotFoundError'||e?.name==='OverconstrainedError'?'Nenhuma câmera encontrada. Confira se a webcam está ligada no computador.':e?.name==='NotReadableError'?'A câmera está em uso por outro programa. Feche o outro programa e tente de novo.':'Não consegui ligar o reconhecimento facial. Confira a internet e tente de novo.';
+async function fCam(v,face){if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error(''),{name:'NotFoundError'});const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:1280},height:{ideal:720},facingMode:face||'user'}});v.srcObject=st;v.muted=true;v.playsInline=true;await v.play();return st}
+const fSolta=st=>st?.getTracks().forEach(t=>t.stop());
+/* maior rosto da imagem; larg = parte da largura que ele ocupa (serve para ignorar quem passa longe) */
+async function fMaior(f,v){const w=v.videoWidth;if(!w)return null;const l=await f.detectAllFaces(v,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.55}));if(!l.length)return null;const d=l.sort((a,b)=>b.box.area-a.box.area)[0];return {box:d.box,larg:d.box.width/w,n:l.filter(x=>x.box.area>d.box.area*.5).length}}
+async function fCodigo(f,v,box){const m=box.width*.6,x=Math.max(0,box.x-m),y=Math.max(0,box.y-m),w=Math.min(v.videoWidth-x,box.width+2*m),h=Math.min(v.videoHeight-y,box.height+2*m),c=document.createElement('canvas'),k=Math.min(1,480/Math.max(w,h));c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(v,x,y,w,h,0,0,c.width,c.height);
+  const q=await f.detectSingleFace(c,new f.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.55})).withFaceLandmarks().withFaceDescriptor();if(!q)return null;
+  const md=p=>p.reduce((a,b)=>({x:a.x+b.x/p.length,y:a.y+b.y/p.length}),{x:0,y:0}),e=md(q.landmarks.getLeftEye()),d=md(q.landmarks.getRightEye()),n=q.landmarks.getNose()[3],giro=(n.x-Math.min(e.x,d.x))/Math.max(1,Math.abs(d.x-e.x));return {d:Array.from(q.descriptor),giro}}
+const fDist=(a,b)=>{let t=0;for(let i=0;i<128;i++){const z=a[i]-b[i];t+=z*z}return Math.sqrt(t)};
+const fCods=x=>Object.values(x?.d||{});
+/* só aceita se for bem parecido com um aluno e claramente menos parecido com o segundo colocado */
+function fQuem(d,ros,fora){let a=[null,9],b=9;for(const cid in ros){if(cid===fora||!ros[cid].aut||!S.cli[cid])continue;const m=Math.min(...fCods(ros[cid]).map(x=>fDist(d,x)));if(m<a[1]){b=a[1];a=[cid,m]}else if(m<b)b=m}
+  return a[1]<=FLIM&&b-a[1]>=FFOLGA?a[0]:null}
+const fSt=(t,c)=>{const e=$('tface');if(!e)return;e.dataset.c=c||'';const x=e.querySelector('.ft');if(x&&x.textContent!==t)x.textContent=t};
+function fTvDesliga(){if(FT){FT.on=false;fSolta(FT.st);FT=null}if(FUN){FUN();FUN=null}}
+function fTvInit(){const e=$('tface');if(!e)return;if(!fPode()){e.innerHTML='<div class="fx"><b class="ft">Reconhecimento facial: só no sistema online.</b></div>';return}
+  let lig=false;try{lig=localStorage.getItem('3rexFace')==='1'}catch(x){}
+  if(FT)fTvDesliga();
+  e.innerHTML='<video class="fv" hidden></video><div class="fx"><b class="ft">Check-in pelo rosto desligado</b><small>Câmera usada só para o check-in de alunos cadastrados. Nenhuma imagem é gravada.</small></div><button id="tfb">Ligar câmera</button>';e.dataset.c='off';
+  $('tfb').onclick=()=>{if(FT){try{localStorage.removeItem('3rexFace')}catch(x){}fTvDesliga();fTvInit()}else fTvLiga()};if(lig&&document.body.classList.contains('tvm'))fTvLiga()}
+async function fTvLiga(){const e=$('tface'),v=e.querySelector('video'),T=FT={on:true,st:null,cid:null,n:0,nao:0,cool:{},ate:0};fSt('Preparando a câmera…','load');$('tfb').textContent='Desligar câmera';
+  try{const f=await fLib();if(!T.on)return;T.st=await fCam(v);if(!T.on){fSolta(T.st);return}v.hidden=false;try{localStorage.setItem('3rexFace','1')}catch(x){}
+    if(!FUN)FUN=db.collection('rostos').onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());FROS=o},errSnap);
+    T.st.getVideoTracks()[0].onended=()=>{if(T.on){fTvDesliga();fTvInit();setTimeout(()=>$('tface')&&!FT&&fTvLiga(),5000)}};
+    fLoop(f,v,T)}catch(x){console.error(x);if(FT===T){fTvDesliga();$('tface')&&fSt(fErro(x),'er');if($('tfb'))$('tfb').textContent='Tentar de novo'}}}
+async function fLoop(f,v,T){while(T.on){if(view!=='checkin'||!v.isConnected){fTvDesliga();return}
+    try{const t=Date.now(),m=Object.keys(S.cli).length?await fMaior(f,v):null;
+      if(!m||m.larg<.13){T.cid=null;T.n=T.nao=0;if(t>T.ate)fSt('Olhe para a câmera para fazer o check-in','ok')}
+      else if(t>T.ate){const c=await fCodigo(f,v,m.box);
+        if(!c||c.giro<.16||c.giro>.84)fSt('Olhe de frente para a câmera','ok');
+        else{const q=fQuem(c.d,FROS);if(q){T.nao=0;T.n=q===T.cid?T.n+1:1;T.cid=q;fSt('Reconhecendo…','load');if(T.n>=3){T.n=0;await fEntrou(q,T)}}
+          else{T.cid=null;T.n=0;if(++T.nao>=6){T.nao=0;T.ate=Date.now()+4000;fSt('Não reconheci. Faça o check-in pelo QR Code.','er')}else fSt('Reconhecendo…','load')}}}
+    }catch(x){console.error('rosto',x)}
+    await new Promise(z=>setTimeout(z,T.cid?80:300))}}
+async function fEntrou(cid,T){const c=S.cli[cid],nm=pn(c.nome),t=Date.now();if(T.cool[cid]>t){T.ate=t+1500;const ja=Object.values(S.chk).find(x=>x.cid===cid);fSt(ja?nm+', seu check-in já foi feito às '+ja.hora+'.':nm+', fale com a recepção.',ja?'bom':'er');return}
+  T.cool[cid]=t+120000;T.ate=t+3000;
+  if(c.origem&&c.origem!=='Particular'){fSt('Olá, '+nm+'! Faça o check-in pelo app '+(/^(gympass|wellhub)/i.test(c.origem)?'Wellhub':c.origem)+'.','bom');T.ate=t+6000;return}
+  fSt('Olá, '+nm+'!','bom');
+  try{const z=await ckApp(cid,'rosto');if(z.ja){fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'bom');T.ate=Date.now()+4000}else if(z.ok)fSt('Check-in feito, '+nm+'!','bom');else{fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'er');T.ate=Date.now()+7000;if(!z.bloq){TVQ.push({cid,nome:c.nome,neg:true,msg:z.msg});tvNext()}}}
+  catch(x){console.error(x);T.cool[cid]=0;T.ate=Date.now()+4000;fSt('Sem conexão agora. Tente de novo ou fale com a recepção.','er')}}
+/* ficha do aluno */
+function rostoBox(c){const R=CP.ros,ok=R?.aut&&fCods(R).length,nao=R&&!R.aut;return `<div class="paybox"><span class="mi" style="color:${ok?'#1fa34a':'var(--blue)'}">face</span><div><b>Check-in pelo rosto</b> <span class="tag ${ok?'ok':nao?'at':''}">${ok?'Cadastrado':nao?'Não autorizou':'Não cadastrado'}</span><br><span class="mut">${ok?'Autorizado em '+fd(R.em)+(R.resp?' por '+esc(R.resp)+' (responsável)':''):nao?'Faz check-in pelo QR Code':'O aluno chega, olha para a câmera e o check-in é feito'}</span></div><button class="ib" id="crs">${ok?'Abrir':'Cadastrar rosto'}</button></div>`}
 /* ---------- oportunidades (leads) e agendamento online ---------- */
 const DIARIA=20;
 const LST={novo:['Novo','ld'],agendada:['Experimental agendada','xp'],compareceu:['Compareceu','ok'],faltou:['Faltou','at'],matriculado:['Matriculado','pr'],perdido:['Perdido','']};
@@ -2083,7 +2143,7 @@ async function relCalc(id,f){const t=today(),C=Object.entries(S.cli);
     if(f.mod)l=l.filter(x=>x.mod===f.mod);if(f.org)l=l.filter(x=>(x.origem||'Particular')===f.org);
     if(id==='checkins'){l.sort((x,y)=>(y.d+y.hora).localeCompare(x.d+x.hora));const nd=new Set(l.map(x=>x.d)).size;const po=o=>l.filter(x=>(x.origem||'Particular')===o).length;
       return {kpi:[['Check-ins',l.length],['Média por dia',nd?(l.length/nd).toFixed(1).replace('.',','):'0'],['Particular',po('Particular')],['Wellhub',po('Wellhub')],['TotalPass',po('TotalPass')]],cols:['Data','Hora','Cliente','Modalidade','Origem','Por'],
-        rows:l.map(x=>row([fd(x.d),x.hora,{t:x.nome,h:cl(x.cid,x.nome)},x.mod?mNome(x.mod):'',x.origem||'Particular',x.via==='app'?'App (QR Code)':'Recepção']))}}
+        rows:l.map(x=>row([fd(x.d),x.hora,{t:x.nome,h:cl(x.cid,x.nome)},x.mod?mNome(x.mod):'',x.origem||'Particular',x.via==='app'?'App (QR Code)':x.via==='rosto'?'Reconhecimento facial':x.via==='totalpass'?'App TotalPass':'Recepção']))}}
     const g={};l.forEach(x=>{const k=x.cid||x.nome;const y=g[k]=g[k]||{cid:x.cid,nome:x.nome,n:0,ms:new Set(),ult:''};y.n++;if(x.mod)y.ms.add(mNome(x.mod));if(x.d>y.ult)y.ult=x.d});
     const sem=Math.max(1,diasEntre(a,b).length/7),r=Object.values(g).sort((x,y)=>y.n-x.n);
     return {kpi:[['Clientes que treinaram',r.length],['Check-ins',l.length],['Média por cliente',r.length?(l.length/r.length).toFixed(1).replace('.',','):'0']],cols:['#','Cliente','Check-ins','Por semana','Modalidades','Último'],
@@ -2424,9 +2484,9 @@ leads:()=>hd('Oportunidades','<button class="p" id="ln">+ Nova oportunidade</but
 agendar:()=>window.HOST?.mode==='agendar'?`<div class="bk" id="bk"></div>`:hd('Agendamento online')+`<div class="box" style="margin-bottom:12px"><b>Link para divulgar</b> (Instagram, WhatsApp, Google): <a href="https://thiagoduque84.github.io/3rexfit/agendar/" target="_blank" rel="noopener">thiagoduque84.github.io/3rexfit/agendar</a> <button id="bkcp" onclick="navigator.clipboard.writeText('https://thiagoduque84.github.io/3rexfit/agendar/').then(()=>toast('Link copiado.'))">Copiar link</button><p class="mut" style="margin:6px 0 0">Abre sem login. Os agendamentos entram em <a href="#leads">Oportunidades</a> e na Agenda como aula experimental. Abaixo, a mesma página para usar na recepção.</p></div><div class="bk" id="bk"></div>`,
 checkin:()=>`<div class="tvhide">`+hd('Check-in (TV)','<button class="p" id="ttv"><span class="mi">tv</span> Abrir modo TV</button>')+`<p class="mut" style="margin-top:-6px">Para o balcão: abra o 3REX FIT numa <b>nova janela do navegador</b>, arraste para a segunda tela, entre em Check-in (TV) e toque em <b>Abrir modo TV</b> (depois aperte F11 para tela cheia). A janela fica só com o QR Code; quando o aluno faz o check-in, aparecem o nome, o plano e as aulas dele por 6 segundos. O código muda só 2 vezes por dia: à meia-noite e ao meio-dia.</p></div>
  <div class="tot" id="tot"><button class="tvx" id="tvx">Sair do modo TV</button><div id="tvw"></div><div class="qrw"><div id="tqr" style="width:100%"></div><div class="cd" id="tcd"></div><div class="tb"><i id="ttb"></i></div><small id="tvl" style="color:#555"></small></div>
- <div class="trc"><div class="tlg">${$('lgsrc')?.innerHTML||''}</div><h1>Chegou? Faça seu check-in!</h1><p>Confirme sua presença antes de treinar.</p>
+ <div class="trc"><div class="tlg">${$('lgsrc')?.innerHTML||''}</div><h1>Chegou? Faça seu check-in!</h1><p>Olhe para a câmera, se já cadastrou o rosto, ou use o app:</p>
  <div class="stp"><div><b>1</b>Abra o app da 3REX</div><div><b>2</b>Toque em <i>&nbsp;Fazer check-in</i></div><div><b>3</b>Aponte a câmera para o QR Code</div></div>
- <div class="wl" id="twl"></div><p style="font-size:13px;color:#8a8d98;margin-top:14px">Reconhecimento facial: em breve.</p><div class="tbx"><div class="twf" id="twf"></div><div class="tpix" id="tpix"></div><div class="tapp" id="tapp"></div></div></div></div>
+ <div class="wl" id="twl"></div><div class="tface" id="tface"></div><div class="tbx"><div class="twf" id="twf"></div><div class="tpix" id="tpix"></div><div class="tapp" id="tapp"></div></div></div></div>
  <section class="box tvhide" style="margin-top:14px"><h2>QR Code para baixar o app</h2><p class="mut" style="margin:0 0 8px">Aparece no canto de baixo da tela da TV. Coloque aqui o link do app do aluno.</p><div class="tools" style="margin:0"><input id="tapu" type="url" placeholder="https://…" value="${esc(S.cfgApp?.url||'')}" aria-label="Link do app do aluno"><button class="bsv p" id="taps">Salvar link</button></div></section>
  <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Pix</h2><p class="mut" style="margin:0 0 8px">Aparece na TV ao lado do QR do app, para o aluno pagar por Pix. Cole o código <b>Pix copia e cola</b> que o app do banco gera (QR Code de valor livre). Depois de receber, lance o pagamento no sistema.</p><div class="tools" style="margin:0"><input id="tpxu" placeholder="00020126…" value="${esc(S.cfgPix?.payload||'')}" aria-label="Pix copia e cola"><input id="tpxn" placeholder="Nome que aparece" value="${esc(S.cfgPix?.nome||'')}" aria-label="Nome do recebedor" style="max-width:260px"><button class="bsv p" id="tpxs">Salvar Pix</button></div></section>
  <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Wi-Fi</h2><p class="mut" style="margin:0 0 8px">Aparece na TV junto dos outros QR Codes. O aluno aponta a câmera e o celular já conecta na rede.</p><div class="tools" style="margin:0"><input id="twfs" placeholder="Nome da rede" value="${esc(S.cfgWifi?.ssid||'')}" aria-label="Nome da rede Wi-Fi"><input id="twfp" placeholder="Senha" value="${esc(S.cfgWifi?.senha||'')}" aria-label="Senha do Wi-Fi" style="max-width:220px"><label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" id="twfl" ${S.cfgWifi?.logo?'checked':''}> Logo da Voe Internet</label><button class="bsv p" id="twfb">Salvar Wi-Fi</button></div></section>`,
@@ -2477,7 +2537,7 @@ relatorios(){REL.id=null;REL.out=null},
 leads(){window.LF=window.LF||'ativos';$('ln').onclick=()=>openModal({kind:'lead'});$('lq').oninput=FILL.leads},
 agendar(){bkSub()},
 checkin(){clearInterval(TOT);TOT=setInterval(totTick,1000);$('taps').onclick=()=>{const u=$('tapu').value.trim();if(u&&!/^https:\/\//.test(u))return toast('O link precisa começar com https://');db.doc('config/app').set({url:u}).then(()=>toast(u?'Link salvo: o QR Code já aparece na TV.':'Link removido.'),fail)};$('twfb').onclick=()=>{const s=$('twfs').value.trim(),p=$('twfp').value;db.doc('config/wifi').set({ssid:s,senha:p,logo:$('twfl').checked}).then(()=>toast(s?'Wi-Fi salvo: o QR Code já aparece na TV.':'Wi-Fi removido.'),fail)};$('tpxs').onclick=()=>{const p=$('tpxu').value.trim().replace(/\s+/g,''),n=$('tpxn').value.trim();if(p&&!/^000201.*BR\.GOV\.BCB\.PIX/i.test(p))return toast('Isso não parece um código Pix copia e cola. Ele começa com 000201.');db.doc('config/pix').set({payload:p,nome:n}).then(()=>toast(p?'Pix salvo: o QR Code já aparece na TV.':'Pix removido.'),fail)};TVQ=[];TVSEEN=new Set([...Object.keys(S.chk),...Object.keys(S.neg||{}).map(k=>'n'+k)]);TVDAY=today();
-  $('ttv').onclick=()=>tvMode(true);$('tvx').onclick=()=>tvMode(false)},
+  fTvInit();$('ttv').onclick=()=>{tvMode(true);if(!FT)fTvInit()};$('tvx').onclick=()=>tvMode(false)},
 app(){const ids=Object.keys(S.cli);if(!AP||!S.cli[AP.cid]){const f=sorted(S.cli).find(([,c])=>ativo(c))||sorted(S.cli)[0];if(f)openAP(f[0])}if(AP&&window.HOST?.mode==='aluno'&&!AP.logged){AP.logged=true;renderAP()}if(AP)$('aps').value=AP.cid;$('aps').onchange=e=>openAP(e.target.value)},
 recepcao(){$('rq').oninput=FILL.recepcao;$('rav').onclick=()=>openModal({kind:'avulso'})},
 clientes(){$('cq').oninput=FILL.clientes;$('cf').onchange=FILL.clientes;$('cn').onclick=()=>openModal({kind:'cli'})},
@@ -2604,8 +2664,8 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
 checkin(){totTick();{const u=S.cfgApp?.url||'',el=$('tapp');if(el&&el.dataset.u!==u){el.dataset.u=u;el.innerHTML=u?`<div class="tbh"><span class="tbl">${$('lgsrc')?.innerHTML||''}</span></div><div class="tbq">${qrSvg(u)}</div><b>Baixe o app 3REX FIT</b><span>Agende aulas, veja seu treino e faça check-in. Android e iPhone.</span>`:''}}{const w=S.cfgWifi||{},el=$('twf'),k=(w.ssid||'')+'|'+(w.senha||'')+'|'+(w.logo?1:0);if(el&&el.dataset.k!==k){el.dataset.k=k;const e=s=>String(s).replace(/([\\;,:"])/g,'\\$1');el.innerHTML=w.ssid?`<div class="tbh">${w.logo?`<span class="tvoe"><img src="${VOE_LOGO}" alt="Voe Internet"></span>`:'<span class="pxl"><span class="mi" style="color:#4ade80">wifi</span>Wi-Fi</span>'}</div><div class="tbq">${qrSvg('WIFI:S:'+e(w.ssid)+';T:'+(w.senha?'WPA':'nopass')+';P:'+e(w.senha||'')+';;')}</div><b>Wi-Fi grátis para alunos</b><span>Rede: ${esc(w.ssid)}${w.senha?'<br>Senha: '+esc(w.senha):''}</span>`:''}}{const p=S.cfgPix?.payload||'',el=$('tpix');if(el&&el.dataset.p!==p){el.dataset.p=p;el.innerHTML=p?`<div class="tbh"><span class="pxl"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#32bcad" d="M5.3 6.5h.6c.9 0 1.7.3 2.3 1l3 3c.4.4 1.1.4 1.5 0l3-3c.6-.6 1.4-1 2.3-1h.5L14.8 2.8a4 4 0 0 0-5.6 0zm13.3 11h-.4c-.9 0-1.7-.4-2.3-1l-3-3a1.1 1.1 0 0 0-1.6 0l-3 3c-.6.6-1.4 1-2.3 1h-.6l3.7 3.7a4 4 0 0 0 5.7 0zm2.6-8.3-2.2-2.2h-.5c-.6 0-1.2.2-1.6.7l-3 3a2 2 0 0 1-2.8 0l-3-3c-.4-.4-1-.7-1.6-.7h-.8L2.8 9.2a4 4 0 0 0 0 5.6l2.9 2.9h.8c.6 0 1.2-.2 1.6-.7l3-3a2 2 0 0 1 2.8 0l3 3c.5.5 1 .7 1.6.7h.5l2.2-2.2a4 4 0 0 0 0-5.6z"/></svg>Pague com Pix</span></div><div class="tbq">${qrSvg(p)}</div><b>Mensalidade, diária ou produtos</b><span>${S.cfgPix?.nome?esc(S.cfgPix.nome)+' · ':''}Depois de pagar, mostre o comprovante na recepção.</span>`:''}}const l=Object.values(S.chk).sort((a,b)=>b.hora.localeCompare(a.hora)),u=l[0];
   const fo=x=>{const c=S.cli[x.cid];return c?.foto?`<img src="${esc(blobSrc(c.foto))}" alt="">`:`<span class="ph-av">${esc(inic(x.nome))}</span>`};
   const fn=n=>esc(String(n||'').split(' ')[0].toLowerCase().replace(/^./,x=>x.toUpperCase()));
-  if(TVDAY!==today()){TVDAY=today();TVSEEN=new Set()}
-  Object.entries(S.chk).forEach(([id,x])=>{if(!TVSEEN.has(id)){TVSEEN.add(id);TVQ.push(x)}});Object.entries(S.neg||{}).forEach(([id,x])=>{if(!TVSEEN.has('n'+id)){TVSEEN.add('n'+id);TVQ.push({...x,neg:true})}});tvNext();
+  if(TVDAY&&TVDAY!==today()&&document.body.classList.contains('tvm')&&window.HOST){location.reload();return}if(TVDAY!==today()){TVDAY=today();TVSEEN=new Set()}
+  Object.entries(S.chk).forEach(([id,x])=>{if(!TVSEEN.has(id)){TVSEEN.add(id);if(tvNovo(x))TVQ.push(x)}});Object.entries(S.neg||{}).forEach(([id,x])=>{if(!TVSEEN.has('n'+id)){TVSEEN.add('n'+id);if(tvNovo(x))TVQ.push({...x,neg:true})}});tvNext();
   $('twl').innerHTML=l.length?`<small style="color:#8a8d98">Últimos check-ins (${l.length} hoje)</small>`+l.slice(0,5).map(x=>`<div>${fo(x)}<span style="margin-right:auto">${esc(x.nome)}</span><span style="color:#8a8d98">${esc(x.hora)}</span></div>`).join(''):''},
 app(){renderAP()},
 inicio(){
@@ -2695,6 +2755,7 @@ function setWeek(d){const x=new Date(d+'T12:00'),dw=(x.getDay()+6)%7;wkStart=add
 function openCP(id){closeCP();CP={id,tab:'resumo',tre:{},ava:{},hist:null,u:[]};
   CP.u.push(db.collection('clientes/'+id+'/treinos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());CP&&(CP.tre=o);fill();iaGuarda(Object.values(o).map(x=>[id,x])).catch(()=>{})},errSnap));
   CP.u.push(db.collection('clientes/'+id+'/avaliacoes').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());CP&&(CP.ava=o);fill()},errSnap));
+  if(fPode())CP.u.push(db.doc('rostos/'+id).onSnapshot(s=>{if(CP&&CP.id===id){CP.ros=s.exists?s.data():null;fill()}},errSnap));
   loadHist()}
 async function loadHist(){if(!CP)return;const id=CP.id,t=today(),d=new Date();d.setMonth(d.getMonth()-24);const by=await getMonths(monthsBetween(ld(d).slice(0,7),t.slice(0,7)));
   if(CP&&CP.id===id){CP.byM=by;CP.hist=null;fill()}}
@@ -2725,10 +2786,11 @@ resumo(c){const h=hist(),tot=h?h.filter(v=>v.pagoEm>=addD(today(),-365)).reduce(
      <div class="pc-a">${!k.cancelado?`<button class="ib ren" data-rk="${esc(k.venda)}"><span class="mi">autorenew</span>Renovar</button>`:''}<button class="ib" data-dk="${esc(k.venda)}"><span class="mi">info</span>Detalhes</button></div></div>`};
   $('cpc').innerHTML=`<section class="box"><div class="hd" style="margin-bottom:10px"><h2 style="margin:0;margin-right:auto">Planos ${ks.length>1?'('+ks.length+')':''}</h2><button class="ib" id="rnp"><span class="mi">add</span>Novo plano</button></div>${ks.length?`<div class="pcs">${ks.map(card).join('')}</div>`:'<p class="empty" style="padding:6px 0">Nenhum plano ativo. Toque em Novo plano para vender.</p>'}</section>
   ${(()=>{const A=S.ass[CP.id];if(c.origem&&c.origem!=='Particular')return '';const[st,cl]=A?PST[A.st]:['Não ativado',''];return `<div class="paybox"><span class="mi">credit_card</span><div><b>3REX Pay</b> <span class="tag ${cl}">${st}</span><br><span class="mut">${A?(A.st==='ativa'?cartTxt(A)+' · próxima cobrança '+fd(assProx(CP.id)):A.st==='falha'?'Última cobrança recusada · '+cartTxt(A):A.st==='pendente'?'Aguardando o aluno cadastrar o cartão':'Sem cobrança automática'):'Cobrança automática no cartão todo mês'}</span></div><button class="ib" id="cpay">${A&&A.st!=='cancelada'?'Abrir':'Ativar'}</button></div>`})()}
+  ${fPode()?rostoBox(c):''}
   <div class="kp"><div class="big"><b>${prox?fd(prox):'–'}</b><span>próximo vencimento</span></div><div><b>${tot===null?'…':brl(tot)}</b><span>pago nos últimos 12 meses</span></div><div><b>${tr}</b><span>treino${tr===1?'':'s'}</span></div><div><b>${av?fd(av.data):'–'}</b><span>última avaliação</span></div></div>
   <div class="g2"><section class="box"><h2>Dados do cadastro</h2><div class="sum"><div><span>CPF</span><b>${esc(fcpf(c.cpf))}</b></div><div><span>Nascimento</span><b>${fd(c.nascimento)}</b></div><div><span>Telefone</span><b>${esc(ftel(c.telefone))}</b></div>${c.email?`<div><span>E-mail</span><b>${esc(c.email)}</b></div>`:''}<div><span>Cliente desde</span><b>${fd(c.criado)}</b></div></div></section>
   <section class="box"><h2>Observações</h2><p class="${c.obs?'':'mut'}" style="white-space:pre-wrap;margin:0">${c.obs?esc(c.obs):'Sem observação informada.'}</p></section></div>`;
-  $('rnp').onclick=()=>venda(CP.id);
+  $('rnp').onclick=()=>venda(CP.id);if($('crs'))$('crs').onclick=()=>openModal({kind:'rosto',cid:CP.id});
   if($('cpay'))$('cpay').onclick=()=>{const A=S.ass[CP.id];A&&A.st!=='cancelada'?openModal({kind:'ass',arg:CP.id}):openModal({kind:'assn',cid:CP.id})};
   $('cpc').querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>renovar(CP.id,b.dataset.rk));
   $('cpc').querySelectorAll('[data-dk]').forEach(b=>b.onclick=()=>{const v=kChains((hist()||[]).filter(x=>x.tipo==='plano')).find(x=>x._id===b.dataset.dk);if(!v)return toast('Carregando o contrato, tente de novo em instantes.');openModal({kind:'contrato',mes:v._m,id:v._id,v})})},
@@ -2997,7 +3059,7 @@ function renderModal(){
       if(tel.length<10)return toast('Preencha o telefone com DDD.');
       const{_raw,_ks,contrato:_c,...cc0}=c;const id=a||nid(),d={...(c._raw||cc0),nome,cpf,telefone:tel,nascimento:nasc,email:val('m_email'),sexo:val('m_sex'),origem:val('m_orig'),obs:val('m_obs'),criado:c.criado||today()};
       try{await db.doc('clientes/'+id).set(d);if(!a&&M.lead&&S.lea[M.lead])db.doc('leads/'+M.lead).update({cid:id,matriculado:today()}).catch(()=>{});if(a){toast('Cadastro salvo.');closeModal()}else{toast('Cliente cadastrado.');S.cli[id]=deco(d);location.hash='cliente-'+id;venda(id)}}catch(e){fail(e)}};
-    if(a)twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{closeModal();toast('Cliente excluído.');location.hash='clientes'},fail));
+    if(a)twoStep($('m_del'),()=>db.doc('clientes/'+a).delete().then(()=>{if(fPode())db.doc('rostos/'+a).delete().catch(()=>{});closeModal();toast('Cliente excluído.');location.hash='clientes'},fail));
   }
   else if(k==='assn'){const cands=sorted(S.cli).filter(([cid,c])=>(!c.origem||c.origem==='Particular')&&!(S.ass[cid]&&S.ass[cid].st!=='cancelada'));
     const kv=(id,d)=>M.rr&&$(id)&&$(id).value!==''?$(id).value:d,cid=kv('y_c',M.cid||cands[0]?.[0]||''),c=S.cli[cid],ka=c?(c._ks||[]).filter(k2=>kAct(k2)&&!k2.cancelado).sort((x,y)=>y.fim.localeCompare(x.fim))[0]:null,pid=kv('y_p',ka?.planoId||sorted(S.pla)[0]?.[0]),p=S.pla[pid];
@@ -3250,6 +3312,32 @@ function renderModal(){
     c.onwheel=e=>{e.preventDefault();const z=$('crz');z.value=Math.min(4,Math.max(1,CROP.z-e.deltaY*0.002));z.oninput({target:z})};
     $('crok').onclick=e=>{e.target.disabled=true;fotoSave()};
   }
+  else if(k==='rosto'){const cid=M.cid,c=S.cli[cid],R=CP?.ros,id0=idade(c.nascimento),menor=id0!==null&&id0<18,ok=R?.aut&&fCods(R).length;b.style.width='min(520px,100%)';
+    const eu=()=>HOST.auth?.currentUser?.email||'';
+    const termo=()=>{b.innerHTML=`<h2>Check-in pelo rosto</h2><p style="margin:0">Pergunte para <b>${esc(pn(c.nome))}</b>${menor?' e para o responsável':''}:</p><blockquote class="rs-t">${esc(FTERMO)}</blockquote>
+      ${menor?`<div class="tq-w at" style="margin:0"><span class="mi">report</span><div><b>Aluno menor de 18 anos</b><small>Quem autoriza é o responsável.</small></div></div><label class="req">Nome do responsável<input id="rs_r" autocomplete="off"></label>`:''}
+      <div class="acts" style="flex-wrap:wrap"><button class="l" id="rs_n">Não autorizou</button><button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="rs_s">Autorizou: tirar fotos</button></div>`;$('m_x').onclick=closeModal;
+      $('rs_n').onclick=()=>db.doc('rostos/'+cid).set({aut:false,em:today(),hora:now(),por:eu()}).then(()=>{closeModal();toast('Anotado: vai usar o QR Code.')},fail);
+      $('rs_s').onclick=()=>{const rp=menor?val('rs_r'):'';if(menor&&!rp)return toast('Escreva o nome do responsável.');fotos({aut:true,em:today(),hora:now(),por:eu(),resp:rp,termo:FTERMO})}};
+    const fotos=async A=>{let face=HOST.mode==='pro'?'environment':'user',st=null,vivo=true,L=[];const PS=['Olhe de frente para a câmera','Vire o rosto só um pouquinho para um lado','Agora um pouquinho para o outro lado','De frente de novo','Quase lá, mais uma'];
+      b.innerHTML=`<h2>Fotos do rosto</h2><div class="rs-v"><video id="rs_v"></video><i id="rs_o"></i></div><b id="rs_t" style="text-align:center;min-height:2.8em" role="status">Preparando a câmera…</b><div class="rs-p">${PS.map(()=>'<i></i>').join('')}</div><div class="acts"><button id="rs_f" class="l">Trocar câmera</button><button class="bcn" id="m_x">Cancelar</button></div>`;
+      const v=$('rs_v'),tx=t=>{const e=$('rs_t');if(e)e.textContent=t},fim=()=>{vivo=false;fSolta(st)};$('m_x').onclick=()=>{fim();closeModal()};v.classList.toggle('esp',face==='user');
+      $('rs_f').onclick=async()=>{face=face==='user'?'environment':'user';fSolta(st);v.classList.toggle('esp',face==='user');try{st=await fCam(v,face)}catch(e){tx(fErro(e))}};
+      try{const f=await fLib();if(!v.isConnected)return fim();st=await fCam(v,face);const Q=await db.collection('rostos'),ros={};const un=Q.onSnapshot(q=>q.docs.forEach(d=>ros[d.id]=d.data()),()=>{});let calma=Date.now()+900;
+        while(vivo&&v.isConnected&&M?.kind==='rosto'&&L.length<PS.length){const m=await fMaior(f,v);let ms=PS[L.length];
+          if(!m)ms='Não estou vendo o rosto. Chegue mais perto e olhe para a câmera.';else if(m.n>1)ms='Tem mais de uma pessoa na imagem. Deixe só o aluno.';else if(m.larg<.16)ms='Chegue mais perto da câmera.';
+          else if(Date.now()>calma){const q=await fCodigo(f,v,m.box),i=L.length;
+            if(!q)ms='Procure um lugar mais claro.';else if((i===0||i===3)&&(q.giro<.2||q.giro>.8))ms='Olhe bem de frente.';else if(q.giro<.08||q.giro>.92)ms='Virou demais. Volte um pouco.';
+            else if(L.length&&Math.min(...L.map(x=>fDist(x,q.d)))>.5)ms='A imagem ficou diferente. Fique parado(a) um instante.';
+            else{const ou=fQuem(q.d,ros,cid);if(ou&&!M.dup){M.dup=true;fim();un();b.innerHTML=`<h2>Este rosto já está em outro cadastro</h2><p>Parece ser <b>${esc(S.cli[ou].nome)}</b>. Confira se a ficha aberta (${esc(c.nome)}) é a certa.</p><div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="p" id="rs_c">São pessoas diferentes, continuar</button></div>`;$('m_x').onclick=closeModal;$('rs_c').onclick=()=>fotos(A);return}
+              L.push(q.d.map(x=>Math.round(x*1e4)/1e4));beep(1100,.06);b.querySelectorAll('.rs-p i').forEach((e,j)=>e.classList.toggle('on',j<L.length));calma=Date.now()+900;ms=L.length<PS.length?PS[L.length]:'Pronto!'}}
+          tx(ms);$('rs_o')?.classList.toggle('on',!!m&&m.larg>=.16);await new Promise(z=>setTimeout(z,150))}
+        un();fim();if(L.length<PS.length)return;const d={};L.forEach((x,i)=>d['c'+i]=x);await db.doc('rostos/'+cid).set({...A,d,feito:today()});closeModal();toast('Rosto cadastrado! Já pode fazer check-in pela câmera.')}
+      catch(e){console.error(e);fim();if(v.isConnected){tx(e?.name||/bibliot|fetch|load/i.test(e?.message)?fErro(e):'Não consegui salvar. Tente de novo.')}}};
+    if(ok){b.innerHTML=`<h2>Check-in pelo rosto</h2><div class="sum"><div><span>Situação</span><b>Cadastrado</b></div><div><span>Autorizado em</span><b>${fd(R.em)} às ${esc(R.hora||'')}</b></div>${R.resp?`<div><span>Responsável</span><b>${esc(R.resp)}</b></div>`:''}<div><span>Registrado por</span><b>${esc(R.por||'–')}</b></div></div>
+      <div class="acts" style="flex-wrap:wrap"><button class="l" id="rs_d">Apagar rosto</button><button id="rs_z">Refazer fotos</button><button class="p" id="m_x">Fechar</button></div>`;$('m_x').onclick=closeModal;$('rs_z').onclick=termo;
+      twoStep($('rs_d'),()=>db.doc('rostos/'+cid).set({aut:false,em:today(),hora:now(),por:eu(),apagado:true}).then(()=>{closeModal();toast('Rosto apagado. O aluno continua com o QR Code.')},fail),'Confirmar: apagar')}
+    else termo();return}
   else if(k==='novoTreino'){b.style.width='min(860px,100%)';const cid=CP.id,an=S.cli[cid]?.anam,al=an?[...(an.dor||[]).filter(x=>x!=='nao').map(x=>tOp('dor',x)),...(an.sau||[]).filter(x=>x!=='nao').map(x=>tOp('sau',x))]:[];
     const F=[['mod','bookmark','Treinos salvos','Modelos da academia'],['cli','group','De outro aluno','Copiar um treino pronto'],['ia','auto_awesome','Banco da IA','Treinos já gerados'],['bl','add','Em branco','Montar do zero']];let ft='mod',l=null,err='';
     b.innerHTML=`<h2>Novo treino para o aluno</h2><p class="mut" style="margin:0">Escolha de onde copiar. O treino abre na tela para você ajustar antes de salvar.</p>
