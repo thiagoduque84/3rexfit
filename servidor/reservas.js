@@ -6,7 +6,8 @@ const { agoraBR, dig } = require('./nucleo');
 const DIAS = 3;                          // hoje e os 2 dias seguintes
 const FORA = /pilates|muscula/i;         // pilates nao aceita TotalPass; musculacao nao tem agendamento
 const CANC = /cancel|denied|fail|expired/i;
-const HEX = /^[a-f0-9]{24}$/i;
+const HEX = /^[\w-]{6,64}$/;
+const LINK = /^https:\/\/(booking-api|developers-api)\.totalpass\.com\/[\w\/-]+$/; // so confirma em endereco da propria TotalPass
 
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const semana = d => new Date(d + 'T12:00:00Z').getUTCDay();
@@ -33,6 +34,7 @@ function lerReserva(b) {
   return {
     id: String(s.id || s._id || ''), status: String(s.status || ''), uuid: String(e.eventOccurrenceUuid || b?.eventOccurrenceUuid || e.id || ''),
     eventId: String(b?.eventId ?? ''), titulo: String(e.title || ''), data: String(s.date || b?.slotDate || ''), hora: String(b?.startTime || '').slice(0, 5),
+    link: [s.confirmation_url, b?.confirmation_url].find(x => typeof x === 'string' && LINK.test(x)) || '',
     nome: String(u.name || 'Aluno TotalPass').trim().slice(0, 80), cpf: dig(u.document_number), tel: dig(u.phone), email: String(u.email || '').trim().slice(0, 120)
   };
 }
@@ -68,13 +70,20 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
   }
   const itemDe = (lista, slot) => Object.keys(lista).find(k => lista[k].tp === slot);
 
+  /* Usa o link que veio no aviso; se ele nao servir, usa o caminho da documentacao. */
+  async function responder(r, corpo) {
+    let x = r.link ? await api('PUT', r.link, corpo) : null;
+    if (!x?.ok) { const l = x?.status; x = await api('PUT', '/partner/slot/confirmSlot/' + r.id, corpo); log(`resposta ${corpo.state}: link ${l ?? 'nao veio'}, caminho ${x.status} ${String(x.j?.status || x.j?.message || '').slice(0, 80)}`); }
+    else log(`resposta ${corpo.state}: link ${x.status} ${String(x.j?.status || '').slice(0, 30)}`);
+    return x;
+  }
   async function recusar(r, motivo) {
-    const x = await api('PUT', '/partner/slot/confirmSlot/' + r.id, { state: 'denied', reason: motivo });
+    const x = await responder(r, { state: 'denied', reason: motivo });
     if (!x.ok) await api('DELETE', '/partner/slot/' + r.id);
     return 'recusada: ' + motivo;
   }
   async function confirmar(r, dia, k) {
-    const x = await api('PUT', '/partner/slot/confirmSlot/' + r.id, { state: 'confirmed' });
+    const x = await responder(r, { state: 'confirmed' });
     const naoUsa = x.status === 400 && /allow slot confirmation/i.test(JSON.stringify(x.j || ''));
     if (x.ok && CANC.test(x.j?.status || '')) { await tirar(r.id, dia); return 'cancelada na TotalPass'; }
     if (x.ok || naoUsa) { await db.doc('agenda/' + dia).set({ lista: { [k]: { tpOk: true } } }, { merge: true }); return 'agendada'; }
@@ -97,7 +106,13 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
     const lp = (await ler('agenda/' + (onde?.dia || t0.dia)))?.lista || {}, kp = itemDe(lp, r.id);
     if (kp && lp[kp].tpOk) return 'ja estava na agenda';
     if (await ler('tpFila/' + r.id)) return 'ja cancelada pela academia';
-    if (!onde || !a) { log('reserva sem aula correspondente, status ' + r.status.slice(0, 20)); return recusar(r, 'canceled_event'); }
+    if (!onde || !a) {
+      if (/^confirmed$/i.test(r.status)) return 'ignorada';
+      log(`reserva sem aula correspondente: "${r.titulo.slice(0, 40)}" ${r.data.slice(0, 25)} status ${r.status.slice(0, 20)}`);
+      // o portal testa com uma aula inventada e espera a confirmacao; com alunos de verdade, aula desconhecida e sempre recusada
+      if (teste) { const x = await responder(r, { state: 'confirmed' }); return x.ok ? 'teste do portal confirmado (aula fora da grade)' : 'teste do portal nao confirmou'; }
+      return recusar(r, 'canceled_event');
+    }
     const cli = await cliente(r, t0.dia), v = +a.vagas || 0, novo = 'tp' + r.id;
     const z = await db.runTransaction(async t => {
       const ref = db.doc('agenda/' + onde.dia), s = await t.get(ref), l = s.data()?.lista || {}, k = itemDe(l, r.id);
@@ -190,7 +205,7 @@ function criarApi({ parceiro, unidade, fetch: f = fetch }) {
   let token = '', ate = 0;
   const cru = async (metodo, rota, corpo, tk) => {
     try {
-      const r = await f(base + rota, { method: metodo, redirect: 'error', headers: { ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...(tk ? { Authorization: 'Bearer ' + tk } : {}) }, ...(corpo ? { body: JSON.stringify(corpo) } : {}), signal: AbortSignal.timeout(15000) });
+      const r = await f(rota.startsWith('https://') ? rota : base + rota, { method: metodo, redirect: 'error', headers: { ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...(tk ? { Authorization: 'Bearer ' + tk } : {}) }, ...(corpo ? { body: JSON.stringify(corpo) } : {}), signal: AbortSignal.timeout(15000) });
       let j = null; try { j = JSON.parse(await r.text()); } catch {}
       return { ok: r.ok, status: r.status, j };
     } catch { return { ok: false, status: 0, j: null }; }

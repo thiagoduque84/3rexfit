@@ -58,7 +58,7 @@ functions.http('totalpass', async (req, resp) => {
     }
     if (req.body?.slot) {
       const z = res ? await res.reserva(req.body) : 'reservas nao ligadas';
-      console.log('totalpass reserva:', z, '| status', String(req.body.slot.status).slice(0, 20)); return resp.status(200).json({ resultado: z });
+      console.log('totalpass reserva:', z, '| status', String(req.body.slot.status).slice(0, 20), '|', formato(req.body)); return resp.status(200).json({ resultado: z });
     }
     const r = await tratarAviso(req.body, { validar, banco });
     console.log('totalpass:', r.r, '|', formato(req.body));

@@ -62,3 +62,11 @@ test('api: chave de teste so no ambiente de testes, renova o login', async () =>
 test('ambiente de testes sem cadastro de aviso segue; em producao para', async () => {
   for (const teste of [true, false]) { const c = cena({ teste }); c.lá.sub404 = true; const r = await c.s.ligar('https://x'); assert.equal(r.ok, teste); assert.equal(r.aviso, teste ? 'so pela conferencia' : undefined); assert.equal(Object.keys(c.lá.ev).length, teste ? 4 : 0); } });
 test('falhas aparecem no resultado', async () => { const c = cena(); c.lá.queda = (m, r) => r === '/partner/event-occurrence'; const r = await c.s.sincronizar(); assert.equal(r.ok, false); assert.deepEqual(r.falhas, ['criar aula 500']); });
+test('portal testa com aula inventada: confirma so no ambiente de testes', async () => {
+  for (const teste of [true, false]) { const c = cena({ teste }); const antes = Object.keys(c.d).length; const r = await c.s.reserva(av(S1, undefined, { event: { id: 'zz', title: 'Yoga' } }));
+    assert.match(r, teste ? /portal confirmado/ : /recusada: canceled_event/); assert.equal(c.fez('confirmSlot')[0][2].state, teste ? 'confirmed' : 'denied'); assert.equal(Object.keys(c.d).length, antes); assert.equal(Object.keys(c.ag()).length, 1); } });
+test('link de confirmacao: usa o da TotalPass e ignora outros', async () => {
+  const L = 'https://developers-api.totalpass.com/sandbox/partner/slot/confirmSlot/' + S1;
+  for (const [u, certo] of [[L, true], ['https://mal.com/confirmSlot/x', false], ['https://booking-api.totalpass.com.mal.com/confirmSlot/x', false], ['http://booking-api.totalpass.com/confirmSlot/x', false]]) { const c = cena(); const b = av(); b.slot.confirmation_url = u; assert.equal(await c.s.reserva(b), 'agendada'); assert.equal(c.fez('confirmSlot')[0][1] === u, certo); }
+  const c = cena(); const b = av(); b.slot.confirmation_url = L; c.lá.queda = (m, r) => r === L; assert.equal(await c.s.reserva(b), 'agendada'); assert.equal(c.fez('confirmSlot').length, 2);
+});
