@@ -19,6 +19,8 @@ h1,h2,h3{font-family:Roboto,sans-serif;font-weight:700;line-height:1.15;margin:0
 button,input,select,textarea{font:inherit;font-size:16px}
 button{cursor:pointer;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font-weight:500}
 button.p{background:var(--blueb);border-color:var(--blueb);color:#fff;font-weight:500;text-transform:uppercase;font-size:14px;letter-spacing:.3px}
+/* padrão do sistema: salvar/confirmar em verde, cancelar em vermelho */
+button.bsv,button.bcn{color:#fff!important;font-weight:600}button.bsv{background:#17803a!important;border-color:#17803a!important}button.bcn{background:#cf2e2e!important;border-color:#cf2e2e!important}button.bsv:not(:disabled):hover{background:#126a2f!important}button.bcn:not(:disabled):hover{background:#b02323!important}button.bsv .mi,button.bcn .mi{color:#fff!important}.acts button.bcn,.tr-sv button.bcn{text-transform:uppercase;font-size:14px;letter-spacing:.3px}
 button.s{min-height:36px;padding:0 10px;font-size:14px}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
@@ -439,7 +441,7 @@ button.avp{padding:0;min-height:0}
 .tx-f{padding:0;border:0;background:none;min-height:0;border-radius:8px}button.tx-f{cursor:pointer}
 .tx-n{position:relative;min-width:0;flex:1;background:none;border:0;border-radius:8px;color:var(--ink);font:inherit;text-align:left;padding:2px 20px 4px 4px;margin:-2px 0;cursor:pointer;min-height:44px}.tx-n:hover,.tx-n:focus-visible{background:var(--pn)}.tx-p{position:absolute;right:0;top:2px;font-size:16px;width:18px;color:var(--mut);opacity:.55}.tx-n:hover .tx-p{opacity:1;color:var(--blue)}.tx-n:hover .tx-k em{background:var(--card)}
 .tx-add{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;border:0;border-top:1px dashed var(--line);border-radius:0;background:none;color:var(--blue);font:600 13.5px Roboto;min-height:44px;cursor:pointer}.tx-add:hover{background:var(--pn)}
-.txe{border-top:1px solid var(--line);background:var(--pn);box-shadow:inset 3px 0 0 #ffa31a;padding:10px;display:grid;gap:8px}.txe label,.tr-dd label{font-size:12px}.txe input{width:100%;min-width:0;box-sizing:border-box;padding:6px 8px;min-height:38px}.txe-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.txe-a{display:flex;gap:4px}.txe-a button{min-height:38px;min-width:34px;padding:0 6px;flex:none}.txe-a .p{margin-left:auto;padding:0 10px;font-size:13px}
+.txe{border-top:1px solid var(--line);background:var(--pn);box-shadow:inset 3px 0 0 #ffa31a;padding:10px;display:grid;gap:8px}.txe label,.tr-dd label{font-size:12px}.txe input{width:100%;min-width:0;box-sizing:border-box;padding:6px 8px;min-height:38px}.txe-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.txe-a{display:flex;flex-wrap:wrap;gap:4px}.txe-a button{min-height:38px;min-width:34px;padding:0 6px;flex:none}.txe-a .p{flex:1 0 70px;padding:0 10px;font-size:13px}
 .nt-f{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.nt-f button{display:flex;align-items:center;gap:10px;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px;min-height:62px;font:inherit;cursor:pointer}.nt-f button .mi{flex:none;color:var(--blue)}.nt-f b{display:block;font-size:14px}.nt-f small{display:block;font-size:12px;color:var(--mut);line-height:1.25}.nt-f button.on{border-color:var(--blueb);background:var(--pn);box-shadow:inset 0 0 0 1px var(--blueb)}
 .nt-b{display:flex;gap:8px;flex-wrap:wrap}.nt-b input{flex:2 1 200px;width:auto}.nt-b select{flex:1 1 140px;width:auto}.nt-b [hidden]{display:none}
 .nt-l{height:min(46vh,430px);overflow-y:auto;display:grid;gap:8px;align-content:start}.nt-i{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.nt-t{flex:1;min-width:0}.nt-t>b{display:block;font-size:14.5px}.nt-t small{display:block;font-size:13px;color:var(--mut)}.nt-s{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}.nt-s em{font:400 12px/18px Roboto;background:var(--pn);border-radius:6px;padding:1px 7px}.nt-a{display:grid;gap:6px;flex:none}
@@ -1925,7 +1927,7 @@ function apAviso(msg){const ph=document.querySelector('.phone');if(!ph)return to
 function apCartao(){const ph=document.querySelector('.phone'),A=S.ass[AP.cid];if(!ph||!A)return;const el=document.createElement('div');el.className='ap-scan ap-cart';let sel=CARTS[0];
   el.innerHTML=`<button class="vx" aria-label="Fechar"><span class="mi">close</span></button><span class="mi" style="font-size:44px;color:#00b1ea">lock</span><b>Pagamento automático</b><p style="margin:0;max-width:290px">${brl(A.valor)} por mês, cobrado no cartão no dia do vencimento do seu plano.</p>
   <div class="mpbox"><small>No app de verdade, aqui abre a página segura do Mercado Pago para você digitar o cartão. Nesta simulação, escolha um cartão de teste:</small>${CARTS.map((x,i)=>`<button data-ct="${i}" class="${i?'':'on'}">${x[1]} •••• ${x[2]} <small>(teste)</small></button>`).join('')}</div>
-  <button class="ap-btn" id="ct_ok" style="background:#00b1ea;color:#fff;border:0;padding:0 24px">Confirmar cartão</button>`;
+  <button class="bsv ap-btn" id="ct_ok" style="background:#00b1ea;color:#fff;border:0;padding:0 24px">Confirmar cartão</button>`;
   ph.appendChild(el);el.querySelector('.vx').onclick=()=>el.remove();
   el.querySelectorAll('[data-ct]').forEach(b=>b.onclick=()=>{sel=CARTS[+b.dataset.ct];el.querySelectorAll('[data-ct]').forEach(x=>x.classList.toggle('on',x===b))});
   $('ct_ok').onclick=async e=>{e.target.disabled=true;const era=A.st,kk=assK(AP.cid);
@@ -1941,7 +1943,7 @@ function ckScan(){const ph=document.querySelector('.phone');if(!ph)return;const 
   el.innerHTML=`<button class="vx" aria-label="Fechar"><span class="mi">close</span></button><b>Leia o QR Code da tela da recepção</b><video playsinline muted autoplay style="display:none"></video><small id="ck_st"></small>
   <div class="ap-xa" style="justify-content:center;flex-wrap:wrap"><button class="ap-btn" id="ck_cam" style="background:#1f3a8a;color:#fff;border:0;padding:0 18px"><span class="mi">photo_camera</span> Abrir câmera</button>
   <label class="ap-btn" style="background:#fff;color:#111;border:0;padding:0 18px;cursor:pointer"><span class="mi">add_a_photo</span> Tirar foto do QR<input id="ck_ph" type="file" accept="image/*" capture="environment" hidden></label></div>
-  <small>Ou digite o código que aparece embaixo do QR Code:</small><input id="ck_in" inputmode="numeric" maxlength="7" placeholder="000000" autocomplete="off"><button class="ap-btn" id="ck_ok" style="background:#e5287f;color:#fff;border:0;padding:0 26px">Confirmar check-in</button><p class="ap-err" id="ck_er" style="color:#ffb3c7"></p>`;
+  <small>Ou digite o código que aparece embaixo do QR Code:</small><input id="ck_in" inputmode="numeric" maxlength="7" placeholder="000000" autocomplete="off"><button class="bsv ap-btn" id="ck_ok" style="background:#e5287f;color:#fff;border:0;padding:0 26px">Confirmar check-in</button><p class="ap-err" id="ck_er" style="color:#ffb3c7"></p>`;
   ph.appendChild(el);let stream=null,on=true;const v=el.querySelector('video'),st=t=>{const x=el.querySelector('#ck_st');if(x)x.textContent=t};
   const stopCam=()=>{stream?.getTracks().forEach(x=>x.stop());stream=null};const stop=()=>{on=false;stopCam();el.remove()};el.querySelector('.vx').onclick=stop;
   const go2=async code=>{if(!ckValid(code)){$('ck_er').textContent='Código inválido ou expirado. Leia o QR Code de novo.';return}$('ck_ok').disabled=true;
@@ -2342,7 +2344,7 @@ function treCard(c,id,t,vis){const E=CP.trEd?.id===id?CP.trEd:null;if(E)t=E.d;co
     ${id==='__novo'||nx?`<p class="tr-dica"><span class="mi">touch_app</span>Clique no nome do exercício para editar aqui mesmo. Clique na imagem para ver o vídeo.</p>`:''}
     ${t.obs&&!E?.dados?`<div class="tr-o"><span class="mi">info</span><span>${esc(t.obs)}</span></div>`:''}
     <div class="tr-cs" style="--n:${Math.max(1,ss.length)}">${ss.map((se,si)=>{const ex=se.ex||[],f=tFoco(ex);return `<div class="tr-c"><div class="tr-ch1"><span class="lt">${esc(se.nome)}</span><div><b>${esc(f||'Série '+se.nome)}</b><small>${ex.length} exercícios${ex.length?' · '+tMinS(ex)+' min':''}</small></div>${E&&ss.length>1?`<button class="tr-rs" data-rs="${si}" aria-label="Remover série ${esc(se.nome)}" title="Remover série ${esc(se.nome)}"><span class="mi">delete</span></button>`:''}</div>
-     ${ex.map((e,i)=>{if(E&&E.x===si+':'+i)return txEdit(e,si,i,ex.length);const x=exInfo(e.n),v=!!(x?.yt||x?.video),[n1,...n2]=String(e.n||'Exercício').split(' - ');return `<div class="txr"><${v?`button type="button" data-xv="${esc(e.n)}" title="Ver vídeo" aria-label="Ver vídeo de ${esc(e.n)}"`:'span'} class="tx-f">${exMini(e.n)}<i>${i+1}</i>${v?'<span class="mi">play_arrow</span>':''}</${v?'button':'span'}><button type="button" class="tx-n" data-xe="${si}:${i}" title="Editar exercício"><b>${esc(n1)}</b>${n2.length?`<small>${esc(n2.join(' · '))}</small>`:''}<span class="tx-k"><em>${esc(e.s||'–')} × ${esc(e.r||'–')}</em>${e.c?`<em>${esc(e.c)} kg</em>`:''}${e.i?`<em class="d">${esc(e.i)}s</em>`:''}</span>${e.o?`<small>${esc(e.o)}</small>`:''}<span class="mi tx-p">edit</span></button></div>`}).join('')}<button type="button" class="tx-add" data-xa="${si}"><span class="mi">add</span>Exercício</button></div>`}).join('')}</div>${E?`<div class="tr-sv"${E.sujo?'':' hidden'}><b>Alterações não salvas</b><button data-cx>Cancelar</button><button class="p" data-sv>Salvar treino</button></div>`:''}</div>`:''}</section>`}
+     ${ex.map((e,i)=>{if(E&&E.x===si+':'+i)return txEdit(e,si,i,ex.length);const x=exInfo(e.n),v=!!(x?.yt||x?.video),[n1,...n2]=String(e.n||'Exercício').split(' - ');return `<div class="txr"><${v?`button type="button" data-xv="${esc(e.n)}" title="Ver vídeo" aria-label="Ver vídeo de ${esc(e.n)}"`:'span'} class="tx-f">${exMini(e.n)}<i>${i+1}</i>${v?'<span class="mi">play_arrow</span>':''}</${v?'button':'span'}><button type="button" class="tx-n" data-xe="${si}:${i}" title="Editar exercício"><b>${esc(n1)}</b>${n2.length?`<small>${esc(n2.join(' · '))}</small>`:''}<span class="tx-k"><em>${esc(e.s||'–')} × ${esc(e.r||'–')}</em>${e.c?`<em>${esc(e.c)} kg</em>`:''}${e.i?`<em class="d">${esc(e.i)}s</em>`:''}</span>${e.o?`<small>${esc(e.o)}</small>`:''}<span class="mi tx-p">edit</span></button></div>`}).join('')}<button type="button" class="tx-add" data-xa="${si}"><span class="mi">add</span>Exercício</button></div>`}).join('')}</div>${E?`<div class="tr-sv"${E.sujo?'':' hidden'}><b>Alterações não salvas</b><button class="bcn" data-cx>Cancelar</button><button class="bsv p" data-sv>Salvar treino</button></div>`:''}</div>`:''}</section>`}
 /* ---------- 3REX Pay (simulação do Mercado Pago Assinaturas) ---------- */
 const PST={pendente:['Aguardando cartão','pe'],ativa:['Ativa','ok'],falha:['Pagamento recusado','at'],pausada:['Pausada',''],cancelada:['Cancelada','']};
 const CARTS=[['visa','Visa','4242'],['master','Mastercard','5454'],['elo','Elo','6363']];
@@ -2426,9 +2428,9 @@ checkin:()=>`<div class="tvhide">`+hd('Check-in (TV)','<button class="p" id="ttv
  <div class="trc"><div class="tlg">${$('lgsrc')?.innerHTML||''}</div><h1>Chegou? Faça seu check-in!</h1><p>Confirme sua presença antes de treinar.</p>
  <div class="stp"><div><b>1</b>Abra o app da 3REX</div><div><b>2</b>Toque em <i>&nbsp;Fazer check-in</i></div><div><b>3</b>Aponte a câmera para o QR Code</div></div>
  <div class="wl" id="twl"></div><p style="font-size:13px;color:#8a8d98;margin-top:14px">Reconhecimento facial: em breve.</p><div class="tbx"><div class="twf" id="twf"></div><div class="tpix" id="tpix"></div><div class="tapp" id="tapp"></div></div></div></div>
- <section class="box tvhide" style="margin-top:14px"><h2>QR Code para baixar o app</h2><p class="mut" style="margin:0 0 8px">Aparece no canto de baixo da tela da TV. Coloque aqui o link do app do aluno.</p><div class="tools" style="margin:0"><input id="tapu" type="url" placeholder="https://…" value="${esc(S.cfgApp?.url||'')}" aria-label="Link do app do aluno"><button class="p" id="taps">Salvar link</button></div></section>
- <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Pix</h2><p class="mut" style="margin:0 0 8px">Aparece na TV ao lado do QR do app, para o aluno pagar por Pix. Cole o código <b>Pix copia e cola</b> que o app do banco gera (QR Code de valor livre). Depois de receber, lance o pagamento no sistema.</p><div class="tools" style="margin:0"><input id="tpxu" placeholder="00020126…" value="${esc(S.cfgPix?.payload||'')}" aria-label="Pix copia e cola"><input id="tpxn" placeholder="Nome que aparece" value="${esc(S.cfgPix?.nome||'')}" aria-label="Nome do recebedor" style="max-width:260px"><button class="p" id="tpxs">Salvar Pix</button></div></section>
- <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Wi-Fi</h2><p class="mut" style="margin:0 0 8px">Aparece na TV junto dos outros QR Codes. O aluno aponta a câmera e o celular já conecta na rede.</p><div class="tools" style="margin:0"><input id="twfs" placeholder="Nome da rede" value="${esc(S.cfgWifi?.ssid||'')}" aria-label="Nome da rede Wi-Fi"><input id="twfp" placeholder="Senha" value="${esc(S.cfgWifi?.senha||'')}" aria-label="Senha do Wi-Fi" style="max-width:220px"><label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" id="twfl" ${S.cfgWifi?.logo?'checked':''}> Logo da Voe Internet</label><button class="p" id="twfb">Salvar Wi-Fi</button></div></section>`,
+ <section class="box tvhide" style="margin-top:14px"><h2>QR Code para baixar o app</h2><p class="mut" style="margin:0 0 8px">Aparece no canto de baixo da tela da TV. Coloque aqui o link do app do aluno.</p><div class="tools" style="margin:0"><input id="tapu" type="url" placeholder="https://…" value="${esc(S.cfgApp?.url||'')}" aria-label="Link do app do aluno"><button class="bsv p" id="taps">Salvar link</button></div></section>
+ <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Pix</h2><p class="mut" style="margin:0 0 8px">Aparece na TV ao lado do QR do app, para o aluno pagar por Pix. Cole o código <b>Pix copia e cola</b> que o app do banco gera (QR Code de valor livre). Depois de receber, lance o pagamento no sistema.</p><div class="tools" style="margin:0"><input id="tpxu" placeholder="00020126…" value="${esc(S.cfgPix?.payload||'')}" aria-label="Pix copia e cola"><input id="tpxn" placeholder="Nome que aparece" value="${esc(S.cfgPix?.nome||'')}" aria-label="Nome do recebedor" style="max-width:260px"><button class="bsv p" id="tpxs">Salvar Pix</button></div></section>
+ <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Wi-Fi</h2><p class="mut" style="margin:0 0 8px">Aparece na TV junto dos outros QR Codes. O aluno aponta a câmera e o celular já conecta na rede.</p><div class="tools" style="margin:0"><input id="twfs" placeholder="Nome da rede" value="${esc(S.cfgWifi?.ssid||'')}" aria-label="Nome da rede Wi-Fi"><input id="twfp" placeholder="Senha" value="${esc(S.cfgWifi?.senha||'')}" aria-label="Senha do Wi-Fi" style="max-width:220px"><label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" id="twfl" ${S.cfgWifi?.logo?'checked':''}> Logo da Voe Internet</label><button class="bsv p" id="twfb">Salvar Wi-Fi</button></div></section>`,
 app:()=>hd('App do aluno <span class="tag" style="vertical-align:4px">simulação</span>',`<label style="min-width:260px">Ver o app como<select id="aps">${opts(sorted(S.cli).map(([id,c])=>[id,c.nome]),AP?.cid||'')}</select></label>`)+`
  <p class="mut" style="margin-top:-6px">Prévia do app que cada aluno terá no celular. Os dados são reais: um agendamento feito aqui aparece na Agenda da recepção.</p>
  <div class="phone"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}</span><span id="aph"></span></div><div class="ph-b" id="apc"></div><nav class="ph-n" id="apn"></nav></div>`,
@@ -2584,7 +2586,7 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
     <label>Seu objetivo (opcional)<input id="bk_obj" placeholder="Ex.: emagrecer, ganhar força, competir no HYROX" value="${esc(k.obj||'')}"></label>
     <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a entrar em contato comigo pelo WhatsApp sobre esta aula e os planos.</label>
     ${musc&&B.serie?`<div class="bk-note">${B.serie==='propria'?'Aula experimental <b>gratuita</b>: traga a série da sua academia.':'Aula experimental com série da 3REX: <b>diária de '+brl(DIARIA)+'</b>, paga na recepção.'}</div>`:''}
-    <button class="p" id="bk_ok" style="min-height:48px;font-size:16px">Confirmar agendamento</button></div></div>`:''}
+    <button class="bsv p" id="bk_ok" style="min-height:48px;font-size:16px">Confirmar agendamento</button></div></div>`:''}
   </div>`;
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{BK.mod=b.dataset.m;BK.d=BK.aid=BK.h='';BK.serie='';fill()});
   el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{BK.serie=b.dataset.s;fill()});
@@ -2759,7 +2761,7 @@ function treinoTxt(c,t){return `3REX TRAINING CLUB\nTreino: ${t.nome}\nAluno: ${
 /* ---------- editor de treino ---------- */
 function renderEd(el){const d=ED.d,se=d.sessoes[ED.cur]||d.sessoes[0];ED.cur=d.sessoes.indexOf(se);
   el.innerHTML=`<button class="back" id="eb"><span class="mi">arrow_back</span>Voltar sem salvar</button>
-  <div class="hd"><h1>${ED.kind==='modelo'?(ED.id?'Editar treino modelo':'Novo treino modelo'):'Treino do aluno'}</h1><button class="p" id="es">Salvar treino</button></div>
+  <div class="hd"><h1>${ED.kind==='modelo'?(ED.id?'Editar treino modelo':'Novo treino modelo'):'Treino do aluno'}</h1><button class="bsv p" id="es">Salvar treino</button></div>
   <section class="box"><h2>Dados principais</h2><div class="f4"><label class="req" style="grid-column:span 2">Nome<input id="e_nome" value="${esc(d.nome)}"></label>
    <label>Tipo de treino<select id="e_tipo">${opts(TIPOS_T.map(x=>[x,x]),d.tipo)}</select></label><label>Nível<select id="e_niv">${opts(NIVEIS.map(x=>[x,x||'–']),d.nivel||'')}</select></label>
    ${ED.kind==='modelo'?`<label>Sexo<select id="e_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],d.sexo||'')}</select></label>`:`<label>Válido até<input id="e_val" type="date" value="${esc(d.validade||'')}"></label>`}
@@ -2862,7 +2864,7 @@ agenda(c){const dias=[...Array(7)].map((_,i)=>addD(today(),i)),d=AP.day,dw=new D
   return `<div class="ap-days">${dias.map(x=>{const dt=new Date(x+'T12:00');return `<button data-dy="${x}" class="${x===d?'on':''}"><small>${x===today()?'Hoje':DIAS[dt.getDay()]}</small><b>${x.slice(8)}</b></button>`}).join('')}</div>
   ${livres.length?`<div class="ap-card ap-mut" style="display:block"><b style="font-size:14px">${esc([...new Set(livres.map(([,a])=>S.mod[a.mod]?.nome))].join(', '))} · livre, sem agendamento</b><small>${livres.map(([,a])=>esc(a.hora)+' – '+esc(a.fim||'')).join(' e ')} · é só chegar e fazer check-in</small></div>`:''}
   ${turmas.length?turmas.map(([id,a])=>{const ins=agd.filter(([,x])=>x.aula===id),meu=ins.find(([,x])=>x.cid===AP.cid),v=+a.vagas,rest=v-ins.length,pas=d===today()&&a.hora<=now(),pd=podeAula(c,a);
-    let btn;if(meu&&meu[1].pres)btn='<span class="tag pr">Presente</span>';else if(meu)btn=pas?'<span class="tag ok">Agendada</span>':`<button class="ap-sm out" data-cx="${esc(meu[0])}">Cancelar</button>`;else if(pas)btn='<span class="tag">Encerrada</span>';else if(rest<=0)btn='<span class="tag at">Lotada</span>';else if(!pd.ok)btn=`<span class="tag">${esc(pd.msg)}</span>`;else btn=`<button class="ap-sm" data-bk="${esc(id)}">Agendar</button>`;
+    let btn;if(meu&&meu[1].pres)btn='<span class="tag pr">Presente</span>';else if(meu)btn=pas?'<span class="tag ok">Agendada</span>':`<button class="bcn ap-sm out" data-cx="${esc(meu[0])}">Cancelar</button>`;else if(pas)btn='<span class="tag">Encerrada</span>';else if(rest<=0)btn='<span class="tag at">Lotada</span>';else if(!pd.ok)btn=`<span class="tag">${esc(pd.msg)}</span>`;else btn=`<button class="ap-sm" data-bk="${esc(id)}">Agendar</button>`;
     return `<div class="ap-cls ${modCls(a.mod)}b${meu?' meu':''}"><div class="t"><b>${esc(a.hora)}</b><small>${esc(a.fim||'')}</small></div><div class="i"><b>${esc(S.mod[a.mod]?.nome||'Aula')}</b><small>${meu?'Você está agendado':rest>0?rest+' vaga'+(rest>1?'s':'')+' de '+v:'Sem vagas'}${a.prof?' · '+esc(a.prof):''}</small></div>${btn}</div>`}).join(''):'<div class="ap-empty"><span class="mi">event_busy</span>Sem aulas com agendamento neste dia.</div>'}`},
 avaliacao(c){const l=Object.values(AP.ava).sort((a,b)=>b.data.localeCompare(a.data));if(!l.length)return '<div class="ap-empty"><span class="mi">monitor_weight</span>Você ainda não fez avaliação física. Agende com seu professor.</div>';
   const a=l[0],p=l[1],r=avRes(a,c),rp=p?avRes(p,c):null;
@@ -2972,7 +2974,7 @@ $('mo').onclick=e=>{if(e.target.id==='mo')closeModal()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M)closeModal()});
 const val=i=>$(i)?.value?.trim()??'';
 const checks=n=>[...$('mb').querySelectorAll(`[name="${n}"]:checked`)].map(x=>x.value);
-const twoStep=(btn,fn,txt='Confirmar exclusão')=>btn.onclick=e=>{if(e.target.dataset.c)fn();else{e.target.dataset.c=1;e.target.textContent=txt;e.target.classList.add('p')}};
+const twoStep=(btn,fn,txt='Confirmar exclusão')=>btn.onclick=e=>{if(e.target.dataset.c)fn();else{e.target.dataset.c=1;e.target.textContent=txt;e.target.classList.add('p','bcn')}};
 const steps=n=>`<div class="steps">${['Plano','Desconto','Recebimento','Comprovante'].map((s,i)=>`<span class="${i<n?'on':''}">${s}</span>`).join('')}</div>`;
 
 function renderModal(){
@@ -2985,7 +2987,7 @@ function renderModal(){
     <div class="f2"><label>Sexo<select id="m_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],c.sexo||'')}</select></label><label>Origem<select id="m_orig">${opts(ORIG.map(o=>[o,o]),c.origem||'Particular')}</select></label></div>
     <label>Observações<textarea id="m_obs" rows="2">${esc(c.obs)}</textarea></label>
     <p class="mut"><span style="color:var(--pink)">*</span> obrigatório</p>
-    <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button id="m_x">Cancelar</button><button class="p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
+    <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
     $('m_cpf').oninput=e=>{const d=dig(e.target.value).slice(0,11);e.target.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
     $('m_ok').onclick=async()=>{
       const nome=val('m_nome'),cpf=dig(val('m_cpf')),tel=dig(val('m_tel')),nasc=val('m_nasc');
@@ -3005,7 +3007,7 @@ function renderModal(){
     <div class="sum"><div><span>Primeira cobrança</span><b>${ka&&ka.planoId===pid?fd(ka.fim<today()?today():ka.fim)+' (no vencimento atual)':'hoje, ao cadastrar o cartão'}</b></div><div><span>Depois</span><b>todo mês no dia do vencimento</b></div></div>
     <label class="req">E-mail para o link do cartão<input id="y_em" type="email" value="${esc(kv('y_em',c?.email||''))}" placeholder="email@exemplo.com"></label>
     <p class="mut" style="margin:0">O aluno recebe um link para cadastrar o cartão. No sistema real, o cartão é digitado na página segura do Mercado Pago: a 3REX nunca vê o número.</p>
-    <div class="acts"><button id="m_x">Cancelar</button><button class="p" id="y_ok">Criar e gerar link</button></div>`:'<p class="mut">Todos os alunos particulares já têm assinatura.</p><div class="acts"><button id="m_x">Fechar</button></div>'}`;
+    <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="y_ok">Criar e gerar link</button></div>`:'<p class="mut">Todos os alunos particulares já têm assinatura.</p><div class="acts"><button id="m_x">Fechar</button></div>'}`;
     ['y_c','y_p'].forEach(i=>$(i)&&($(i).onchange=()=>{M.rr=true;if(i==='y_p'||i==='y_c')$('y_v')&&($('y_v').value='');M.rr=true;renderModal()}));
     if($('y_ok'))$('y_ok').onclick=async e=>{const v=+String(val('y_v')).replace(',','.'),em=val('y_em').trim(),cc=val('y_c');if(!(v>0))return toast('Informe o valor.');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast('Preencha um e-mail válido para o link.');e.target.disabled=true;
       try{if(em!==(S.cli[cc]?.email||''))await db.doc('clientes/'+cc).update({email:em});await db.doc('assinaturas/'+cc).set({cid:cc,planoId:val('y_p'),valor:v,st:'pendente',email:em,criada:today(),cob:{},log:[{d:today(),h:now(),t:'Assinatura criada · '+brl(v)+'/mês · link para '+em}]});M={kind:'ass',arg:val('y_c')};renderModal();toast('Assinatura criada. Envie o link para o aluno.')}catch(x){e.target.disabled=false;fail(x)}};
@@ -3017,7 +3019,7 @@ function renderModal(){
     ${A.st==='pendente'?`<div class="paylk"><span class="mut">Link para o aluno cadastrar o cartão</span><b>${esc(lk)}</b><div class="acts" style="justify-content:flex-start;margin:0"><a class="btn wa2" target="_blank" rel="noopener" href="${esc(wa(c.telefone,msg))}">Enviar pelo WhatsApp</a><button id="y_cp">Copiar mensagem</button></div><small class="mut">${A.email?'Quando o sistema estiver hospedado, o link vai sozinho para '+esc(A.email)+'. ':''}O aluno também vê o aviso "Ative o pagamento automático" no app.</small></div>`:''}
     ${A.st==='ativa'||A.st==='falha'?`<div class="paysim"><b>Simular cobrança do Mercado Pago</b><span class="mut">Depois de hospedado, isso acontece sozinho no dia do vencimento.</span><div class="acts" style="justify-content:flex-start;margin:0"><button class="p" id="y_ap">Cobrança aprovada</button><button id="y_rc">Cobrança recusada</button></div></div>`:''}
     <div><h3 style="font-size:15px;margin:4px 0">Cobranças</h3>${cob.length?cob.map(([,x])=>`<div class="row"><span class="n" style="font-weight:400">${fd(x.d)} · ${esc(x.h)} · ${brl(x.v)}${x.st==='recusada'?`<br><span class="mut">${esc(x.mot||'')} · tentativa ${x.tent||1}</span>`:''}</span><span class="tag ${x.st==='paga'?'ok':'at'}">${x.st==='paga'?'Paga':'Recusada'}</span></div>`).join(''):'<p class="mut">Nenhuma cobrança ainda.</p>'}</div>
-    <div class="acts">${A.st==='cancelada'?'<button class="l" id="y_del">Excluir</button><button id="y_re">Reativar</button>':`<button class="l" id="y_can">Cancelar assinatura</button>${A.st==='pausada'?'<button id="y_ps">Retomar</button>':A.st==='ativa'?'<button id="y_ps">Pausar</button>':''}`}<a class="btn" href="#cliente-${esc(a)}">Ver cliente</a><button class="p" id="m_x">Fechar</button></div>`;
+    <div class="acts">${A.st==='cancelada'?'<button class="l" id="y_del">Excluir</button><button id="y_re">Reativar</button>':`<button class="bcn l" id="y_can">Cancelar assinatura</button>${A.st==='pausada'?'<button id="y_ps">Retomar</button>':A.st==='ativa'?'<button id="y_ps">Pausar</button>':''}`}<a class="btn" href="#cliente-${esc(a)}">Ver cliente</a><button class="p" id="m_x">Fechar</button></div>`;
     if($('y_cp'))$('y_cp').onclick=()=>navigator.clipboard.writeText(msg).then(()=>toast('Mensagem copiada.'),()=>toast('Não foi possível copiar aqui.'));
     if($('y_ap'))$('y_ap').onclick=async e=>{e.target.disabled=true;try{await payCobrar(a,true);toast('Cobrança aprovada: contrato renovado.')}catch(x){e.target.disabled=false;fail(x)}};
     if($('y_rc'))$('y_rc').onclick=async e=>{e.target.disabled=true;try{await payCobrar(a,false);toast('Cobrança recusada: o aluno foi avisado no app.')}catch(x){e.target.disabled=false;fail(x)}};
@@ -3039,7 +3041,7 @@ function renderModal(){
     <label class="req">Mensagem<textarea id="a_txt" rows="3" maxlength="300">${esc(kv('a_txt',x.txt))}</textarea></label>
     <div class="vars">Inserir: ${['nome','plano','vencimento'].map(v=>`<button class="s" data-v="{${v}}">{${v}}</button>`).join('')}</div>
     <div class="ap-push in pv"><span class="pi">3R</span><span class="pt"><small>3REX FIT · prévia</small><b id="a_pt"></b><span id="a_pm"></span></span></div>
-    <div class="acts">${A?'<button class="l" id="a_del">Excluir</button>':''}<button id="m_x">Cancelar</button><button class="p" id="a_ok">Salvar</button></div>`;
+    <div class="acts">${A?'<button class="l" id="a_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="a_ok">Salvar</button></div>`;
     ['a_gat','a_pub'].forEach(i=>$(i)&&($(i).onchange=()=>{M.rr=true;renderModal()}));
     const ex=Object.values(S.cli)[0]||{nome:'Maria Silva',_ks:[]},pv2=()=>{$('a_pt').textContent=txtVar(val('a_tit'),ex,{plano:'PLANO PLUS',fim:addD(today(),2)})||'Título';$('a_pm').textContent=txtVar(val('a_txt'),ex,{plano:'PLANO PLUS',fim:addD(today(),2)})||'Mensagem'};
     ['a_tit','a_txt'].forEach(i=>$(i).oninput=pv2);pv2();
@@ -3062,7 +3064,7 @@ function renderModal(){
      ${st!=='matriculado'?`<div class="f2" style="margin-top:8px"><label>Dia<input id="m_ed" type="date" min="${today()}" value="${esc(dd)}"></label><label>Turma<select id="m_et">${tur.length?opts(tur.map(([i,q])=>[i,(S.mod[q.mod]?.nome||'Aula')+' · '+q.hora+(q.fim?'–'+q.fim:'')]),ta):'<option value="">Sem aulas nesse dia</option>'}</select></label></div>
      ${ism?`<div class="f2"><label>Chegada<select id="m_eh">${opts(sl.map(s=>[s,s]),kv('m_eh',sl[0]))}</select></label><label>Série<select id="m_es">${opts([['propria','Traz a própria série · grátis'],['nossa','Precisa de série · diária '+brl(DIARIA)]],kv('m_es','propria'))}</select></label></div>`:''}
      <button id="m_eag" style="margin-top:6px"${!ta||(ism&&!sl.length)?' disabled':''}><span class="mi">event</span> Agendar aula experimental</button>`:''}</div>`:''}
-    <div class="acts">${L?`<button id="m_ldel">Excluir</button>${st==='matriculado'?`<a class="btn" href="#cliente-${esc(L.cid)}">Ver cliente</a>`:`<button id="m_lp">${L.perdido?'Reabrir':'Marcar como perdido'}</button>`}<a class="btn" target="_blank" rel="noopener" href="${esc(wa(L.tel,'Olá, '+String(L.nome).split(' ')[0]+'! Aqui é da 3REX Training Club.'))}">WhatsApp</a>`:''}<button id="m_x">Fechar</button><button class="p" id="m_ls">Salvar</button>${L&&st!=='matriculado'?'<button class="p" id="m_lm" style="background:var(--pink);border-color:var(--pink)">Matricular</button>':''}</div>`;
+    <div class="acts">${L?`<button id="m_ldel">Excluir</button>${st==='matriculado'?`<a class="btn" href="#cliente-${esc(L.cid)}">Ver cliente</a>`:`<button id="m_lp">${L.perdido?'Reabrir':'Marcar como perdido'}</button>`}<a class="btn" target="_blank" rel="noopener" href="${esc(wa(L.tel,'Olá, '+String(L.nome).split(' ')[0]+'! Aqui é da 3REX Training Club.'))}">WhatsApp</a>`:''}<button id="m_x">Fechar</button><button class="bsv p" id="m_ls">Salvar</button>${L&&st!=='matriculado'?'<button class="p" id="m_lm" style="background:var(--pink);border-color:var(--pink)">Matricular</button>':''}</div>`;
     ['m_ed','m_et'].forEach(i=>$(i)&&($(i).onchange=()=>renderModal()));
     const dados=()=>({nome:val('m_ln'),tel:dig(val('m_lt')),email:val('m_le'),obj:val('m_lo'),origem:val('m_lor'),obs:val('m_lob')});
     $('m_ls').onclick=async()=>{const d=dados();if(!d.nome)return toast('Preencha o nome.');if(d.tel.length<10)return toast('Preencha o WhatsApp com DDD.');
@@ -3087,7 +3089,7 @@ function renderModal(){
       <label>Aluno<select id="m_cli"><option value="">Não cadastrado</option>${opts(sorted(S.cli).map(([id,x])=>[id,x.nome]),M.cid||'')}</select></label>
       <label>Nome (se não for cadastrado)<input id="m_nome" value="${esc(M.nomeAv)}"></label>
       <div class="f2"><label class="req">Descrição<input id="m_desc" value="${esc(M.descr??'Diária')}"></label><label class="req">Valor (R$)<input id="m_val" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(M.valor??'20')}"></label></div>
-      <div class="acts"><button class="l" id="m_x">Cancelar</button><button class="p" id="m_nx">Continuar</button></div>`;
+      <div class="acts"><button class="bcn l" id="m_x">Cancelar</button><button class="p" id="m_nx">Continuar</button></div>`;
       $('m_nx').onclick=()=>{sv();if(!M.cid&&!String(M.nomeAv||'').trim())return toast('Escolha o aluno ou digite o nome.');if(!(+M.valor>0))return toast('Preencha o valor.');M.dt=M.dt||'v';M.venc=M.venc||today();M.step=2;renderModal()};
     }
     else if(M.step===2){const r=calc(M),nm=k==='venda'?r.p?.nome:M.descr;
@@ -3108,7 +3110,7 @@ function renderModal(){
       ${k==='venda'&&M.forma==='pay'?`<label class="req">E-mail do aluno para o link de cadastro do cartão<input id="m_pem" type="email" autocomplete="email" value="${esc(M.pem??c.email??'')}" placeholder="email@exemplo.com"></label>
        <p class="mut" style="margin:0">O aluno recebe o link neste e-mail e também vê o aviso "Ative o pagamento automático" no app. O plano começa quando o cartão for cadastrado e a primeira cobrança de <b>${brl(r.total)}</b> for aprovada; depois, cobra todo mês no vencimento.</p>`
       :k==='venda'?`<label>Data de vencimento (início do plano)<input id="m_venc" type="date" value="${esc(M.venc||today())}"></label><p class="mut" id="m_fim">Plano válido até ${fd(fim)}.</p>`:''}
-      <div class="acts"><button class="l" id="m_bk">Voltar</button><button class="p" id="m_ok">${k==='venda'&&M.forma==='pay'?'Criar cobrança automática':'Confirmar recebimento'}</button></div>`;
+      <div class="acts"><button class="l" id="m_bk">Voltar</button><button class="bsv p" id="m_ok">${k==='venda'&&M.forma==='pay'?'Criar cobrança automática':'Confirmar recebimento'}</button></div>`;
       b.querySelectorAll('[data-fp]').forEach(x=>x.onclick=()=>{sv();if($('m_pem'))M.pem=$('m_pem').value;M.forma=x.dataset.fp;renderModal()});
       if(k==='venda'&&M.forma==='pay'){$('m_bk').onclick=()=>{M.pem=$('m_pem').value;M.step=2;renderModal()};
         $('m_ok').onclick=async e=>{const em=$('m_pem').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast('Preencha um e-mail válido para o link.');e.target.disabled=true;
@@ -3143,7 +3145,7 @@ function renderModal(){
     const pgs=(v._ch||[]).length>1?`<div><h3 style="font-size:15px;margin-bottom:4px">Pagamentos e renovações</h3>${v._ch.map((x,i)=>`<div class="row"><span class="n" style="font-weight:400">${fd(x.pagoEm)} · ${brl(x.valor)}<br><span class="mut">${i===v._ch.length-1?'Contratação':'Renovação'} · cobre ${fd(x.inicio)} a ${fd(x.fim)}</span></span><span class="tag">nº ${esc(x.comp)}</span></div>`).join('')}</div>`:'';
     if(!md){
       b.innerHTML=`<h2>${esc(v.desc)}</h2><div>${kTag(v)}</div>${box}${pgs}${sus}${log}
-      <div class="acts" style="justify-content:flex-start">${canc?'':`${cur?`<button id="k_end">Encerrar suspensão${cur.ini>today()?' programada':' hoje'}</button>`:`<button id="k_sus"${enc?' disabled':''}><span class="mi" style="font-size:18px;vertical-align:-4px">pause_circle</span> Suspender</button>`}<button id="k_ven"><span class="mi" style="font-size:18px;vertical-align:-4px">event</span> Alterar vencimento</button><button id="k_can"${enc?' disabled':''}><span class="mi" style="font-size:18px;vertical-align:-4px">cancel</span> Cancelar contrato</button>`}<button id="k_cmp"><span class="mi" style="font-size:18px;vertical-align:-4px">receipt</span> Comprovante</button>${!canc&&S.cli[v.cid]?._ks.some(k=>k.venda===M.id&&!k.cancelado)?'<button class="ib ren" id="k_ren"><span class="mi">autorenew</span>Renovar</button>':''}</div>
+      <div class="acts" style="justify-content:flex-start">${canc?'':`${cur?`<button id="k_end">Encerrar suspensão${cur.ini>today()?' programada':' hoje'}</button>`:`<button id="k_sus"${enc?' disabled':''}><span class="mi" style="font-size:18px;vertical-align:-4px">pause_circle</span> Suspender</button>`}<button id="k_ven"><span class="mi" style="font-size:18px;vertical-align:-4px">event</span> Alterar vencimento</button><button class="bcn" id="k_can"${enc?' disabled':''}><span class="mi" style="font-size:18px;vertical-align:-4px">cancel</span> Cancelar contrato</button>`}<button id="k_cmp"><span class="mi" style="font-size:18px;vertical-align:-4px">receipt</span> Comprovante</button>${!canc&&S.cli[v.cid]?._ks.some(k=>k.venda===M.id&&!k.cancelado)?'<button class="ib ren" id="k_ren"><span class="mi">autorenew</span>Renovar</button>':''}</div>
       <div class="acts"><button class="p" id="m_x">Fechar</button></div>`;
       $('k_cmp').onclick=()=>{M={kind:'comp',mes:M.mes,id:M.id,v};renderModal()};if($('k_ren'))$('k_ren').onclick=()=>renovar(v.cid,M.id);
       if($('k_sus'))$('k_sus').onclick=()=>{M.mode='susp';renderModal()};
@@ -3159,7 +3161,7 @@ function renderModal(){
       <div class="ck2">${[7,15,30,60].map(n=>`<label style="cursor:pointer"><input type="radio" name="kd" value="${n}"${d===n?' checked':''}>${n} dias</label>`).join('')}</div>
       <label>Motivo (opcional)<input id="k_mot" value="${esc(M.sMot||'')}" placeholder="Ex.: viagem, lesão, cirurgia"></label>
       <div class="sum" id="k_prev">${d?`<div><span>Trancado de</span><b>${fd(ini)} a ${fd(fimS)}</b></div><div><span>Volta a valer em</span><b>${fd(addD(fimS,1))}</b></div><div><span>Vencimento atual</span><b>${fd(v.fim)}</b></div><div class="t"><span>Novo vencimento</span><span>${fd(novo)}</span></div>`:'<span class="mut">Escolha o início e quantos dias o contrato vai ficar trancado.</span>'}</div>
-      <div class="acts"><button class="l" id="k_bk">Voltar</button><button class="p" id="k_ok">Confirmar suspensão</button></div>`;
+      <div class="acts"><button class="l" id="k_bk">Voltar</button><button class="bsv p" id="k_ok">Confirmar suspensão</button></div>`;
       const sv=()=>{M.sIni=val('k_ini');M.sDias=val('k_dias');M.sMot=val('k_mot')};
       $('k_ini').onchange=()=>{sv();renderModal()};$('k_dias').onchange=()=>{sv();renderModal();$('k_dias').focus()};
       b.querySelectorAll('[name=kd]').forEach(x=>x.onchange=()=>{sv();M.sDias=x.value;renderModal()});
@@ -3174,7 +3176,7 @@ function renderModal(){
       b.innerHTML=`<h2>Alterar vencimento</h2><p class="mut" style="margin:0">${esc(v.nome)} · ${esc(v.desc)}</p>
       <div class="sum"><div><span>Início</span><b>${fd(v.inicio)}</b></div><div><span>Vencimento atual</span><b>${fd(v.fim)}</b></div></div>
       <div class="f2"><label class="req">Novo vencimento<input id="k_fim" type="date" value="${esc(M.nFim||v.fim)}"></label><label>Motivo (opcional)<input id="k_mot" value="${esc(M.nMot||'')}"></label></div>
-      <div class="acts"><button class="l" id="k_bk">Voltar</button><button class="p" id="k_ok">Salvar novo vencimento</button></div>`;
+      <div class="acts"><button class="l" id="k_bk">Voltar</button><button class="bsv p" id="k_ok">Salvar novo vencimento</button></div>`;
       $('k_bk').onclick=()=>{M.mode=null;renderModal()};
       $('k_ok').onclick=async()=>{const f=val('k_fim');M.nFim=f;M.nMot=val('k_mot');if(!f)return toast('Escolha a data.');if(f<v.inicio)return toast('O vencimento não pode ser antes do início.');if(f===v.fim)return toast('A data é a mesma de agora.');
         try{await updK(M,{fim:f},`Vencimento alterado de ${fd(v.fim)} para ${fd(f)}${M.nMot?' – '+M.nMot:''}.`);M.mode=null;toast('Vencimento alterado.');renderModal()}catch(err){fail(err)}};
@@ -3183,7 +3185,7 @@ function renderModal(){
       b.innerHTML=`<h2>Cancelar contrato</h2><p class="mut" style="margin:0">${esc(v.nome)} · ${esc(v.desc)} · vence ${fd(v.fim)}</p>
       <div class="f2"><label class="req">Data do cancelamento<input id="k_dt" type="date" value="${esc(M.cDt||today())}"></label><label>Motivo<input id="k_mot" value="${esc(M.cMot||'')}" placeholder="Ex.: mudou de cidade"></label></div>
       <p class="mut">O aluno deixa de ter acesso a partir dessa data. O pagamento continua registrado no financeiro; se você devolver dinheiro, use Estornar no comprovante.</p>
-      <div class="acts"><button class="l" id="k_bk">Voltar</button><button class="p" id="k_ok" style="background:var(--pink);border-color:var(--pink)">Cancelar contrato</button></div>`;
+      <div class="acts"><button class="l" id="k_bk">Voltar</button><button class="bcn p" id="k_ok" style="background:var(--pink);border-color:var(--pink)">Cancelar contrato</button></div>`;
       $('k_bk').onclick=()=>{M.mode=null;renderModal()};
       $('k_ok').onclick=async e=>{const dt=val('k_dt');M.cDt=dt;M.cMot=val('k_mot');if(!dt)return toast('Escolha a data.');
         if(!e.target.dataset.c){e.target.dataset.c=1;e.target.textContent='Confirmar cancelamento';return}
@@ -3193,7 +3195,7 @@ function renderModal(){
   }
   else if(k==='escRen'){const c=S.cli[M.cid];const el=c._ks.filter(x=>!x.cancelado);
     b.innerHTML=`<h2>Qual plano renovar?</h2><p class="mut" style="margin:0">${esc(c.nome)}</p><div class="pick">${el.map(x=>`<label><input type="radio" name="kr" value="${esc(x.venda)}">${esc(x.plano)}<b class="mut" style="font-weight:400">vence ${fd(x.fim)}</b></label>`).join('')}</div>
-    <div class="acts"><button id="m_x">Cancelar</button><button class="p" id="m_ok">Continuar</button></div>`;
+    <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="p" id="m_ok">Continuar</button></div>`;
     $('m_ok').onclick=()=>{const kid=checks('kr')[0];if(!kid)return toast('Escolha o plano.');openModal({kind:'renovar',cid:M.cid,kid,dt:'v',dv:''})};
   }
   else if(k==='renovar'){const c=S.cli[M.cid],kk=c?._ks.find(x=>x.venda===M.kid);if(!kk)return closeModal();
@@ -3205,7 +3207,7 @@ function renderModal(){
     <div class="ck2">${[['v','Sem desconto'],['r','Desconto em R$'],['p','Desconto em %']].map(([x,tx])=>`<label><input type="radio" name="dt" value="${x}"${(M.dt||'v')===x?' checked':''}>${tx}</label>`).join('')}</div>
     ${(M.dt||'v')==='v'?'':`<label>${M.dt==='p'?'Porcentagem de desconto':'Valor do desconto (R$)'}<input id="m_dv" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(M.dv)}"></label>`}
     <div class="sum"><div><span>Valor</span><span>${brl(bruto)}</span></div>${dsc?`<div><span>Desconto</span><span>− ${brl(dsc)}</span></div>`:''}<div class="t"><span>A receber</span><span>${brl(tot)}</span></div></div>
-    <div class="acts"><button class="l" id="m_x">Cancelar</button><button class="p" id="m_ok">Renovar e confirmar recebimento</button></div>`;
+    <div class="acts"><button class="bcn l" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">Renovar e confirmar recebimento</button></div>`;
     b.querySelectorAll('[name=dt]').forEach(x=>x.onchange=()=>{M.dt=x.value;if(M.dt==='v')M.dv='';renderModal();$('m_dv')?.focus()});
     if($('m_dv'))$('m_dv').onchange=()=>{M.dv=$('m_dv').value;renderModal()};
     $('m_ok').onclick=async e=>{if($('m_dv'))M.dv=$('m_dv').value;if(M.dt==='p'&&+M.dv>100)return toast('A porcentagem vai até 100%.');if(!(bruto>0))return toast('Este plano não tem valor. Use Vender novo plano.');
@@ -3218,7 +3220,7 @@ function renderModal(){
   else if(k==='yt'){const x=exInfo(M.n)||{};
     b.innerHTML=`<h2>Link do YouTube</h2><p class="mut" style="margin:0">${esc(M.n)}</p><label>Endereço do vídeo<input id="y_u" value="${esc(x.yt||'')}" placeholder="https://www.youtube.com/watch?v=… ou youtu.be/…"></label>
     <p class="mut">Aqui dentro do Claude o YouTube abre fora do sistema. No app hospedado ele vai tocar dentro do app.</p>
-    <div class="acts">${x.yt?'<button class="l" id="y_rm">Remover link</button>':''}<button id="m_x">Cancelar</button><button class="p" id="y_ok">Salvar</button></div>`;
+    <div class="acts">${x.yt?'<button class="l" id="y_rm">Remover link</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="y_ok">Salvar</button></div>`;
     $('y_ok').onclick=async()=>{const u=val('y_u');if(u&&!ytId(u))return toast('Link do YouTube inválido.');const k2=exKey(M.n);try{await db.doc('exercicios/'+k2).set({...(S.exs[k2]||{}),nome:M.n,yt:u?'https://www.youtube.com/watch?v='+ytId(u):''});closeModal();toast('Link salvo.')}catch(e){fail(e)}};
     if($('y_rm'))$('y_rm').onclick=async()=>{const k2=exKey(M.n);try{await db.doc('exercicios/'+k2).set({...(S.exs[k2]||{}),yt:''});closeModal()}catch(e){fail(e)}};
   }
@@ -3230,7 +3232,7 @@ function renderModal(){
   }
   else if(k==='fsrc'){
     b.innerHTML=`<h2>Foto de perfil</h2><div class="fsrc"><label><span class="mi">photo_library</span>Escolher da galeria<input type="file" accept="image/*" id="fs_g" hidden></label><label><span class="mi">photo_camera</span>Tirar foto agora<input type="file" accept="image/*" capture="user" id="fs_c" hidden></label></div>
-    ${S.cli[M.cid]?.foto?'<button class="l" id="fs_rm" style="color:var(--pink)">Remover foto atual</button>':''}<div class="acts"><button id="m_x">Cancelar</button></div>`;
+    ${S.cli[M.cid]?.foto?'<button class="l" id="fs_rm" style="color:var(--pink)">Remover foto atual</button>':''}<div class="acts"><button class="bcn" id="m_x">Cancelar</button></div>`;
     const go2=e=>{const f=e.target.files[0];if(f)fotoUp(M.cid,f)};$('fs_g').onchange=go2;$('fs_c').onchange=go2;
     if($('fs_rm'))twoStep($('fs_rm'),async()=>{try{const r=S.cli[M.cid]._raw;const{foto,contrato,...rest}=r;await db.doc('clientes/'+M.cid).set(rest);closeModal();toast('Foto removida.')}catch(e){fail(e)}},'Confirmar remoção');
   }
@@ -3238,7 +3240,7 @@ function renderModal(){
     b.innerHTML=`<h2>Ajustar foto</h2><p class="mut" style="margin:0">Arraste a foto para posicionar o rosto no círculo e use a barra para aproximar.</p>
     <canvas id="crc" width="300" height="300" style="width:300px;height:300px;max-width:100%;margin:0 auto;border-radius:8px;background:#111;touch-action:none;cursor:grab"></canvas>
     <label style="display:flex;align-items:center;gap:10px"><span class="mi">zoom_out</span><input id="crz" type="range" min="1" max="4" step="0.01" value="${CROP.z}" style="flex:1;min-height:30px;padding:0" aria-label="Aproximar"><span class="mi">zoom_in</span></label>
-    <div class="acts"><button id="m_x">Cancelar</button><button class="p" id="crok">Salvar foto</button></div>`;
+    <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="crok">Salvar foto</button></div>`;
     const c=$('crc');let drag=null;CROP.x=CROP.x||0;
     if(!CROP.init){const S0=c.width,base=Math.max(S0/CROP.bmp.width,S0/CROP.bmp.height);CROP.x=(S0-CROP.bmp.width*base)/2;CROP.y=(S0-CROP.bmp.height*base)/2;CROP.init=1}
     drawCrop();
@@ -3255,7 +3257,7 @@ function renderModal(){
     ${al.length?`<div class="tq-w at"><span class="mi">report</span><div><b>Atenção: este aluno marcou ${esc(al.join(', '))}</b><small>Confira os exercícios antes de salvar.</small></div></div>`:''}
     <div class="nt-f">${F.map(([k2,ic,t,d])=>`<button type="button" data-nf="${k2}"><span class="mi">${ic}</span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
     <div class="nt-b"><input id="m_q" type="search" aria-label="Buscar"><select id="m_ob" aria-label="Objetivo"></select><select id="m_nv" aria-label="Nível"><option value="">Todos os níveis</option>${opts(Object.values(IAN).map(x=>[x,x]))}</select><select id="m_ds" aria-label="Dias por semana"><option value="">Todos os dias</option>${opts('123456'.split('').map(x=>[x,x+'x por semana']))}</select></div>
-    <div class="nt-l" id="m_pk"></div><div class="acts"><button id="m_x">Cancelar</button></div>`;
+    <div class="nt-l" id="m_pk"></div><div class="acts"><button class="bcn" id="m_x">Cancelar</button></div>`;
     $('m_ob').innerHTML='<option value="">Todos os objetivos</option>'+opts(Object.entries(IAO).map(([a,z])=>[a,z]));
     const cp=x=>JSON.parse(JSON.stringify(x)),nr=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     const start=(d,kg)=>{closeModal();d=cp(d);if(!kg)(d.sessoes||[]).forEach(x=>(x.ex||[]).forEach(e=>e.c=''));CP.tab='treinos';CP.trOpen='__novo';CP.trEd={id:'__novo',d:{nome:d.nome,tipo:d.tipo||'Musculação',nivel:d.nivel||'',obs:d.obs||'',sessoes:d.sessoes?.length?d.sessoes:[{nome:'A',ex:[]}],validade:addD(today(),60),criado:today(),...(d.modelo?{modelo:d.modelo}:{})},x:null,dados:true,sujo:true,val:true};trR();document.getElementById('trEdOn')?.scrollIntoView({block:'start'})};
@@ -3281,7 +3283,7 @@ function renderModal(){
     <label>Observações<textarea id="a_obs" rows="2">${esc(av.obs)}</textarea></label>
     <h3 style="font-size:15px">Resultados</h3><div class="kp" id="a_res" style="margin:0"></div>
     ${!c.sexo?'<p class="mut">Para calcular o % de gordura, informe o sexo no cadastro do aluno.</p>':''}
-    <div class="acts">${M.id?'<button class="l" id="a_del">Excluir</button>':''}<button id="m_x">Cancelar</button><button class="p" id="a_ok">Salvar avaliação</button></div>`;
+    <div class="acts">${M.id?'<button class="l" id="a_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="a_ok">Salvar avaliação</button></div>`;
     const read=()=>{av.data=val('a_data');av.proxima=val('a_prox');av.peso=val('a_peso');av.altura=val('a_alt');av.obs=$('a_obs').value;av.dob={};av.per={};
       DOBRAS.forEach((d,i)=>{const x=val('a_d'+i);if(x)av.dob[d]=x});PERIM.forEach((d,i)=>{const x=val('a_p'+i);if(x)av.per[d]=x})};
     const res=()=>{read();const r=avRes(av,c);$('a_res').innerHTML=`<div><b>${num(r.imc)}</b><span>IMC</span></div><div class="big"><b>${r.pg===null?'–':num(r.pg)+'%'}</b><span>% de gordura</span></div><div><b>${r.mg===null?'–':num(r.mg)+' kg'}</b><span>massa gorda</span></div><div><b>${r.mm===null?'–':num(r.mm)+' kg'}</b><span>massa magra</span></div><div><b>${r.soma===null?'–':num(r.soma)}</b><span>soma das dobras</span></div><div><b>${num(r.rcq,2)}</b><span>relação cintura/quadril</span></div>`};
@@ -3311,7 +3313,7 @@ function renderModal(){
     <p class="mut" style="margin:0">${al.length} aluno${al.length>1?'s estão':' está'} com este plano ativo. Os marcados passam a pagar o novo valor <b>a partir da próxima renovação</b>; o que já foi pago não muda. Desmarque quem deve continuar com o valor antigo.</p>
     <div class="acts" style="justify-content:flex-start"><button class="s" id="cf_all">Marcar todos</button><button class="s" id="cf_none">Desmarcar todos</button></div>
     <div class="pick" style="max-height:44vh">${al.map(x=>`<label><input type="checkbox" name="cfa" value="${esc(x.cid)}|${esc(x.kid)}"${M.desm?.includes(x.cid+'|'+x.kid)?'':' checked'}><span>${esc(x.nome)}<br><span class="mut">vence ${fd(x.fim)}${x.preco!=null?' · hoje paga '+brl(x.preco):''}</span></span><b id="cv-${esc(x.cid)}">${brl(nv.valor)}</b></label>`).join('')}</div>
-    <div class="acts"><button class="l" id="cf_bk">Voltar</button><button class="p" id="cf_ok">Confirmar alteração</button></div>`;
+    <div class="acts"><button class="l" id="cf_bk">Voltar</button><button class="bsv p" id="cf_ok">Confirmar alteração</button></div>`;
     const sync=()=>{M.desm=[...b.querySelectorAll('[name=cfa]')].filter(x=>!x.checked).map(x=>x.value);b.querySelectorAll('[name=cfa]').forEach(x=>{const el=x.closest('label').querySelector('b');el.textContent=x.checked?brl(nv.valor):brl(p.valor)+' (mantém)'})};
     b.querySelectorAll('[name=cfa]').forEach(x=>x.onchange=sync);sync();
     $('cf_all').onclick=()=>{b.querySelectorAll('[name=cfa]').forEach(x=>x.checked=true);sync()};$('cf_none').onclick=()=>{b.querySelectorAll('[name=cfa]').forEach(x=>x.checked=false);sync()};
@@ -3326,7 +3328,7 @@ function renderModal(){
     <label class="req">Nome do plano<input id="m_nome" value="${esc(p.nome)}"></label>
     <div class="f2"><label class="req">Valor (R$)<input id="m_val" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(p.valor)}"></label><label>Período<select id="m_per">${opts(['Mensal','Trimestral','Semestral','Anual','Diária'].map(x=>[x,x]),p.periodo)}</select></label></div>
     <div><span class="mut">Modalidades incluídas e limite de aulas/check-ins por semana (vazio = livre)</span><div style="display:grid;gap:6px;margin-top:6px">${sorted(S.mod).map(([id,m])=>`<div class="plim"><label><input type="checkbox" name="mods" value="${esc(id)}"${(p.mods||[]).includes(id)?' checked':''}>${esc(m.nome)}</label><input type="number" min="1" max="14" inputmode="numeric" id="lim-${esc(id)}" placeholder="livre" value="${esc(p.lim?.[id]||'')}" aria-label="Vezes por semana em ${esc(m.nome)}"><span class="mut">x/semana</span></div>`).join('')}</div></div>
-    <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button id="m_x">Cancelar</button><button class="p" id="m_ok">Salvar</button></div>`;
+    <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">Salvar</button></div>`;
     $('m_ok').onclick=async()=>{const nome=val('m_nome');if(!nome)return toast('Preencha o nome.');
       const ms=checks('mods'),lim={};ms.forEach(m=>{const v=parseInt($('lim-'+m)?.value);if(v>0)lim[m]=v});const nv={nome,valor:+val('m_val')||0,periodo:val('m_per'),mods:ms,lim};
       if(a&&nv.valor!==+p.valor){const al=[];Object.entries(S.cli).forEach(([cid,c])=>(c._ks||[]).filter(k2=>k2.planoId===a&&(kAct(k2)||kBlq(k2))&&!k2.cancelado).forEach(k2=>al.push({cid,kid:k2.venda,nome:c.nome,fim:k2.fim,preco:k2.preco??null})));
@@ -3351,7 +3353,7 @@ function renderModal(){
     b.innerHTML=`<h2>Check-in avulso</h2><p class="mut">Para visitante do Wellhub, da TotalPass ou de diária que ainda não está cadastrado.</p>
     <label>Nome<input id="m_nome" autocomplete="off"></label>
     <label>Origem<select id="m_orig">${opts([['Wellhub','Wellhub'],['TotalPass','TotalPass'],['Diária','Diária']],'Wellhub')}</select></label>
-    <div class="acts"><button id="m_x">Cancelar</button><button class="p" id="m_ok">Fazer check-in</button></div>`;
+    <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="p" id="m_ok">Fazer check-in</button></div>`;
     $('m_ok').onclick=async()=>{const nome=val('m_nome');if(!nome)return toast('Preencha o nome.');
       try{await putItems('checkins/'+today(),{[nid()]:{cid:'',nome,hora:now(),origem:val('m_orig')}});closeModal();toast('Check-in feito: '+nome)}catch(e){fail(e)}};
   }
