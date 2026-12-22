@@ -17,8 +17,10 @@ service cloud.firestore {
       allow get: if aluno() && resource.data.cpf == cpf();
       allow list: if aluno() && resource.data.cpf == cpf();
       allow update: if aluno() && resource.data.cpf == cpf()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lidas','foto']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lidas','foto','anam']);
       match /{sub}/{id} { allow read: if meuCli(cid); }
+      match /treinos/auto { allow create: if meuCli(cid) && request.resource.data.auto == true && request.resource.data.lib == false
+        && request.resource.data.sessoes.size() <= 6; }
     }
     match /planos/{id} { allow read: if aluno(); }
     match /modalidades/{id} { allow read: if aluno() || anon(); }
