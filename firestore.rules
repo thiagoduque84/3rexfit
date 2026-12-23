@@ -45,6 +45,14 @@ service cloud.firestore {
     match /checkins/{d} { allow read, write: if aluno(); }
     match /negados/{d} { allow read, write: if aluno(); }
     match /mensagens/{id} { allow read: if aluno() && resource.data.cpf == cpf(); }
+    match /rostos/{cid} {
+      function novo() { return request.resource.data; }
+      function cadastra() { return novo().aut == true && novo().via == 'app' && novo().keys().hasOnly(['aut','em','hora','por','termo','via','d','feito']) && novo().d.size() == 5; }
+      function recusa() { return novo().aut == false && novo().via == 'app' && novo().keys().hasOnly(['aut','em','hora','por','via','apagado']); }
+      allow get: if meuCli(cid);
+      allow create: if meuCli(cid) && (cadastra() || recusa());
+      allow update: if meuCli(cid) && (recusa() || (resource.data.aut == false && cadastra()));
+    }
     match /assinaturas/{cid} { allow read, update: if meuCli(cid); }
   }
 }
