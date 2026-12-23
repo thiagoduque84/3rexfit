@@ -79,3 +79,7 @@ functions.http('totalpass', async (req, resp) => {
     resp.status(r.http).json({ resultado: r.r });
   } catch (e) { console.error('totalpass: erro', e.code || e.message); resp.status(500).end(); }
 });
+/* Diaria da aula experimental (InfinitePay): funcao separada, instalada pelo pagamento.sh */
+const pagamento = require('./pagamento');
+const { INFINITE_TAG } = process.env;
+functions.http('pagamento', pagamento.porta(INFINITE_TAG ? pagamento.criar({ db, api: pagamento.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' }) : null));

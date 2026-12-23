@@ -1,0 +1,120 @@
+'use strict';
+/* Diaria da aula experimental de HYROX paga online (Checkout Integrado da InfinitePay).
+   O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
+const crypto = require('crypto');
+const { agoraBR } = require('./nucleo');
+const VALOR = 20, SITE = 'https://thiagoduque84.github.io', VOLTA = SITE + '/3rexfit/agendar/';
+const BASE = 'https://api.checkout.infinitepay.io';
+const dig = s => String(s ?? '').replace(/\D/g, '');
+const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const idOk = s => typeof s === 'string' && /^hx[a-f0-9]{32}$/.test(s);
+const codOk = s => typeof s === 'string' && /^[\w.-]{4,120}$/.test(s);
+const erro = (m, http = 400) => Object.assign(new Error(m), { http, publico: true });
+const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+function criarApi(handle, busca = fetch) {
+  const post = async (rota, corpo) => {
+    const r = await busca(BASE + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handle, ...corpo }), signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, j };
+  };
+  return {
+    async link(corpo) {
+      const { ok, status, j } = await post('/links', corpo);
+      const u = [j.url, j.link, j.checkout_url, j.data?.url].find(x => typeof x === 'string');
+      let h = ''; try { const x = new URL(u); if (x.protocol === 'https:') h = x.hostname; } catch { /* sem endereco */ }
+      if (!ok || !/(^|\.)infinitepay\.(io|com\.br)$/.test(h)) throw Object.assign(new Error('link: http ' + status + ' campos ' + Object.keys(j).slice(0, 10)), { http: 502 });
+      return u;
+    },
+    async pago(order_nsu, transaction_nsu, slug) {
+      const { ok, status, j } = await post('/payment_check', { order_nsu, transaction_nsu, slug });
+      if (status >= 500) throw Object.assign(new Error('conferencia: http ' + status), { http: 502 });
+      return ok && j.success === true && j.paid === true && Number(j.amount) >= VALOR * 100 ? { metodo: txt(j.capture_method, 20) } : null;
+    }
+  };
+}
+
+/* dep: { db, api, aviso (endereco do nosso servidor), agora() } */
+function criar({ db, api, aviso, agora = () => new Date() }) {
+  const ped = id => db.doc('pagamentos/' + id);
+  const pessoa = b => {
+    const nome = txt(b.nome, 80), tel = dig(b.tel);
+    if (nome.split(' ').length < 2) throw erro('Escreva o nome completo.');
+    if (tel.length < 10 || tel.length > 13) throw erro('Escreva o WhatsApp com DDD.');
+    return { nome, tel };
+  };
+  async function novo(b) {
+    const p = pessoa(b); if (b.ok !== true) throw erro('Marque a autorização de contato para continuar.');
+    const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora());
+    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental HYROX' }], redirect_url: VOLTA, webhook_url: aviso,
+      customer: { name: p.nome, phone_number: '+' + (p.tel.length > 11 ? p.tel : '55' + p.tel) } });
+    await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod: 'hyrox', dia: t.dia, hora: t.hora });
+    return { id, url };
+  }
+  /* Confirma na propria InfinitePay. O aviso que chega nao tem assinatura, entao nunca vale sozinho. */
+  async function conferir(b) {
+    const id = b.order_nsu, tx = b.transaction_nsu, slug = b.slug || b.invoice_slug;
+    if (!idOk(id)) throw erro('Pedido inválido.');
+    const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
+    if (s.st !== 'aguardando') return estado(id);
+    if (!codOk(tx) || !codOk(slug)) return { st: s.st };
+    const c = await api.pago(id, tx, slug); if (!c) return { st: s.st };
+    const t = agoraBR(agora()), q = await db.collection('leads').where('tel', '==', s.tel).limit(5).get();
+    const jaTem = q.docs.find(d => !d.data().cid), lid = jaTem ? jaTem.id : 'l' + id.slice(2, 16);
+    await db.runTransaction(async tr => {
+      const uso = db.doc('pagamentosTx/' + crypto.createHash('sha256').update(tx).digest('hex').slice(0, 40));
+      const [a, u] = await Promise.all([tr.get(ped(id)), tr.get(uso)]);
+      if (a.data().st !== 'aguardando') return;
+      if (u.exists && u.data().id !== id) throw erro('Este pagamento já foi usado.', 409);
+      const pg = { id, valor: VALOR, dia: t.dia };
+      tr.set(uso, { id });
+      tr.set(ped(id), { st: 'pago', lid, metodo: c.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
+      if (jaTem) tr.set(db.doc('leads/' + lid), { pagoExp: pg, perdido: false }, { merge: true });
+      else tr.set(db.doc('leads/' + lid), { nome: s.nome, tel: s.tel, email: '', obj: '', origem: 'Agendamento online', criado: t.dia, hora: t.hora, contato: true, aulas: {}, pagoExp: pg });
+      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid: '', nome: s.nome, cpf: '', desc: 'Diária · aula experimental HYROX', bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), tipo: 'avulso', forma: 'InfinitePay · ' + (c.metodo === 'pix' ? 'Pix' : 'Cartão') } } }, { merge: true });
+    });
+    return estado(id);
+  }
+  async function estado(id) {
+    if (!idOk(id)) throw erro('Pedido inválido.');
+    const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
+    return s.st === 'aguardando' ? { st: s.st } : { st: s.st, nome: s.nome, tel: s.tel, ...(s.data ? { data: s.data, hora: s.aulaHora } : {}) };
+  }
+  async function agendar(b) {
+    const { id, data, aula } = b; if (!idOk(id)) throw erro('Pedido inválido.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(data || '') || typeof aula !== 'string' || !/^[\w-]{1,60}$/.test(aula)) throw erro('Escolha o dia e o horário.');
+    const t = agoraBR(agora()); if (data < t.dia || data > soma(t.dia, 7)) throw erro('Escolha um dia dos próximos 7 dias.');
+    const p = pessoa(b), email = txt(b.email, 120), obj = txt(b.obj, 200);
+    return db.runTransaction(async tr => {
+      const ref = db.doc('agenda/' + data), [s0, a0, g0] = await Promise.all([tr.get(ped(id)), tr.get(db.doc('aulas/' + aula)), tr.get(ref)]);
+      const s = s0.data(), a = a0.data(); if (!s) throw erro('Pedido não encontrado.', 404);
+      if (s.st === 'agendado') return { ok: true, data: s.data, hora: s.aulaHora };
+      if (s.st !== 'pago') throw erro('O pagamento ainda não foi confirmado.', 402);
+      if (!a || a.mod !== s.mod || !(a.dias || []).map(Number).includes(new Date(data + 'T12:00:00Z').getUTCDay()) || (data === t.dia && a.hora <= t.hora)) throw erro('Este horário não está mais disponível. Escolha outro.', 409);
+      const v = +a.vagas || 0, n = Object.values(g0.data()?.lista || {}).filter(x => x.aula === aula).length;
+      if (v && n >= v) throw erro('Essa turma acabou de lotar. Escolha outro horário.', 409);
+      const ag = id.slice(2, 18);
+      tr.set(ref, { lista: { [ag]: { aula, lid: s.lid, nome: p.nome, exp: true, hora: '', serie: '', valor: VALOR, pago: true, via: 'online' } } }, { merge: true });
+      tr.set(db.doc('leads/' + s.lid), { nome: p.nome, tel: p.tel, ...(email ? { email } : {}), ...(obj ? { obj } : {}), perdido: false, aulas: { [ag]: { data, aula, mod: a.mod, hora: a.hora, serie: '', valor: VALOR, pago: true } } }, { merge: true });
+      tr.set(ped(id), { st: 'agendado', data, aula, aulaHora: a.hora }, { merge: true });
+      return { ok: true, data, hora: a.hora };
+    });
+  }
+  return { novo, conferir, estado, agendar };
+}
+function porta(pg, log = console.log) {
+  return async (req, resp) => {
+    resp.set('Access-Control-Allow-Origin', SITE); resp.set('Vary', 'Origin'); resp.set('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
+    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR });
+    if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
+    const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a;
+    try {
+      const z = a === 'novo' ? await pg.novo(b) : a === 'conferir' || a === 'aviso' ? await pg.conferir(b) : a === 'estado' ? await pg.estado(b.id) : a === 'agendar' ? await pg.agendar(b) : null;
+      if (!z) return resp.status(404).end();
+      log('pagamento:', a, z.st || 'ok');
+      return resp.status(200).json(a === 'aviso' ? { ok: true } : z);
+    } catch (e) { log('pagamento erro:', a, e.message); return resp.status(e.http || 500).json({ erro: e.publico ? e.message : 'Não deu certo agora. Tente de novo em alguns minutos.' }); }
+  };
+}
+module.exports = { criar, criarApi, porta, VALOR };
