@@ -543,6 +543,42 @@ button.avp{padding:0;min-height:0}
 .blk i{font-style:normal;display:inline-block;margin-top:3px;border:1px solid rgb(255 255 255/.7);border-radius:99px;padding:0 7px}
 .c-musc{background:#5f6368}.c-cross{background:#1c6fd1}.c-hyrox{background:#c2185b}.c-pilates{background:#2e7d32}.c-x{background:#6a4fb3}
 .leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-bottom:10px}.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+/* ===== visual único do sistema (janelas, botões, campos, listas) ===== */
+button,a.btn,input,select,textarea{border-radius:10px}
+button.p,button.bsv,button.bcn,.acts button.bcn,.tr-sv button.bcn,a.btn{text-transform:none;font-size:15px;font-weight:600;letter-spacing:0}
+.box,.kp div,.fn-k>div,.tv-au,.exc,.pl-o{border-radius:14px}.hd h1{font-size:24px;letter-spacing:-.2px}
+.wrap main a:not([class]):not([style]){color:var(--blue);text-decoration:none;font-weight:500}.wrap main a:not([class]):not([style]):hover{text-decoration:underline}
+label.req::after{content:none}.rq{color:var(--pink)}
+.tag{font-weight:600}.tag.at{background:#fde8f1;color:#b0105e}
+th{font-size:12.5px;padding:8px 10px 12px}td{padding:13px 10px}table:not(.stack) tr:last-child td,.stack tr:last-child td{border-bottom:0}
+tr.ck td:first-child{border-radius:10px 0 0 10px}tr.ck td:last-child{border-radius:0 10px 10px 0}
+.lds button,.fn-p>button{font-weight:500}.lds button b{opacity:.65;font-weight:600;margin-left:3px}.lds button.on b{opacity:.9}
+#nav a,#nav .navg{margin:2px 10px;padding:10px 12px;border-left:0;border-radius:10px;width:auto}#nav .navg{width:calc(100% - 20px)}#nav a.on{background:#e6ecfa;color:#1c3d8f}
+@media(min-width:900px){body.mini #nav a,body.mini #nav .navg{margin:2px 8px;padding:10px 11px;width:auto}}
+.tabs{border-bottom:0;gap:8px;margin:12px 0 18px;padding:2px}.tabs button{text-transform:none;font-size:14.5px;font-weight:500;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);padding:0 16px;min-height:42px}.tabs button.on{background:var(--blueb);border-color:var(--blueb);color:#fff;font-weight:600}
+/* janelas */
+#mo{padding:24px 12px;align-items:safe center;overflow:hidden}
+#mb{border-radius:18px;padding:0 20px 20px;gap:14px;max-height:calc(100dvh - 48px);overflow-y:auto;box-shadow:0 24px 60px rgb(0 0 0/.35);align-content:start}
+#mb>h2.mh{position:sticky;top:0;z-index:3;margin:0 -20px;padding:16px 16px 14px 20px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;font-size:18px;line-height:1.25}.mh>span:not(.mi){flex:1;min-width:0}.mh>.mi{width:40px;height:40px;border-radius:11px;background:var(--pink);color:#fff;display:grid;place-items:center;flex:none}.mh>button{width:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:var(--pn);display:grid;place-items:center;flex:none;color:var(--mut)}
+#mb>.acts:last-child{position:sticky;bottom:-20px;margin:4px -20px -20px;padding:14px 20px;background:var(--card);border-top:1px solid var(--line);z-index:2}
+#mb .pick label{border-radius:10px}
+@media(max-width:620px){#mo{padding:0;align-items:flex-end}#mb{border-radius:18px 18px 0 0;max-height:94dvh;padding:0 16px 20px}#mb>h2.mh{margin:0 -16px;padding-left:16px}#mb>.acts:last-child{margin-inline:-16px;padding-inline:16px}#mb>.acts:last-child .bsv{flex:1}}
+/* plano */
+.plim{border:1px solid var(--line);border-radius:12px;padding:6px 14px;min-height:58px}.plim label{color:var(--ink);font-size:15px;min-height:44px;cursor:pointer}.plim label i{width:10px;height:10px;border-radius:50%;background:var(--c,#6b6f76)}.plim:has(:checked){border-color:var(--blueb);box-shadow:inset 0 0 0 1px var(--blueb);background:#f6f8fe}.plim:not(:has(:checked))>*:not(label){visibility:hidden}.plim input[type=checkbox]{accent-color:var(--blueb)}
+.k-cross{--c:#1c3d8f}.k-hyrox{--c:#d81b73}.k-pilates{--c:#1b7f3b}.k-x{--c:#6a4fb3}
+/* clientes */
+.cl-n{display:flex;align-items:center;gap:12px}.cl-a{position:relative;flex:none;width:42px;height:42px}.cl-a img,.cl-a>span{width:42px;height:42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#3a3e44;color:#fff;font-weight:700;font-size:13px}.cl-a i{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;border:2px solid var(--card)}.cl-n>div{min-width:0}.cl-n small{display:block;color:var(--mut);font-size:13px;line-height:1.3}.cl-n b{line-height:1.3}.cl-w{text-align:right}.cl-t{font-size:14px;color:var(--mut);margin:0 0 6px}
+.plim label i{flex:none}
+@media(max-width:620px){.lds{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:2px 16px}.lds button{flex:none}.plim .mut{display:none}#cl .stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding-block:12px}#cl .stack td{padding:0}#cl .stack td::before{content:none}#cl .stack td:nth-child(1){grid-column:1}#cl .stack td:nth-child(2){display:none}#cl .stack td:nth-child(5){grid-column:2;grid-row:1}#cl .stack td:nth-child(3),#cl .stack td:nth-child(4){grid-column:1/-1;padding-left:54px}#cl .stack td:nth-child(3) br{display:none}#cl .stack td:nth-child(3) .mut::before{content:'· '}}
+/* agenda */
+.ag-t{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}.ag-t h2{font-size:17px;margin-right:auto}.ag-t .nv{display:flex;background:var(--card);border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:3px}.ag-t .nv button{border:0;background:none;min-height:40px}.ag-t input{width:auto;flex:none}
+.wd h3{border-radius:10px;padding:10px 8px;box-shadow:0 1px 3px rgb(0 0 0/.06)}.wd.hj h3{background:var(--pink)}
+.blk{--k:#5f6368;background:var(--card);color:var(--ink);border-left:4px solid var(--k);border-radius:10px;padding:9px 11px;font-size:13px;box-shadow:0 1px 3px rgb(0 0 0/.08);margin-bottom:8px}.blk:hover{box-shadow:0 4px 12px rgb(0 0 0/.14)}.blk.c-cross{--k:#1c3d8f;background:#f3f6fe}.blk.c-hyrox{--k:#d81b73;background:#fef4f8}.blk.c-pilates{--k:#1b7f3b;background:#f2faf4}.blk.c-x{--k:#6a4fb3}.blk.c-musc{background:#f8f8f9}.blk b{font-size:14px}.blk i{border:0;background:var(--k);color:#fff;font-weight:600;font-size:11.5px;padding:2px 8px;margin-top:5px}.leg i{border-radius:50%;width:10px;height:10px}.leg .c-cross{background:#1c3d8f}.leg .c-hyrox{background:#d81b73}.leg .c-pilates{background:#1b7f3b}
+/* automações, relatórios */
+.au-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}.au-c{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:16px;display:grid;gap:12px;cursor:pointer;align-content:start}.au-c:hover{box-shadow:0 4px 14px rgb(0 0 0/.14)}.au-c.off{opacity:.72}.au-h{display:flex;align-items:center;gap:12px}.au-h>.mi{width:42px;height:42px;border-radius:12px;background:#fde8f1;color:var(--pink);display:grid;place-items:center;flex:none}.au-h>div{flex:1;min-width:0}.au-h b{display:block;font-size:16px;line-height:1.3}.au-h small{color:var(--mut);font-size:13px;display:block;line-height:1.35}.au-x{margin:0;font-size:14px;line-height:1.45;background:var(--bg);border-radius:10px;padding:10px 12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.au-f{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-top:auto}.au-f b{color:var(--ink)}
+.sw.on{background:#17803a}
+.rhub h3{display:flex;align-items:center;gap:10px;font-size:17px;margin-bottom:10px}.rhub h3 .mi{width:36px;height:36px;border-radius:10px;background:#e6ecfa;color:#1c3d8f;display:grid;place-items:center}.rit{padding:12px 8px}.rfil{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:14px 16px}
 </style>
 <div id="mo"><div id="mb" role="dialog" aria-modal="true"></div></div>
 <div id="msg" role="status"></div>
@@ -2827,7 +2863,7 @@ pro:()=>hd('3REX FIT PRO <span class="tag" style="vertical-align:4px">simulaçã
  <div class="phone pro"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}<b class="prot">PRO</b></span></div><div class="ph-b" id="prc"></div><div class="ph-n" id="prn"></div></div>`,
 pay:()=>hd('3REX Pay <span class="tag" style="vertical-align:4px">simulação</span>','<button class="p" id="pyn">+ Nova assinatura</button>')+`<p class="mut" style="margin-top:-6px">Cobrança automática no cartão de crédito, todo mês, no dia do vencimento. Quando a cobrança é aprovada, o contrato renova sozinho e o aluno recebe a notificação. Por enquanto as cobranças são simuladas aqui; depois de hospedado, quem cobra é o Mercado Pago.</p>
  <div class="kp" id="pyk"></div><div class="lds" id="pyf"></div><section class="box"><div id="pyl"></div></section>`,
-automacoes:()=>hd('Automações','<button class="p" id="aun">+ Automação</button>')+`<p class="mut" style="margin-top:-6px">Mensagens que chegam sozinhas como notificação no app do aluno. Escolha o gatilho, o horário e deixe ligada ou desligada. Use {nome}, {plano} e {vencimento} no texto.</p><section class="box"><div id="aul"></div></section>`,
+automacoes:()=>hd('Automações','<button class="p" id="aun">+ Automação</button>')+`<p class="mut" style="margin-top:-6px">Mensagens que chegam sozinhas como notificação no app do aluno. Escolha o gatilho, o horário e deixe ligada ou desligada. Use {nome}, {plano} e {vencimento} no texto.</p><div id="aul"></div>`,
 mensagens:()=>hd('Histórico de mensagens')+`<p class="mut" style="margin-top:-6px">Tudo que foi entregue no app dos alunos nos últimos 30 dias.</p><div class="tools"><input id="mhq" type="search" placeholder="Buscar por aluno ou mensagem" aria-label="Buscar mensagem"></div><section class="box"><div id="mhl"></div></section>`,
 relatorios:()=>`<div id="rel"></div>`,
 ajuda:()=>hd('Ajuda')+`<p class="mut" style="margin-top:-6px">Escreva sua dúvida ou abra um tópico para ver o passo a passo.</p><div class="aj-q"><span class="mi">search</span><input id="ajq" type="search" placeholder="Ex.: como renovar um plano" aria-label="Qual é a sua dúvida?"></div><div id="ajl"></div>`,
@@ -2860,11 +2896,11 @@ recepcao:()=>hd('Check-ins de hoje','<button class="p" id="rav">+ Check-in avuls
  <section class="box"><h2 id="rh"></h2><div id="rl"></div></section>`,
 importar:()=>hd('Importar do Next Fit','<a class="ib" href="#clientes" style="text-decoration:none"><span class="mi">arrow_back</span>Voltar</a>')+'<div id="imb"></div>',
 clientes:()=>hd('Clientes','<a class="ib" href="#importar" style="text-decoration:none"><span class="mi">upload_file</span>Importar</a> <button class="p" id="cn">+ Novo cliente</button>')+`
- <div class="tools"><input id="cq" type="search" placeholder="Buscar por nome, CPF ou telefone" aria-label="Buscar cliente"><select id="cf" aria-label="Filtro">${opts([['todos','Todos'],['ativo','● Ativos'],['venc','● Vencidos (bloqueados)'],['susp','● Suspensos'],['agd','● Wellhub e TotalPass'],['inativo','● Inativos'],['vencendo','Vencendo em 5 dias'],['incomp','Cadastro incompleto']],'todos')}</select></div>
+ <div class="tv-f"><input id="cq" type="search" placeholder="Buscar por nome, CPF ou telefone" aria-label="Buscar cliente"></div><input type="hidden" id="cf" value="todos"><div class="lds" id="cfs" role="group" aria-label="Filtrar clientes"></div>
  <section class="box" id="cl"></section>`,
 cliente:()=>`<button class="back" id="cb"><span class="mi">arrow_back</span>Clientes</button><div id="cph"></div><div class="tabs" id="ctb" role="tablist"></div><div id="cpc"></div>`,
-agenda:()=>hd('Agenda','<button id="gg">Grade de horários</button>')+`
- <div class="tools"><button id="ap" aria-label="Semana anterior"><span class="mi">chevron_left</span></button><button id="ah">Hoje</button><button id="an" aria-label="Próxima semana"><span class="mi">chevron_right</span></button><input id="ad" type="date" aria-label="Ir para a data"></div>
+agenda:()=>hd('Agenda','<button class="p" id="gg">Grade de horários</button>')+`
+ <div class="ag-t"><h2 id="agh"></h2><div class="nv"><button id="ap" aria-label="Semana anterior"><span class="mi">chevron_left</span></button><button id="ah">Hoje</button><button id="an" aria-label="Próxima semana"><span class="mi">chevron_right</span></button></div><input id="ad" type="date" aria-label="Ir para a data"></div>
  <p class="mut" id="atp" hidden style="margin:0 0 10px"></p><div class="leg" id="alg"></div><div class="wk" id="awk"></div>`,
 financeiro:()=>{const F=FF||{p:'mes'};return hd('Financeiro','<button class="p" id="fa">+ Recebimento avulso</button>')+`
  <div class="fn-p" role="group" aria-label="Período">${[['hoje','Hoje'],['7','7 dias'],['mes','Este mês'],['ant','Mês passado'],['ano','Este ano'],['per','Escolher datas']].map(([v,l])=>`<button type="button" data-fp="${v}">${l}</button>`).join('')}<span class="fn-d" id="fpd"><label>De<input id="fde" type="date"></label><label>Até<input id="fat" type="date"></label></span></div>
@@ -2905,7 +2941,7 @@ app(){const ids=Object.keys(S.cli);if(!AP||!S.cli[AP.cid]){const f=sorted(S.cli)
 inicio(){iniCarrega();$('iq1').onclick=()=>openModal({kind:'cli'})},
 recepcao(){$('rq').oninput=FILL.recepcao;$('rav').onclick=()=>openModal({kind:'avulso'})},
 importar(){if(!IM.ind)IM={};imTela()},
-clientes(){CLN=150;$('cq').oninput=()=>{CLN=150;FILL.clientes()};$('cf').onchange=()=>{CLN=150;FILL.clientes()};$('cn').onclick=()=>openModal({kind:'cli'})},
+clientes(){CLN=150;$('cq').oninput=()=>{CLN=150;FILL.clientes()};$('cfs').onclick=e=>{const b=e.target.closest('[data-cf]');if(b){$('cf').value=b.dataset.cf;CLN=150;FILL.clientes()}};$('cn').onclick=()=>openModal({kind:'cli'})},
 cliente(){$('cb').onclick=()=>{location.hash='clientes'}},
 agenda(){
   if(!wkStart)setWeek(today());
@@ -2998,19 +3034,21 @@ pay(){const all=Object.entries(S.ass).filter(([cid])=>S.cli[cid]),at=all.filter(
    :`<p class="empty">${all.length?'Nada com esse filtro.':'Nenhuma assinatura ainda. Toque em Nova assinatura para ativar a cobrança automática de um aluno.'}</p>`;
   $('pyl').querySelectorAll('tr[data-py]').forEach(r=>{r.onclick=()=>openModal({kind:'ass',arg:r.dataset.py});r.onkeydown=e=>e.key==='Enter'&&r.click()})},
 automacoes(){const l=sorted(S.aut,'nome');
-  $('aul').innerHTML=l.length?`<table class="stack"><thead><tr><th>Automação</th><th>Gatilho</th><th>Última execução</th><th>Próxima execução</th><th>Entregues</th><th>Situação</th></tr></thead><tbody>${l.map(([id,a])=>{const s=autoStats(id,a);
-    return `<tr class="ck" data-au="${esc(id)}" tabindex="0"><td><b>${esc(a.nome)}</b><br><span class="mut">Notificação no app · ${esc(a.hora||'08:00')}</span></td><td>${esc(gatTxt(a))}</td><td>${fdt(s.ult)}</td><td>${a.on?fdt(s.prox):'<span class="mut">desligada</span>'}</td><td>${s.env}${s.env?`<br><span class="mut">${s.lid} lida${s.lid===1?'':'s'}</span>`:''}</td><td><button class="sw${a.on?' on':''}" data-sw="${esc(id)}" role="switch" aria-checked="${!!a.on}" aria-label="Ligar ou desligar ${esc(a.nome)}"><i></i></button></td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Nenhuma automação ainda.</p>';
+  const IC=a=>{const x=semAc(gatTxt(a)+' '+a.nome);return /aniver/.test(x)?'cake':/renovad/.test(x)?'autorenew':/venc/.test(x)?'event_busy':/novo cliente|boas/.test(x)?'waving_hand':/data marcada/.test(x)?'campaign':'notifications'};
+  $('aul').innerHTML=l.length?`<div class="au-g">${l.map(([id,a])=>{const s=autoStats(id,a);
+    return `<div class="au-c${a.on?'':' off'}" data-au="${esc(id)}" tabindex="0" role="button" aria-label="Editar ${esc(a.nome)}"><div class="au-h"><span class="mi">${IC(a)}</span><div><b>${esc(a.nome)}</b><small>${esc(gatTxt(a))} · ${esc(a.hora||'08:00')}</small></div><button class="sw${a.on?' on':''}" data-sw="${esc(id)}" role="switch" aria-checked="${!!a.on}" aria-label="Ligar ou desligar ${esc(a.nome)}"><i></i></button></div>
+     ${a.tit||a.txt?`<p class="au-x"><b>${esc(a.tit||'')}</b> ${esc(a.txt||'')}</p>`:''}<div class="au-f"><span>${a.on?'Próxima: <b>'+fdt(s.prox)+'</b>':'Desligada'}</span><span><b>${s.env}</b> entregue${s.env===1?'':'s'}${s.env?` · ${s.lid} lida${s.lid===1?'':'s'}`:''}</span></div></div>`}).join('')}</div>`:'<section class="box"><p class="empty">Nenhuma automação ainda.</p></section>';
   $('aul').querySelectorAll('[data-sw]').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=S.aut[b.dataset.sw];db.doc('automacoes/'+b.dataset.sw).update({on:!a.on}).then(()=>toast(a.on?'Automação desligada.':'Automação ligada.'),fail)});
-  $('aul').querySelectorAll('tr[data-au]').forEach(r=>{r.onclick=()=>openModal({kind:'auto',arg:r.dataset.au});r.onkeydown=e=>e.key==='Enter'&&r.click()})},
+  $('aul').querySelectorAll('.au-c').forEach(r=>{r.onclick=()=>openModal({kind:'auto',arg:r.dataset.au});r.onkeydown=e=>e.key==='Enter'&&e.target===r&&r.click()})},
 mensagens(){const q=($('mhq').value||'').toLowerCase(),l=[];Object.entries(S.cli).forEach(([cid,c])=>msgsCli(cid).filter(m=>m.d>=addD(today(),-30)).forEach(m=>l.push({...m,cid,c})));
   const r=l.filter(m=>!q||String(m.c.nome).toLowerCase().includes(q)||m.tit.toLowerCase().includes(q)).sort((x,y)=>(y.d+y.h).localeCompare(x.d+x.h)).slice(0,300);
   $('mhl').innerHTML=r.length?`<table class="stack"><thead><tr><th>Quando</th><th>Aluno</th><th>Mensagem</th><th>Lida</th></tr></thead><tbody>${r.map(m=>`<tr><td>${fd(m.d)} ${esc(m.h)}</td><td><a href="#cliente-${esc(m.cid)}">${esc(m.c.nome)}</a></td><td><b>${esc(m.tit)}</b><br><span class="mut">${esc(m.txt)}</span></td><td>${m.c.lidas?.[m.key]?'<span class="tag ok">Lida</span>':'<span class="tag">Não lida</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhuma mensagem entregue ainda.</p>'},
 relatorios(){const el=$('rel');if(!el)return;
   if(!REL.id){if(el.dataset.v==='hub')return;el.dataset.v='hub';const cats=[...new Set(RELS.map(r=>r[0]))];
-    el.innerHTML=hd('Relatórios')+`<p class="mut" style="margin-top:-6px">Escolha um relatório. Dá para filtrar, baixar a planilha ou copiar para o Excel.</p><div class="rhub">${cats.map(c=>`<section class="box"><h3>${esc(c)}</h3>${RELS.filter(r=>r[0]===c).map(r=>`<button class="rit" data-r="${r[1]}"><b>${esc(r[2])}</b><span class="mut">${esc(r[3])}</span><span class="mi">chevron_right</span></button>`).join('')}</section>`).join('')}</div>`;
+    el.innerHTML=hd('Relatórios')+`<p class="mut" style="margin-top:-6px">Escolha um relatório. Dá para filtrar, baixar a planilha ou copiar para o Excel.</p><div class="rhub">${cats.map(c=>`<section class="box"><h3><span class="mi">${({Clientes:'people',Contratos:'description','Acessos e presenças':'how_to_reg',Agenda:'date_range',Financeiro:'local_atm',Oportunidades:'person_add'})[c]||'bar_chart'}</span>${esc(c)}</h3>${RELS.filter(r=>r[0]===c).map(r=>`<button class="rit" data-r="${r[1]}"><b>${esc(r[2])}</b><span class="mut">${esc(r[3])}</span><span class="mi">chevron_right</span></button>`).join('')}</section>`).join('')}</div>`;
     el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{REL.id=b.dataset.r;REL.f={};REL.out=null;el.dataset.v='';FILL.relatorios();scrollTo(0,0)});return}
   const r=RELS.find(x=>x[1]===REL.id);
-  if(el.dataset.v!==REL.id){el.dataset.v=REL.id;el.innerHTML=`<p style="margin:0 0 6px"><a href="#relatorios" id="rbk">← Relatórios</a></p>`+hd(r[2])+`<p class="mut" style="margin-top:-6px">${esc(r[3])}</p><div class="rfil" id="rfil"></div><div id="rout"></div>`;
+  if(el.dataset.v!==REL.id){el.dataset.v=REL.id;el.innerHTML=`<a href="#relatorios" id="rbk" class="back" style="text-decoration:none"><span class="mi">arrow_back</span>Relatórios</a>`+hd(r[2])+`<p class="mut" style="margin-top:-6px">${esc(r[3])}</p><div class="rfil" id="rfil"></div><div id="rout"></div>`;
     $('rbk').onclick=e=>{e.preventDefault();REL.id=null;el.dataset.v='';FILL.relatorios()};
     const drawF=()=>{$('rfil').innerHTML=relFiltros(REL.id);$('rfil').querySelectorAll('[data-f]').forEach(x=>{const ev=x.type==='search'?'input':'change';x.addEventListener(ev,()=>{const k=x.dataset.f;REL.f[k]=x.type==='checkbox'?x.checked:x.value;if(k==='per')drawF();relRun()})})};
     drawF();relRun();return}
@@ -3022,7 +3060,7 @@ leads(){const q=($('lq').value||'').trim().toLowerCase(),all=Object.entries(S.le
   $('lf').querySelectorAll('[data-lf]').forEach(b=>b.onclick=()=>{LF=b.dataset.lf;FILL.leads()});
   const l=all.filter(([,x,s])=>ok(LF,s)&&(!q||String(x.nome).toLowerCase().includes(q)||dig(x.tel).includes(dig(q)||'#'))).sort((a,b)=>String(b[1].criado+b[1].hora).localeCompare(a[1].criado+a[1].hora));
   $('ll').innerHTML=l.length?`<table class="stack"><thead><tr><th>Nome</th><th>WhatsApp</th><th>Aula experimental</th><th>Origem</th><th>Situação</th></tr></thead><tbody>${l.map(([id,x])=>{const a=leadAulas(x).filter(y=>!y.cancel).pop(),au=a&&S.aul[a.aula];
-    return `<tr class="ck" data-l="${esc(id)}" tabindex="0"><td><b>${esc(x.nome)}</b><br><span class="mut">desde ${fd(x.criado)}</span></td><td>${esc(ftel(x.tel))}</td><td>${a?`${fd(a.data)} · ${esc(a.hora||au?.hora||'')}<br><span class="mut">${esc(S.mod[a.mod||au?.mod]?.nome||'Aula')}${isM(a.mod)?' · '+esc(expTxt(a)):''}</span>`:'<span class="mut">–</span>'}</td><td>${esc(x.origem||'Recepção')}</td><td>${lTag(x)}</td></tr>`}).join('')}</tbody></table>`
+    return `<tr class="ck" data-l="${esc(id)}" tabindex="0"><td><span class="cl-n"><span class="cl-a"><span>${esc(inic(x.nome||'?'))}</span></span><div><b>${esc(x.nome)}</b><small>desde ${fd(x.criado)}</small></div></span></td><td>${esc(ftel(x.tel))}</td><td>${a?`${fd(a.data)} · ${esc(a.hora||au?.hora||'')}<br><span class="mut">${esc(S.mod[a.mod||au?.mod]?.nome||'Aula')}${isM(a.mod)?' · '+esc(expTxt(a)):''}</span>`:'<span class="mut">–</span>'}</td><td>${esc(x.origem||'Recepção')}</td><td>${lTag(x)}</td></tr>`}).join('')}</tbody></table>`
    :`<p class="empty">${Object.keys(S.lea).length?'Nenhuma oportunidade com esse filtro.':'Nenhuma oportunidade ainda. Elas aparecem aqui quando alguém agenda uma aula experimental pela página de agendamento.'}</p>`;
   $('ll').querySelectorAll('tr.ck').forEach(t=>{t.onclick=()=>openModal({kind:'lead',arg:t.dataset.l});t.onkeydown=e=>e.key==='Enter'&&t.click()})},
 agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
@@ -3120,18 +3158,17 @@ recepcao(){
 },
 clientes(){
   const q=($('cq').value||'').trim().toLowerCase(),f=$('cf').value;
-  const l=sorted(S.cli).filter(([,c])=>{
-    if(q&&!match(c,q))return false;
-    if(f==='ativo')return cStat(c)==='ativo';if(f==='venc')return cStat(c)==='venc';if(f==='susp')return cStat(c)==='susp';if(f==='inativo')return cStat(c)==='inat';if(f==='agd')return !!parc(c);
-    if(f==='incomp')return !cpfOk(c.cpf)||!c.nascimento||dig(c.telefone).length<10;
-    if(f==='vencendo')return c._ks.some(k=>kAct(k)&&daysTo(k.fim)<=5);return true});
-  $('cl').innerHTML=l.length?`<div class="lg"><span class="mut">${l.length} cliente${l.length>1?'s':''}</span>${Object.entries(DOT).map(([k,[s,lb]])=>`<span><i class="dot" style="background:${s}"></i>${lb} <b>${Object.values(S.cli).filter(c=>cStat(c)===k).length}</b></span>`).join('')}</div><table class="stack"><thead><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>Plano</th><th>Situação</th></tr></thead><tbody>${l.slice(0,CLN).map(([id,c])=>`<tr class="ck" data-id="${esc(id)}" tabindex="0"><td><span class="nm">${dot(c)}<b>${esc(c.nome)}</b></span></td><td>${esc(fcpf(c.cpf))}</td><td>${esc(ftel(c.telefone))}</td><td>${esc(planosAtivos(c)||(dParc(c)?'Diária '+parc(c):c.contrato?.plano||''))}</td><td>${sit(c)}</td></tr>`).join('')}</tbody></table>${l.length>CLN?`<button class="in-m" id="clm">Mostrar mais (${l.length-CLN})</button>`:''}`
+  const F={todos:['Todos',()=>true],ativo:['Ativos',c=>cStat(c)==='ativo'],vencendo:['Vencendo em 5 dias',c=>c._ks.some(k=>kAct(k)&&daysTo(k.fim)<=5)],venc:['Vencidos',c=>cStat(c)==='venc'],agd:['Wellhub e TotalPass',c=>!!parc(c)],susp:['Suspensos',c=>cStat(c)==='susp'],inativo:['Inativos',c=>cStat(c)==='inat'],incomp:['Cadastro incompleto',c=>!cpfOk(c.cpf)||!c.nascimento||dig(c.telefone).length<10]};
+  const tds=Object.values(S.cli);$('cfs').innerHTML=Object.entries(F).map(([k,[n,fn]])=>`<button type="button" data-cf="${k}" class="${k===f?'on':''}" aria-pressed="${k===f}">${n} <b>${tds.filter(fn).length}</b></button>`).join('');
+  const l=sorted(S.cli).filter(([,c])=>(!q||match(c,q))&&F[f][1](c)),pc=n=>{const m=/^(.*?)\s*\((.*)\)\s*$/.exec(n);return m?`${esc(m[1])}<br><span class="mut">${esc(m[2].replace(/\s*\|\s*/g,' + '))}</span>`:esc(n)};
+  $('cl').innerHTML=l.length?`<p class="cl-t">${l.length} cliente${l.length>1?'s':''}</p><table class="stack"><thead><tr><th>Nome</th><th>CPF</th><th>Plano</th><th>Situação</th><th></th></tr></thead><tbody>${l.slice(0,CLN).map(([id,c])=>`<tr class="ck" data-id="${esc(id)}" tabindex="0"><td><span class="cl-n"><span class="cl-a" title="${esc(DOT[cStat(c)][1])}">${c.foto?`<img src="${esc(blobSrc(c.foto))}" alt="" loading="lazy">`:`<span>${esc(inic(c.nome))}</span>`}<i style="background:${DOT[cStat(c)][0]}"></i></span><div><b>${esc(c.nome)}</b><small>${esc(ftel(c.telefone)||'Sem telefone')}</small></div></span></td><td>${c.cpf?esc(fcpf(c.cpf)):'<span class="mut">Sem CPF</span>'}</td><td>${pc(planosAtivos(c)||(dParc(c)?'Diária '+parc(c):c.contrato?.plano||''))}</td><td>${sit(c)}</td><td class="cl-w">${c.telefone?`<a class="in-w" style="display:inline-grid" target="_blank" rel="noopener" href="${esc(wa(c.telefone,'Olá, '+pn(c.nome)+'! Aqui é da 3REX.'))}" title="WhatsApp" aria-label="WhatsApp de ${esc(c.nome)}">${WA}</a>`:''}</td></tr>`).join('')}</tbody></table>${l.length>CLN?`<button class="in-m" id="clm">Mostrar mais (${l.length-CLN})</button>`:''}`
    :`<p class="empty">${Object.keys(S.cli).length?'Nenhum cliente com esse filtro.':'Nenhum cliente cadastrado ainda. Toque em Novo cliente para começar.'}</p>`;
   if($('clm'))$('clm').onclick=()=>{CLN+=300;FILL.clientes()};
-  $('cl').querySelectorAll('tr.ck').forEach(t=>{t.onclick=()=>{location.hash='cliente-'+t.dataset.id};t.onkeydown=e=>e.key==='Enter'&&t.click()});
+  $('cl').querySelectorAll('.in-w').forEach(a=>a.onclick=e=>e.stopPropagation());$('cl').querySelectorAll('tr.ck').forEach(t=>{t.onclick=()=>{location.hash='cliente-'+t.dataset.id};t.onkeydown=e=>e.key==='Enter'&&t.click()});
 },
 cliente(){renderCP()},
 agenda(){
+  {const f=addD(wkStart,6),m=x=>new Date(x+'T12:00').toLocaleDateString('pt-BR',{month:'long'});$('agh').textContent=+wkStart.slice(8)+(wkStart.slice(5,7)===f.slice(5,7)?'':' de '+m(wkStart))+' a '+ +f.slice(8)+' de '+m(f)}
   const mods=sorted(S.mod);$('alg').innerHTML=mods.map(([id,m])=>`<span><i class="${modCls(id)}"></i>${esc(m.nome)}</span>`).join('');
   $('ad').value=wkStart;{const x=S.tpSt,e=$('atp');if(e){e.hidden=!x?.dia;if(x?.dia)e.innerHTML=`<span class="tag ${x.erro?'at':'ok'}">TotalPass</span> ${x.erro?'Problema na última atualização: '+esc(x.erro)+'.':'Aulas e reservas atualizadas'} ${x.dia===today()?'hoje':'em '+fd(x.dia)} às ${esc(x.hora||'')}`}}
   $('awk').innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addD(wkStart,i),dw=new Date(d+'T12:00').getDay(),ag=Object.values(S.wk[d]||{});
@@ -3598,6 +3635,11 @@ const checks=n=>[...$('mb').querySelectorAll(`[name="${n}"]:checked`)].map(x=>x.
 const twoStep=(btn,fn,txt='Confirmar exclusão')=>btn.onclick=e=>{if(e.target.dataset.c)fn();else{e.target.dataset.c=1;e.target.textContent=txt;e.target.classList.add('p','bcn')}};
 const steps=n=>`<div class="steps">${['Plano','Desconto','Recebimento','Comprovante'].map((s,i)=>`<span class="${i<n?'on':''}">${s}</span>`).join('')}</div>`;
 
+const MIC={excli:'delete',cli:'person_add',plano:'sell',venda:'shopping_cart',renovar:'autorenew',escRen:'autorenew',contrato:'description',aula:'event',grade:'calendar_month',avulsa:'payments',avulso:'how_to_reg',comp:'receipt_long',lead:'person_search',auto:'notifications',ass:'credit_card',assn:'credit_card',exv:'play_arrow',yt:'smart_display',rosto:'face',crop:'crop',fsrc:'photo_camera',novoTreino:'fitness_center'};
+function mTopo(){const b=$('mb'),h=b.querySelector(':scope>h2');if(M&&h&&!h.classList.contains('mh')){h.classList.add('mh');const s=document.createElement('span');s.append(...h.childNodes);const i=document.createElement('span');i.className='mi';i.setAttribute('aria-hidden','true');i.textContent=MIC[M.kind]||'edit';const x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Fechar');x.innerHTML='<span class="mi">close</span>';x.onclick=()=>closeModal();h.append(i,s,x);b.prepend(h)}}
+new MutationObserver(mTopo).observe($('mb'),{childList:true});
+const reqPoe=()=>document.querySelectorAll('label.req:not([data-rq])').forEach(l=>{l.dataset.rq=1;const n=[...l.childNodes].find(x=>x.nodeType===3&&x.data.trim());if(n){n.data=n.data.trimEnd();n.after(Object.assign(document.createElement('span'),{className:'rq',textContent:' *'}))}});
+new MutationObserver(reqPoe).observe(document.body,{childList:true,subtree:true});
 function renderModal(){
   const b=$('mb'),k=M.kind,a=M.arg;M.live=false;b.style.width='';
   if(k==='excli'){const id=M.arg,c=S.cli[id];if(!c)return closeModal();const at=c._ks.filter(x=>!x.cancelado&&x.fim>=today());
@@ -3974,7 +4016,7 @@ function renderModal(){
     b.innerHTML=`<h2>${a?'Editar plano':'Novo plano'}</h2>
     <label class="req">Nome do plano<input id="m_nome" value="${esc(p.nome)}"></label>
     <div class="f2"><label class="req">Valor (R$)<input id="m_val" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(p.valor)}"></label><label>Período<select id="m_per">${opts(['Mensal','Trimestral','Semestral','Anual','Diária'].map(x=>[x,x]),p.periodo)}</select></label></div>
-    <div><span class="mut">Modalidades incluídas e limite de aulas/check-ins por semana (vazio = livre)</span><div style="display:grid;gap:6px;margin-top:6px">${sorted(S.mod).map(([id,m])=>`<div class="plim"><label><input type="checkbox" name="mods" value="${esc(id)}"${(p.mods||[]).includes(id)?' checked':''}>${esc(m.nome)}</label><input type="number" min="1" max="14" inputmode="numeric" id="lim-${esc(id)}" placeholder="livre" value="${esc(p.lim?.[id]||'')}" aria-label="Vezes por semana em ${esc(m.nome)}"><span class="mut">x/semana</span></div>`).join('')}</div></div>
+    <div><b>O que está incluído</b><br><span class="mut">Marque as modalidades. Deixe a quantidade vazia se o treino for livre.</span><div style="display:grid;gap:8px;margin-top:10px">${sorted(S.mod).map(([id,m])=>`<div class="plim"><label><input type="checkbox" name="mods" value="${esc(id)}"${(p.mods||[]).includes(id)?' checked':''}><i class="${modCls(id).replace('c-','k-')}"></i>${esc(m.nome)}</label><input type="number" min="1" max="14" inputmode="numeric" id="lim-${esc(id)}" placeholder="livre" value="${esc(p.lim?.[id]||'')}" aria-label="Vezes por semana em ${esc(m.nome)}"><span class="mut">x por semana</span></div>`).join('')}</div></div>
     <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">Salvar</button></div>`;
     $('m_ok').onclick=async()=>{const nome=val('m_nome');if(!nome)return toast('Preencha o nome.');
       const ms=checks('mods'),lim={};ms.forEach(m=>{const v=parseInt($('lim-'+m)?.value);if(v>0)lim[m]=v});const nv={nome,valor:+val('m_val')||0,periodo:val('m_per'),mods:ms,lim};
