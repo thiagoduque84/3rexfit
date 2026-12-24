@@ -52,5 +52,5 @@ test('turma cheia, dados ruins e valor menor', async () => {
 });
 test('porta desligada avisa a pagina', async () => {
   const r = {}, resp = { set() {}, status(s) { r.s = s; return this; }, json(j) { r.j = j; }, end() {} };
-  await porta(null)({ method: 'GET', query: {} }, resp); assert.deepEqual(r, { s: 200, j: { ligado: false, valor: 20 } });
+  await porta(null)({ method: 'GET', query: {} }, resp); assert.deepEqual(r, { s: 200, j: { ligado: false, valor: 20, mensal: false } });
 });

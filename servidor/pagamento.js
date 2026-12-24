@@ -1,5 +1,5 @@
 'use strict';
-/* Diaria da aula experimental de HYROX paga online (Checkout Integrado da InfinitePay).
+/* Pagamentos online pelo Checkout Integrado da InfinitePay: diaria da experimental de HYROX (aqui) e mensalidades (mensalidade.js).
    O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
@@ -8,6 +8,8 @@ const BASE = 'https://api.checkout.infinitepay.io';
 const dig = s => String(s ?? '').replace(/\D/g, '');
 const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const idOk = s => typeof s === 'string' && /^hx[a-f0-9]{32}$/.test(s);
+const txId = tx => crypto.createHash('sha256').update(tx).digest('hex').slice(0, 40);
+const metodo = m => 'InfinitePay · ' + (m === 'pix' ? 'Pix' : 'Cartão');
 const codOk = s => typeof s === 'string' && /^[\w.-]{4,120}$/.test(s);
 const erro = (m, http = 400) => Object.assign(new Error(m), { http, publico: true });
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -26,15 +28,27 @@ function criarApi(handle, busca = fetch) {
       if (!ok || !/(^|\.)infinitepay\.(io|com\.br)$/.test(h)) throw Object.assign(new Error('link: http ' + status + ' campos ' + Object.keys(j).slice(0, 10)), { http: 502 });
       return u;
     },
-    async pago(order_nsu, transaction_nsu, slug) {
+    async pago(order_nsu, transaction_nsu, slug, valor = VALOR) {
       const { ok, status, j } = await post('/payment_check', { order_nsu, transaction_nsu, slug });
       if (status >= 500) throw Object.assign(new Error('conferencia: http ' + status), { http: 502 });
-      return ok && j.success === true && j.paid === true && Number(j.amount) >= VALOR * 100 ? { metodo: txt(j.capture_method, 20) } : null;
+      return ok && j.success === true && j.paid === true && Number(j.amount) >= Math.round(valor * 100) ? { metodo: txt(j.capture_method, 20) } : null;
     }
   };
 }
 
 /* dep: { db, api, aviso (endereco do nosso servidor), agora() } */
+/* O link da InfinitePay aceita ser pago mais de uma vez. O segundo pagamento entra no Financeiro para alguem conferir e devolver. */
+async function repetido({ db, api, agora, id, tx, slug, s }) {
+  if (!codOk(tx) || !codOk(slug)) return;
+  const uso = db.doc('pagamentosTx/' + txId(tx)); if ((await uso.get()).exists) return;
+  const c = await api.pago(id, tx, slug, s.valor); if (!c) return;
+  const t = agoraBR(agora());
+  await db.runTransaction(async tr => {
+    if ((await tr.get(uso)).exists) return;
+    tr.set(uso, { id, repetido: true });
+    tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { ['r' + txId(tx).slice(0, 16)]: { cid: s.cid || '', nome: s.nome, cpf: '', desc: 'PAGAMENTO REPETIDO · conferir e devolver', bruto: s.valor, desconto: 0, valor: s.valor, pagoEm: t.dia, hora: t.hora, comp: txId(tx).slice(0, 7).toUpperCase(), tipo: 'avulso', forma: metodo(c.metodo) } } }, { merge: true });
+  });
+}
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id);
   const pessoa = b => {
@@ -56,13 +70,13 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     const id = b.order_nsu, tx = b.transaction_nsu, slug = b.slug || b.invoice_slug;
     if (!idOk(id)) throw erro('Pedido inválido.');
     const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
-    if (s.st !== 'aguardando') return estado(id);
+    if (s.st !== 'aguardando') { await repetido({ db, api, agora, id, tx, slug, s }); return estado(id); }
     if (!codOk(tx) || !codOk(slug)) return { st: s.st };
     const c = await api.pago(id, tx, slug); if (!c) return { st: s.st };
     const t = agoraBR(agora()), q = await db.collection('leads').where('tel', '==', s.tel).limit(5).get();
     const jaTem = q.docs.find(d => !d.data().cid), lid = jaTem ? jaTem.id : 'l' + id.slice(2, 16);
     await db.runTransaction(async tr => {
-      const uso = db.doc('pagamentosTx/' + crypto.createHash('sha256').update(tx).digest('hex').slice(0, 40));
+      const uso = db.doc('pagamentosTx/' + txId(tx));
       const [a, u] = await Promise.all([tr.get(ped(id)), tr.get(uso)]);
       if (a.data().st !== 'aguardando') return;
       if (u.exists && u.data().id !== id) throw erro('Este pagamento já foi usado.', 409);
@@ -71,7 +85,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       tr.set(ped(id), { st: 'pago', lid, metodo: c.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
       if (jaTem) tr.set(db.doc('leads/' + lid), { pagoExp: pg, perdido: false }, { merge: true });
       else tr.set(db.doc('leads/' + lid), { nome: s.nome, tel: s.tel, email: '', obj: '', origem: 'Agendamento online', criado: t.dia, hora: t.hora, contato: true, aulas: {}, pagoExp: pg });
-      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid: '', nome: s.nome, cpf: '', desc: 'Diária · aula experimental HYROX', bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), tipo: 'avulso', forma: 'InfinitePay · ' + (c.metodo === 'pix' ? 'Pix' : 'Cartão') } } }, { merge: true });
+      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid: '', nome: s.nome, cpf: '', desc: 'Diária · aula experimental HYROX', bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), tipo: 'avulso', forma: metodo(c.metodo) } } }, { merge: true });
     });
     return estado(id);
   }
@@ -102,19 +116,35 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   }
   return { novo, conferir, estado, agendar };
 }
-function porta(pg, log = console.log) {
+/* pg: diaria; mn: mensalidades; quem(cracha) -> { equipe: true } | { cpf } | null */
+function porta(pg, mn = null, quem = async () => null, log = console.log) {
   return async (req, resp) => {
     resp.set('Access-Control-Allow-Origin', SITE); resp.set('Vary', 'Origin'); resp.set('Cache-Control', 'no-store');
-    if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
-    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR });
+    if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
+    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
     const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a;
+    const doMes = mn && mn.idOk(b.order_nsu || b.id) ? mn : pg;
     try {
-      const z = a === 'novo' ? await pg.novo(b) : a === 'conferir' || a === 'aviso' ? await pg.conferir(b) : a === 'estado' ? await pg.estado(b.id) : a === 'agendar' ? await pg.agendar(b) : null;
+      let z = null;
+      if (a === 'novo') z = await pg.novo(b);
+      else if (a === 'conferir' || a === 'aviso') z = await doMes.conferir(b);
+      else if (a === 'estado') z = await doMes.estado(b.id);
+      else if (a === 'agendar') z = await pg.agendar(b);
+      else if (a === 'cobrar' && mn) {
+        const u = await quem(String(req.get('authorization') || '').replace(/^Bearer /, '')).catch(() => null);
+        if (!u) throw erro('Entre de novo no sistema para continuar.', 401);
+        z = await mn.cobrar(b, u);
+      }
       if (!z) return resp.status(404).end();
       log('pagamento:', a, z.st || 'ok');
       return resp.status(200).json(a === 'aviso' ? { ok: true } : z);
-    } catch (e) { log('pagamento erro:', a, e.message); return resp.status(e.http || 500).json({ erro: e.publico ? e.message : 'Não deu certo agora. Tente de novo em alguns minutos.' }); }
+    } catch (e) {
+      log('pagamento erro:', a, e.message);
+      // aviso que nunca vai dar certo: responde ok para a InfinitePay nao ficar repetindo
+      if (a === 'aviso' && e.publico) return resp.status(200).json({ ok: false });
+      return resp.status(e.http || 500).json({ erro: e.publico ? e.message : 'Não deu certo agora. Tente de novo em alguns minutos.' });
+    }
   };
 }
-module.exports = { criar, criarApi, porta, VALOR };
+module.exports = { criar, criarApi, porta, VALOR, SITE, erro, codOk, txId, metodo, repetido, soma };

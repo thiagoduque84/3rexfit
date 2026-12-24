@@ -1,0 +1,82 @@
+'use strict';
+/* Mensalidade paga por link da InfinitePay (Pix ou cartao) com baixa automatica: renova o contrato igual a recepcao. */
+const crypto = require('crypto');
+const { agoraBR } = require('./nucleo');
+const { SITE, erro, codOk, txId, metodo, repetido, soma } = require('./pagamento');
+const idOk = s => typeof s === 'string' && /^mn[a-f0-9]{32}$/.test(s);
+const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+const br = d => String(d).split('-').reverse().join('/');
+const refOk = s => typeof s === 'string' && /^[\w-]{1,80}$/.test(s);
+/* Mesma conta do sistema (addP): soma os meses e segura no ultimo dia do mes. */
+function addP(ini, per) {
+  const m = { Mensal: 1, Trimestral: 3, Semestral: 6, Anual: 12 }[per]; if (!m) return ini;
+  const [a, b, d] = ini.split('-').map(Number), x = new Date(Date.UTC(a, b - 1 + m, 1)), u = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
+  x.setUTCDate(Math.min(d, u)); return x.toISOString().slice(0, 10);
+}
+/* Continua do vencimento. Se ja passou um periodo inteiro, comeca hoje, para o aluno nao pagar por tempo que nao usou. */
+function vigencia(k, per, hoje) { const ini = addP(k.fim, per) <= hoje ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
+function criar({ db, api, aviso, agora = () => new Date() }) {
+  const ped = id => db.doc('pagamentos/' + id), hojeBR = () => agoraBR(agora());
+  async function cobrar(b, quem) {
+    const kid = b.kid; if (!refOk(kid)) throw erro('Plano inválido.');
+    let cid = b.cid, c;
+    if (quem.equipe) { if (!refOk(cid)) throw erro('Aluno inválido.'); c = (await db.doc('clientes/' + cid).get()).data(); }
+    else { const q = await db.collection('clientes').where('cpf', '==', quem.cpf).limit(1).get(); if (q.docs[0]) { cid = q.docs[0].id; c = q.docs[0].data(); } }
+    const k = c?.contratos?.[kid], t = hojeBR(); if (!k) throw erro('Plano não encontrado. Fale com a recepção.', 404);
+    if (k.cancelado) throw erro('Este plano foi cancelado. Fale com a recepção.', 409);
+    if ((k.susp || []).some(s => s.ini <= t.dia && s.fim >= t.dia)) throw erro('Este plano está suspenso. Fale com a recepção.', 409);
+    if (!quem.equipe && k.fim > soma(t.dia, 10)) throw erro('Este plano já está em dia.', 409);
+    const p = refOk(k.planoId) ? (await db.doc('planos/' + k.planoId).get()).data() : null, per = p?.periodo || 'Mensal';
+    const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia);
+    if (!(valor >= 1) || v.fim <= v.ini) throw erro('Este plano não pode ser pago online. Fale com a recepção.', 409);
+    // o mesmo link vale enquanto nada mudou, para nao existirem dois links abertos da mesma mensalidade
+    const via = quem.equipe ? 'equipe' : 'app', pend = db.doc('pagamentosAbertos/' + cid + '_' + kid + '_' + via), a = (await pend.get()).data();
+    if (a && a.valor === valor && a.fim === v.fim && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, ...v };
+    const id = 'mn' + crypto.randomBytes(16).toString('hex'), tel = String(c.telefone || '').replace(/\D/g, '');
+    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: Math.round(valor * 100), description: ('Mensalidade 3REX - ' + (k.plano || 'plano')).slice(0, 80) }], webhook_url: aviso,
+      ...(quem.equipe ? {} : { redirect_url: SITE + '/3rexfit/aluno/' }), customer: { name: String(c.nome || 'Aluno 3REX').slice(0, 80), ...(tel.length === 10 || tel.length === 11 ? { phone_number: '+55' + tel } : {}) } });
+    await ped(id).set({ st: 'aguardando', tipo: 'mensalidade', cid, kid, planoId: k.planoId || '', nome: c.nome || '', valor, per, via, dia: t.dia, hora: t.hora });
+    await pend.set({ id, url, valor, fim: v.fim });
+    return { id, url, valor, ...v };
+  }
+  async function conferir(b) {
+    const id = b.order_nsu, tx = b.transaction_nsu, slug = b.slug || b.invoice_slug; if (!idOk(id)) throw erro('Pedido inválido.');
+    const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
+    if (s.st !== 'aguardando') { await repetido({ db, api, agora, id, tx, slug, s }); return estado(id); }
+    if (!codOk(tx) || !codOk(slug)) return { st: s.st };
+    const m = await api.pago(id, tx, slug, s.valor); if (!m) return { st: s.st };
+    const t = hojeBR(), auts = await db.collection('automacoes').where('gat', '==', 'renov').limit(5).get(), aut = auts.docs.find(d => d.data().on);
+    await db.runTransaction(async tr => {
+      const uso = db.doc('pagamentosTx/' + txId(tx)), rc = db.doc('clientes/' + s.cid);
+      const [a, u, c0] = await Promise.all([tr.get(ped(id)), tr.get(uso), tr.get(rc)]);
+      if (a.data().st !== 'aguardando') return;
+      if (u.exists && u.data().id !== id) throw erro('Este pagamento já foi usado.', 409);
+      const c = c0.data(), ks = c?.contratos || {}, base = { cid: c ? s.cid : '', nome: c?.nome || s.nome, cpf: c?.cpf || '', bruto: s.valor, desconto: 0, valor: s.valor, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), forma: metodo(m.metodo), online: true };
+      const vend = db.doc('vendas/' + t.dia.slice(0, 7)); tr.set(uso, { id });
+      // o contrato pode ter sido renovado na recepcao depois que o link saiu: segue no que esta valendo agora
+      const kid = ks[s.kid] && !ks[s.kid].cancelado ? s.kid : Object.keys(ks).filter(x => ks[x].planoId === s.planoId && !ks[x].cancelado).sort((x, y) => (ks[x].fim < ks[y].fim ? 1 : -1))[0];
+      if (!kid) {
+        tr.set(vend, { lista: { [id]: { ...base, desc: 'Mensalidade paga online · conferir o plano do aluno', tipo: 'avulso' } } }, { merge: true });
+        tr.set(ped(id), { st: 'pago', semPlano: true, metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true }); return;
+      }
+      const k = ks[kid], v = vigencia(k, s.per, t.dia), { anterior, ...velho } = k, novos = { ...ks }; delete novos[kid];
+      novos[id] = { planoId: k.planoId || '', plano: k.plano || '', inicio: v.ini === k.fim && k.inicio < v.ini ? k.inicio : v.ini, fim: v.fim, valor: s.valor, mes: t.dia.slice(0, 7), ...(k.preco != null ? { preco: k.preco } : {}), anterior: { venda: kid, k: velho } };
+      tr.update(rc, { contratos: novos });
+      tr.set(vend, { lista: { [id]: { ...base, desc: k.plano || 'Mensalidade', tipo: 'plano', planoId: k.planoId || '', inicio: v.ini, fim: v.fim, renovacao: true, renovaDe: kid, log: [{ d: t.dia, h: t.hora, t: `Renovação online (${metodo(m.metodo)}): vencimento passou de ${br(k.fim)} para ${br(v.fim)} (${brl(s.valor)}).` }] } } }, { merge: true });
+      tr.set(ped(id), { st: 'pago', fim: v.fim, plano: k.plano || '', metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
+      if (aut) {
+        const pn = String(c.nome || '').trim().split(' ')[0], nome = pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase();
+        const f = x => String(x || '').replace(/\{nome\}/g, nome).replace(/\{plano\}/g, k.plano || '').replace(/\{vencimento\}/g, br(v.fim)).replace(/\{academia\}/g, '3REX Training Club');
+        tr.set(db.doc('mensagens/' + id), { para: 'cli:' + s.cid, cpf: c.cpf || '', aid: aut.id, gat: 'renov', tit: f(aut.data().tit), txt: f(aut.data().txt), d: t.dia, h: t.hora });
+      }
+    });
+    return estado(id);
+  }
+  async function estado(id) {
+    if (!idOk(id)) throw erro('Pedido inválido.');
+    const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
+    return s.st === 'pago' ? { st: 'pago', fim: s.fim || '', plano: s.plano || '' } : { st: s.st };
+  }
+  return { idOk, cobrar, conferir, estado };
+}
+module.exports = { criar, addP, vigencia };

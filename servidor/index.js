@@ -4,7 +4,7 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { tratarAviso, chaveOk, formato } = require('./nucleo');
 const reservas = require('./reservas');
-initializeApp();
+initializeApp({ projectId: 'rex-fit-10f0d' });
 const db = getFirestore();
 const { WEBHOOK_KEY, TP_PARCEIRO, TP_UNIDADE } = process.env;
 const EU = 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpass', dormir = ms => new Promise(f => setTimeout(f, ms));
@@ -79,7 +79,19 @@ functions.http('totalpass', async (req, resp) => {
     resp.status(r.http).json({ resultado: r.r });
   } catch (e) { console.error('totalpass: erro', e.code || e.message); resp.status(500).end(); }
 });
-/* Diaria da aula experimental (InfinitePay): funcao separada, instalada pelo pagamento.sh */
-const pagamento = require('./pagamento');
+/* Pagamentos online (InfinitePay): funcao separada, instalada pelo pagamento.sh */
+const pagamento = require('./pagamento'), mensalidade = require('./mensalidade');
+const { getAuth } = require('firebase-admin/auth');
 const { INFINITE_TAG } = process.env;
-functions.http('pagamento', pagamento.porta(INFINITE_TAG ? pagamento.criar({ db, api: pagamento.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' }) : null));
+/* Mesma regra do firestore.rules: dono, equipe cadastrada ou aluno (CPF no login do app). */
+async function quemE(cracha) {
+  if (!cracha) return null;
+  const u = await getAuth().verifyIdToken(cracha), em = String(u.email || '');
+  const al = /^(\d{11})@aluno\.3rexfit\.app$/.exec(em); if (al) return { cpf: al[1] };
+  if (u.email_verified && ['thiagoduque84@gmail.com', 'box3rex@outlook.com'].includes(em)) return { equipe: true };
+  if ((await db.doc('equipe/' + u.uid).get()).exists) return { equipe: true };
+  if (u.email_verified && em && !em.includes('/') && (await db.doc('equipe/' + em).get()).exists) return { equipe: true };
+  return null;
+}
+const depPg = INFINITE_TAG ? { db, api: pagamento.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' } : null;
+functions.http('pagamento', depPg ? pagamento.porta(pagamento.criar(depPg), mensalidade.criar(depPg), quemE) : pagamento.porta(null));
