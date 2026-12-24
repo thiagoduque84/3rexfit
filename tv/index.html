@@ -3169,7 +3169,7 @@ inicio(){
   if(INI.dia!==today())iniCarrega();
   const cs=Object.entries(S.cli),at=cs.filter(([,c])=>ativo(c)).length,t=today(),h=now(),oc=iniOlho();
   const vs=Object.values(S.vAt),rec=vs.reduce((s,v)=>s+(+v.valor||0),0);
-  const venc=cs.flatMap(([id,c])=>c._ks.filter(k=>!k.cancelado&&daysTo(k.fim)<=5&&daysTo(k.fim)>=-30).map(k=>[id,c,k])).sort((a,b)=>a[2].fim.localeCompare(b[2].fim)),nv=venc.filter(([,,k])=>k.fim<t).length;
+  const venc=cs.flatMap(([id,c])=>c._ks.filter(k=>!k.cancelado&&daysTo(k.fim)<=5&&daysTo(k.fim)>=-30&&!(kEnc(k)&&ativo(c))).map(k=>[id,c,k])).sort((a,b)=>a[2].fim.localeCompare(b[2].fim)),nv=venc.filter(([,,k])=>k.fim<t).length;
   $('hoje').textContent=(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}));
   $('iol').textContent=h<'12:00'?'Bom dia!':h<'18:00'?'Boa tarde!':'Boa noite!';
   const dw=new Date().getDay(),aulas=sorted(S.aul,'hora').filter(([,a])=>(a.dias||[]).includes(dw)),ag=S.wk[t],tur=aulas.filter(([,a])=>+a.vagas>0),liv=aulas.filter(([,a])=>!(+a.vagas>0));
