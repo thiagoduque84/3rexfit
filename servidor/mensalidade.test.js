@@ -61,3 +61,11 @@ test('porta: cobrar pede login; aviso separa mensalidade de diaria', async () =>
   const d = await vai('novo', { nome: 'Joao Teste', tel: '27999990000', ok: true }); assert.equal((await vai('aviso', { order_nsu: d.j.id, transaction_nsu: 'tx-2', invoice_slug: 'abcd' })).s, 200); assert.equal(db.D['pagamentos/' + d.j.id].st, 'pago');
   assert.equal((await vai('aviso', { order_nsu: 'zzz' })).s, 200);
 });
+test('bloqueado renova do vencimento antigo; inativo e plano novo', async () => {
+  const m = monta(), k = m.db.D['clientes/a'].contratos.k1; k.fim = '2026-12-08';
+  const x = await m.mn.cobrar({ kid: 'k1' }, AL); assert.deepEqual([x.ini, x.fim], ['2026-12-08', '2027-01-08']);
+  k.fim = '2026-12-07'; await assert.rejects(m.mn.cobrar({ kid: 'k1' }, AL), /encerrou/); await assert.rejects(m.mn.cobrar({ cid: 'a', kid: 'k1' }, EQ), /encerrou/);
+  assert.equal((await m.mn.conferir({ order_nsu: x.id, transaction_nsu: 'tx-1', slug: 'abcd' })).fim, '2027-01-24');
+  const c = m.db.D['clientes/a'].contratos; assert.ok(c.k1); assert.deepEqual([c[x.id].inicio, c[x.id].fim, c[x.id].anterior], ['2026-12-24', '2027-01-24', undefined]);
+  const v = Object.values(m.db.D['vendas/2026-12'].lista)[0]; assert.equal(v.renovacao, undefined); assert.match(v.log[0].t, /Plano novo/);
+});

@@ -13,8 +13,9 @@ function addP(ini, per) {
   const [a, b, d] = ini.split('-').map(Number), x = new Date(Date.UTC(a, b - 1 + m, 1)), u = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
   x.setUTCDate(Math.min(d, u)); return x.toISOString().slice(0, 10);
 }
-/* Continua do vencimento. Se ja passou um periodo inteiro, comeca hoje, para o aluno nao pagar por tempo que nao usou. */
-function vigencia(k, per, hoje) { const ini = addP(k.fim, per) <= hoje ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
+/* Ativo ou bloqueado: renova a partir do vencimento antigo. Inativo (1 dia de carencia + 15 bloqueado, igual ao sistema): e plano novo, com a data de hoje. */
+const LIM = 16, inativo = (k, hoje) => hoje > soma(k.fim, LIM);
+function vigencia(k, per, hoje) { const ini = inativo(k, hoje) ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id), hojeBR = () => agoraBR(agora());
   async function cobrar(b, quem) {
@@ -25,6 +26,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     const k = c?.contratos?.[kid], t = hojeBR(); if (!k) throw erro('Plano não encontrado. Fale com a recepção.', 404);
     if (k.cancelado) throw erro('Este plano foi cancelado. Fale com a recepção.', 409);
     if ((k.susp || []).some(s => s.ini <= t.dia && s.fim >= t.dia)) throw erro('Este plano está suspenso. Fale com a recepção.', 409);
+    if (inativo(k, t.dia)) throw erro('Este plano já encerrou. Fale com a recepção para contratar um plano novo.', 409);
     if (!quem.equipe && k.fim > soma(t.dia, 10)) throw erro('Este plano já está em dia.', 409);
     const p = refOk(k.planoId) ? (await db.doc('planos/' + k.planoId).get()).data() : null, per = p?.periodo || 'Mensal';
     const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia);
@@ -59,10 +61,10 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
         tr.set(vend, { lista: { [id]: { ...base, desc: 'Mensalidade paga online · conferir o plano do aluno', tipo: 'avulso' } } }, { merge: true });
         tr.set(ped(id), { st: 'pago', semPlano: true, metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true }); return;
       }
-      const k = ks[kid], v = vigencia(k, s.per, t.dia), { anterior, ...velho } = k, novos = { ...ks }; delete novos[kid];
-      novos[id] = { planoId: k.planoId || '', plano: k.plano || '', inicio: v.ini === k.fim && k.inicio < v.ini ? k.inicio : v.ini, fim: v.fim, valor: s.valor, mes: t.dia.slice(0, 7), ...(k.preco != null ? { preco: k.preco } : {}), anterior: { venda: kid, k: velho } };
+      const k = ks[kid], novo = inativo(k, t.dia), v = vigencia(k, s.per, t.dia), { anterior, ...velho } = k, novos = { ...ks }; if (!novo) delete novos[kid]; // link pago depois que o plano encerrou vira plano novo
+      novos[id] = { planoId: k.planoId || '', plano: k.plano || '', inicio: !novo && k.inicio < v.ini ? k.inicio : v.ini, fim: v.fim, valor: s.valor, mes: t.dia.slice(0, 7), ...(k.preco != null ? { preco: k.preco } : {}), ...(novo ? {} : { anterior: { venda: kid, k: velho } }) };
       tr.update(rc, { contratos: novos });
-      tr.set(vend, { lista: { [id]: { ...base, desc: k.plano || 'Mensalidade', tipo: 'plano', planoId: k.planoId || '', inicio: v.ini, fim: v.fim, renovacao: true, renovaDe: kid, log: [{ d: t.dia, h: t.hora, t: `Renovação online (${metodo(m.metodo)}): vencimento passou de ${br(k.fim)} para ${br(v.fim)} (${brl(s.valor)}).` }] } } }, { merge: true });
+      tr.set(vend, { lista: { [id]: { ...base, desc: k.plano || 'Mensalidade', tipo: 'plano', planoId: k.planoId || '', inicio: v.ini, fim: v.fim, ...(novo ? {} : { renovacao: true, renovaDe: kid }), log: [{ d: t.dia, h: t.hora, t: novo ? `Plano novo pago online (${metodo(m.metodo)}): vale de ${br(v.ini)} a ${br(v.fim)} (${brl(s.valor)}).` : `Renovação online (${metodo(m.metodo)}): vencimento passou de ${br(k.fim)} para ${br(v.fim)} (${brl(s.valor)}).` }] } } }, { merge: true });
       tr.set(ped(id), { st: 'pago', fim: v.fim, plano: k.plano || '', metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
       if (aut) {
         const pn = String(c.nome || '').trim().split(' ')[0], nome = pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase();
