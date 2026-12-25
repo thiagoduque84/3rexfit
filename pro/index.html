@@ -103,6 +103,7 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
  <a href="#agenda"><span class="mi">date_range</span><span>Agenda</span></a>
  <a href="#wod"><span class="mi">timer</span><span>WOD</span></a>
  <a href="#leads"><span class="mi">person_add</span><span>Oportunidades</span></a>
+ <a href="#atendimento"><span class="mi">support_agent</span><span>Atendimento WhatsApp</span><b class="at-n" id="atn" hidden></b></a>
  <button type="button" class="navg" id="mktb" aria-expanded="false" aria-controls="mkts" onclick="(()=>{const s=document.getElementById('mkts'),o=s.hidden;s.hidden=!o;this.setAttribute('aria-expanded',o);this.querySelector('.car').textContent=o?'expand_less':'expand_more'})()"><span class="mi">campaign</span><span>Marketing</span><span class="mi car">expand_more</span></button>
  <div id="mkts" hidden>
  <a class="sub" href="#automacoes"><span class="mi">bolt</span><span>Automações</span></a>
@@ -578,6 +579,9 @@ tr.ck td:first-child{border-radius:10px 0 0 10px}tr.ck td:last-child{border-radi
 .ag-t{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}.ag-t h2{font-size:17px;margin-right:auto}.ag-t .nv{display:flex;background:var(--card);border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:3px}.ag-t .nv button{border:0;background:none;min-height:40px}.ag-t input{width:auto;flex:none}
 .wd h3{border-radius:10px;padding:10px 8px;box-shadow:0 1px 3px rgb(0 0 0/.06)}.wd.hj h3{background:var(--pink)}
 .blk{--k:#5f6368;background:var(--card);color:var(--ink);border-left:4px solid var(--k);border-radius:10px;padding:9px 11px;font-size:13px;box-shadow:0 1px 3px rgb(0 0 0/.08);margin-bottom:8px}.blk:hover{box-shadow:0 4px 12px rgb(0 0 0/.14)}.blk.c-cross{--k:#1c3d8f;background:#f3f6fe}.blk.c-hyrox{--k:#d81b73;background:#fef4f8}.blk.c-pilates{--k:#1b7f3b;background:#f2faf4}.blk.c-x{--k:#6a4fb3}.blk.c-musc{background:#f8f8f9}.blk b{font-size:14px}.blk i{border:0;background:var(--k);color:#fff;font-weight:600;font-size:11.5px;padding:2px 8px;margin-top:5px}.leg i{border-radius:50%;width:10px;height:10px}.leg .c-cross{background:#1c3d8f}.leg .c-hyrox{background:#d81b73}.leg .c-pilates{background:#1b7f3b}
+/* atendimento por IA no WhatsApp */
+.at-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:899px){.at-g{grid-template-columns:minmax(0,1fr)}}.at-g textarea{min-height:190px;width:100%}.at-pl{display:grid;gap:6px;margin:8px 0 12px}.at-pl label{display:flex;gap:8px;align-items:center;font-weight:400}.at-pl input,.at-on input{width:20px;height:20px;min-height:0;flex:none}.at-on{display:flex;gap:10px;align-items:center;margin:12px 0}
+.at-c{display:flex;flex-direction:column;gap:8px;max-height:50vh;min-height:120px;overflow:auto;padding:12px;background:var(--pn);border-radius:10px;margin:8px 0}.at-m{max-width:85%;padding:8px 12px;border-radius:12px;background:var(--card);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.at-m.ia,.at-m.equipe{align-self:flex-end;background:light-dark(#dff5e4,#1f3527)}.at-m small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.at-q{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;margin-top:14px}.at-q p{margin:4px 0 10px}.at-q .acts{margin-top:10px}.at-qr{background:#fff;padding:8px;border-radius:10px;max-width:260px}.at-qr svg{display:block;width:100%;height:auto}.at-cod{font-size:30px;font-weight:700;letter-spacing:4px;margin:4px 0 12px}.at-e{display:flex;gap:8px}.at-e input{flex:1;min-width:0}.at-n{background:var(--pink);color:#fff;border-radius:99px;padding:1px 8px;font-size:12px;margin-left:auto}
 /* início: alunos ativos em verde e planos vencidos em vermelho, com letras brancas */
 .in-k.ch,a.in-k.ch:hover{background:var(--q);color:#fff}.in-k.gr{--q:#17803a}.in-k.rd{--q:#cf2e2e}a.in-k.ch:hover{filter:brightness(.92)}.in-k.ch>b,.in-k.ch>small{color:#fff}.in-k.ch>.mi{background:rgb(255 255 255/.2);color:#fff}
 /* automações, relatórios */
@@ -2769,7 +2773,7 @@ function proRender(){const el=$('prc');if(!el)return;
   el.querySelectorAll('[data-un]').forEach(b=>{if(!b.dataset.un)return;b.onclick=()=>{if(b.dataset.ok!=='1'){b.dataset.ok='1';toast('Toque de novo para desmarcar a presença.');setTimeout(()=>b.dataset.ok='',3000);return}
     putItems('agenda/'+d,{[b.dataset.un]:{pres:{__delete__:true},presVia:{__delete__:true}}}).then(()=>toast('Presença desmarcada.'),fail)}})}
 /* ---------- navegação ---------- */
-const VIEWS=['inicio','recepcao','clientes','agenda','financeiro','treinos','planos','app','checkin','leads','agendar','relatorios','automacoes','mensagens','pay','pro','wod','ajuda','importar'];
+const VIEWS=['inicio','recepcao','clientes','agenda','financeiro','treinos','planos','app','checkin','leads','agendar','relatorios','automacoes','mensagens','pay','pro','wod','ajuda','importar','atendimento'];
 /* ---------- ajuda: guia do sistema ---------- */
 const AJ=[
 ['Clientes','people',[
@@ -2918,7 +2922,7 @@ function go(){
   if(!db)return;
   const h=location.hash.slice(1),cm=h.match(/^cliente-([A-Za-z0-9]+)$/);
   if(cm){view='cliente';if(!CP||CP.id!==cm[1])openCP(cm[1])}else{view=VIEWS.includes(h)?h:'inicio';closeCP()}
-  if(view!=='app')closeAP();if(view!=='pro')proClose();if(view!=='agendar'&&BK){BK.u.forEach(f=>f());BK=null}if(view!=='checkin'){document.body.classList.remove('tvm');clearTimeout(TVT);TVT=null}
+  if(view!=='atendimento')AT.u?.();if(view!=='app')closeAP();if(view!=='pro')proClose();if(view!=='agendar'&&BK){BK.u.forEach(f=>f());BK=null}if(view!=='checkin'){document.body.classList.remove('tvm');clearTimeout(TVT);TVT=null}
   if(view!=='treinos'||!ED||ED.kind!=='modelo')if(view!=='cliente')ED=null;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(view==='cliente'||view==='importar'?'clientes':view==='recepcao'?'inicio':view)));
   $('v').innerHTML=SHELL[view]();bind[view]?.();fill();window.scrollTo(0,0);
@@ -2926,7 +2930,54 @@ function go(){
 function fill(){if(!ready)return;FILL[view]?.();if(M&&M.live)renderModal()}
 const hd=(t,btn='')=>`<div class="hd"><h1>${t}</h1>${btn}</div>`;
 
+/* ---------- atendimento por IA no WhatsApp ---------- */
+const AT={cfg:null,l:null,t:[],srv:null,u:null,ped:0};
+const atTel=s=>dig(s).replace(/^55(?=\d{10,11}$)/,''),atEq=c=>c.st==='equipe'&&Date.now()<(c.ate||0),atQ=ms=>{const d=new Date(ms||0);return (ld(d)===today()?'':fd(ld(d)).slice(0,5)+' ')+p2(d.getHours())+':'+p2(d.getMinutes())};
+function atSub(){AT.u?.();AT.cfg=null;const a=db.doc('atendimento/config').onSnapshot(s=>{AT.cfg=s.exists?s.data():{};if($('atf')&&!AT.sujo)$('atf').dataset.v='';fill()},errSnap),
+  b=HOST.fs.collection('conversas').orderBy('ult','desc').limit(50).onSnapshot(q=>{AT.l=q.docs.map(d=>[d.id,d.data()]);fill();if(M?.kind==='conversa')renderModal()},errSnap);
+  const e=db.doc('atendimento/estado').onSnapshot(s=>{AT.srv=s.exists?s.data():{};if(view==='atendimento')atStatus()},errSnap),t=setInterval(()=>{if(view==='atendimento')atStatus()},30000);
+  AT.sujo=false;AT.u=()=>{a();b();e();clearInterval(t);AT.u=null}}
+/* o computador do atendimento bate o ponto de minuto em minuto; sem isso, esta parado */
+const atVivo=()=>Date.now()-(AT.srv?.em||0)<24e4,atPede=(acao,tel)=>db.doc('atendimento/pedido').set({acao,id:HOST.fs.collection('atendimentoTeste').doc().id,...(tel?{tel}:{})}).catch(fail);
+
+function atStatus(){const el=$('ats'),s=AT.srv;if(!el||!s||!AT.cfg)return;const viva=atVivo(),st=viva?s.st:s.em?'parado':'sem',k=JSON.stringify([st,s.qr,s.codigo,s.erro,AT.cfg.ligado]);if(el.dataset.k===k||st==='qr'&&$('at_n')&&document.activeElement===$('at_n'))return;el.dataset.k=k;
+  const T={sem:['O atendimento ainda não foi instalado no computador da academia.','Você já pode preencher e salvar as informações abaixo.'],parado:['O computador do atendimento está desligado ou sem internet.','A IA não está respondendo ninguém agora. Ligue o computador: ela volta sozinha em alguns minutos.'],conectado:['WhatsApp conectado.',AT.cfg.ligado?'A IA responde quem escrever.':'O atendimento está desligado: a IA não responde ninguém até você ligar abaixo.'],ligando:['Preparando a conexão…','Leva alguns segundos.'],qr:['Conecte o WhatsApp da academia','No celular da academia, abra o WhatsApp e toque em Dispositivos conectados, Conectar dispositivo.'],desconectado:['WhatsApp desconectado.','Teste a IA abaixo antes de conectar.']}[st]||['','' ];
+  const tel=val('at_n')||ftel(ACAD_WA);
+  el.innerHTML=`<section class="box"><h2>${T[0]}</h2><p class="mut" style="margin:0">${T[1]}</p>${viva&&s.erro?`<p style="margin:8px 0 0"><b>${esc(s.erro)}</b></p>`:''}
+  ${st==='qr'?`<div class="at-q">${s.qr?`<div><b>Em outra tela</b><p class="mut">Aponte o celular da academia para este código. Ele se renova sozinho.</p><div class="at-qr">${qrSvg(s.qr)}</div></div>`:''}<div><b>No mesmo celular</b><p class="mut">Toque em “Conectar com número de telefone” no WhatsApp e digite o código.</p>${s.codigo?`<div class="at-cod">${esc(s.codigo)}</div>`:''}<label>Número do WhatsApp<input id="at_n" inputmode="tel" value="${esc(tel)}"></label><div class="acts" style="justify-content:flex-start"><button id="at_c">${s.codigo?'Gerar outro código':'Gerar código'}</button></div></div></div>`:''}
+  ${st==='desconectado'?'<div class="acts" style="justify-content:flex-start"><button class="p" id="at_k">Conectar WhatsApp</button></div>':st==='conectado'?'<div class="acts" style="justify-content:flex-start"><button class="l" id="at_d">Desconectar</button></div>':''}</section>`;
+  const um=(id,f)=>{if($(id))$(id).onclick=e=>{e.target.disabled=true;setTimeout(()=>{e.target.disabled=false},8000);f(e)}};
+  um('at_k',()=>atPede('conectar'));um('at_d',()=>openModal({kind:'zapsair'}));um('at_c',()=>{const n=dig(val('at_n')).replace(/^55(?=\d{10,11}$)/,'');if(n.length<10||n.length>11)return toast('Confira o número com DDD.');toast('Gerando o código…');atPede('codigo','55'+n)})}
+function atForm(){const el=$('atf');if(!el||!AT.cfg||el.dataset.v==='1'||!Object.keys(S.pla).length&&!AT.vz){if(el&&AT.cfg&&!AT.vz)setTimeout(()=>{AT.vz=true;if(view==='atendimento')atForm()},1500);return}el.dataset.v='1';const c=AT.cfg;
+  el.innerHTML=`<label>Informações da academia<textarea id="at_i" maxlength="8000" placeholder="Endereço e ponto de referência&#10;Horário de funcionamento e feriados&#10;Formas de pagamento&#10;Se aceita Wellhub e TotalPass&#10;Estacionamento e vestiário&#10;O que levar no primeiro dia&#10;Idade mínima&#10;Perguntas que os clientes sempre fazem">${esc(c.info||'')}</textarea></label>
+  <div style="margin-top:12px"><b>Planos que a IA pode informar</b><br><span class="mut">O preço vem de Planos e modalidades. Desmarque planos antigos ou especiais.</span><div class="at-pl">${sorted(S.pla).map(([id,p])=>`<label><input type="checkbox" name="atp" value="${esc(id)}"${(c.planos?c.planos[id]:true)?' checked':''}>${esc(p.nome)} · ${brl(p.valor)}</label>`).join('')||'<span class="mut">Nenhum plano cadastrado.</span>'}</div></div>
+  <label class="at-on"><input type="checkbox" id="at_l"${c.ligado?' checked':''}> <b>Atendimento da IA ligado</b></label><div class="acts"><button class="p bsv" id="at_s">Salvar</button></div>`;
+  el.oninput=()=>{AT.sujo=true};
+  $('at_s').onclick=async e=>{const b=e.target,lg=$('at_l').checked,info=val('at_i');if(lg&&!info)return toast('Preencha as informações antes de ligar.');b.disabled=true;
+    try{await db.doc('atendimento/config').set({ligado:lg,info,planos:Object.fromEntries([...el.querySelectorAll('[name=atp]')].map(x=>[x.value,x.checked]))});AT.sujo=false;toast(lg?'Salvo. Atendimento ligado.':'Salvo. Atendimento desligado.')}catch(x){fail(x)}b.disabled=false}}
+function atLista(){const el=$('atl');if(!el||!AT.l)return;const l=[...AT.l].sort((a,b)=>(b[1].espera?1:0)-(a[1].espera?1:0));
+  el.innerHTML=l.length?`<table class="stack"><thead><tr><th>Cliente</th><th>Última mensagem</th><th>Situação</th></tr></thead><tbody>${l.map(([id,c])=>{const m=(c.msgs||[]).slice(-1)[0]||{};return `<tr class="ck" data-cv="${esc(id)}" tabindex="0"><td><b>${esc(c.nome||'Sem nome')}</b><br><span class="mut">${esc(c.tel?ftel(atTel(c.tel)):'número oculto')}</span></td><td>${esc(String(m.txt||'').slice(0,90))}<br><span class="mut">${atQ(c.ult)}</span></td><td>${c.espera?'<span class="tag at">Precisa de você</span>':atEq(c)?'<span class="tag pe">Com a equipe</span>':'<span class="tag ok">Com a IA</span>'}</td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Nenhuma conversa ainda. Elas aparecem aqui quando o WhatsApp estiver conectado e ligado.</p>';
+  el.querySelectorAll('[data-cv]').forEach(t=>{t.onclick=()=>openModal({kind:'conversa',arg:t.dataset.cv});t.onkeydown=e=>e.key==='Enter'&&t.click()})}
+const atBolha=(m,q)=>`<div class="at-m ${m.de==='cliente'?'':m.de}">${esc(m.txt)}${q?`<small>${m.de==='ia'?'IA · ':m.de==='equipe'?'Equipe · ':''}${atQ(m.em)}</small>`:''}</div>`;
+function atChat(){const el=$('att');if(!el)return;el.innerHTML=AT.t.map(m=>atBolha(m)+(m.nota?`<small class="mut" style="align-self:flex-end">${esc(m.nota)}</small>`:'')).join('')+(AT.ped?'<div class="at-m ia">digitando…</div>':'');el.scrollTop=el.scrollHeight;if($('atb'))$('atb').disabled=!!AT.ped}
+async function atTeste(){const t=val('atx');if(!t||AT.ped)return;if(!atVivo())return toast('O computador do atendimento não está ligado.');$('atx').value='';const c=AT.t;c.push({de:'cliente',txt:t});AT.ped=1;atChat();
+  const r=HOST.fs.collection('atendimentoTeste').doc();let sai;
+  try{const z=await new Promise((ok,ruim)=>{const tm=setTimeout(()=>ruim(new Error('A IA demorou demais. Tente de novo.')),90000),u=r.onSnapshot(s=>{const x=s.exists&&s.data();if(x?.r)ok(x.r);else if(x?.erro)ruim(new Error(x.erro))},ruim);sai=()=>{clearTimeout(tm);u()};r.set({msgs:c.map(m=>({de:m.de,txt:m.txt})),estado:AT.te||{}}).catch(ruim)});
+    if(AT.t===c){AT.te=z.estado||{};c.push({de:'ia',txt:z.resposta,nota:z.passar?'Passaria para a equipe: '+(z.motivo||'a IA pediu ajuda'):''})}}catch(e){if(AT.t===c){c.pop();if($('atx'))$('atx').value=t}toast(e.message)}
+  sai?.();r.delete().catch(()=>{});AT.ped=0;atChat()}
+function atModal(b){const c=AT.l?.find(x=>x[0]===M.arg)?.[1];if(!c)return closeModal();const eq=atEq(c),tel=atTel(c.tel);
+  b.innerHTML=`<h2>${esc(c.nome||'Sem nome')}</h2><p class="mut" style="margin:0">${esc(tel?ftel(tel):'Número oculto pelo WhatsApp')}${c.motivo?' · '+esc(c.motivo):''}</p><div class="at-c">${(c.msgs||[]).map(m=>atBolha(m,1)).join('')}</div>
+  <p class="mut" style="margin:0">${eq&&c.nunca?'A IA nunca responde este contato.':eq?'A IA está parada nesta conversa. Ela volta sozinha 12 horas depois da última resposta da equipe.':'A IA está respondendo esta conversa.'}</p>
+  <div class="acts"><button class="l" id="m_x">Fechar</button>${eq?'<button id="cv_ia">Devolver para a IA</button>':'<button id="cv_eq">Assumir a conversa</button>'}${eq&&c.nunca?'':'<button class="l" id="cv_nu">Não responder este contato</button>'}${tel.length>=10?`<a class="btn p" target="_blank" rel="noopener" href="${esc(wa(tel,''))}">${WA} Responder no WhatsApp</a>`:''}</div>`;
+  const muda=d=>db.doc('conversas/'+M.arg).update(d).catch(fail);b.querySelector('.at-c').scrollTop=1e6;
+  $('m_x').onclick=closeModal;if($('cv_ia'))$('cv_ia').onclick=()=>muda({st:'ia',ate:0,nunca:false,motivo:'',espera:false});if($('cv_eq'))$('cv_eq').onclick=()=>muda({st:'equipe',ate:Date.now()+432e5,motivo:'Assumida pela tela do sistema',espera:false});if($('cv_nu'))$('cv_nu').onclick=()=>muda({st:'equipe',ate:Date.now()+3e12,nunca:true,motivo:'Contato sem resposta da IA',espera:false})}
+function zapSair(b){b.innerHTML='<h2>Desconectar o WhatsApp?</h2><p>A IA para de responder. Para voltar, será preciso conectar o celular de novo.</p><div class="acts"><button class="l" id="m_x">Cancelar</button><button class="p" id="zs">Desconectar</button></div>';$('m_x').onclick=closeModal;$('zs').onclick=()=>{atPede('desconectar');closeModal();toast('Desconectando…')}}
+function atAviso(){HOST.DB.query('conversas','espera',true).onSnapshot(q=>{const e=$('atn');if(e){e.hidden=!q.size;e.textContent=q.size}},()=>{})}
 const SHELL={
+atendimento:()=>hd('Atendimento no WhatsApp')+`<p class="mut" style="margin-top:-6px">A IA responde quem escreve no WhatsApp da 3REX com os planos, os horários e as informações desta página. Quando não sabe, ou quando a pessoa pede, ela passa a conversa para a equipe.</p><div id="ats"></div>
+ <section class="box"><h2>Conversas</h2><div id="atl"></div></section>
+ <div class="at-g"><section class="box"><h2>O que a IA pode falar</h2><div id="atf"></div></section>
+ <section class="box"><h2>Testar</h2><p class="mut" style="margin:0">Escreva como se fosse um cliente. Nada é enviado para o WhatsApp. O teste usa o que está salvo.</p><div class="at-c" id="att" aria-live="polite"></div><form class="at-e" id="ate"><input id="atx" maxlength="1000" autocomplete="off" placeholder="Ex.: quanto custa o plano?" aria-label="Mensagem de teste"><button class="p" id="atb">Enviar</button></form><button class="l" id="atz" style="margin-top:8px">Começar outra conversa</button></section></div>`,
 wod:()=>hd('WOD','')+`<div class="wodp"><div class="wodp-s"><section class="box"><div class="wc-h"><button id="wp" aria-label="Mês anterior"><span class="mi">chevron_left</span></button><b id="wt"></b><button id="wn" aria-label="Próximo mês"><span class="mi">chevron_right</span></button></div><div class="wcal" id="wc"></div><div class="wc-f"><span><i class="k-cross"></i>Cross</span><span><i class="k-hyrox"></i>HYROX</span><span><i class="ff"></i>Falta o WOD</span><button id="wh">Hoje</button></div></section>
  <section class="box"><h2>Próximas aulas</h2><div id="wpx"></div></section></div><div id="wx"></div></div>`,
 pro:()=>hd('3REX FIT PRO <span class="tag" style="vertical-align:4px">simulação</span>',`<label style="min-width:240px">Ver como professor<select id="prs"><option value="">Todas as turmas</option>${opts(profs().map(p=>[p,p]),PRO.prof)}</select></label>`)+`<p class="mut" style="margin-top:-6px">App do professor: abre a aula e vê quem agendou e quem já chegou. Verde = agendado / chegou; vermelho = agendou e ainda não fez check-in. Tocar no vermelho marca a presença. O nome do professor vem da Grade de horários.</p>
@@ -2995,6 +3046,7 @@ planos:()=>hd('Planos e modalidades','<button class="p" id="pn">+ Novo plano</bu
 };
 
 const bind={
+atendimento(){atSub();$('ate').onsubmit=e=>{e.preventDefault();atTeste()};$('atz').onclick=()=>{AT.t=[];AT.te={};atChat()};atChat()},
 wod(){WD.mes=WD.mes||today().slice(0,7);WD.day=WD.day||today();const mv=n=>{const [a,m]=WD.mes.split('-').map(Number);WD.mes=ld(new Date(a,m-1+n,1,12)).slice(0,7);FILL.wod()};
   $('wp').onclick=()=>mv(-1);$('wn').onclick=()=>mv(1);$('wh').onclick=()=>{WD.mes=today().slice(0,7);WD.day=today();FILL.wod()}},
 pro(){proSub();$('prs').onchange=e=>{PRO.prof=e.target.value;PRO.aid=null;proRender()}},
@@ -3077,6 +3129,7 @@ function iniMov(){const rs=INI.mov==='rs',MS=['jan','fev','mar','abr','mai','jun
    <p class="in-tt"><b>${rs?(oc?'R$ •••':brl(tt)):tt}</b> ${rs?'recebidos nos últimos 6 meses':'check-in'+(tt===1?'':'s')+' nos últimos 7 dias'}</p>
    <div class="in-gr" role="img" aria-label="${esc(d.map(x=>x.r+': '+(rs?(oc?'oculto':brl(x.v)):x.v)).join(', '))}">${d.map(x=>`<div class="${x.h?'h':''}"><span>${f(x.v)}</span><i style="height:${x.v?Math.max(4,Math.round(x.v/mx*112)):0}px"></i><small>${x.r}</small></div>`).join('')}</div>`}
 const FILL={
+atendimento(){atForm();atLista();atStatus()},
 wod(){wodSub();const ms=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],[a,m]=WD.mes.split('-'),t=today(),D7=addD(t,7);$('wt').textContent=ms[m-1][0].toUpperCase()+ms[m-1].slice(1)+' de '+a;
   const ok=!!S.wod&&!wodErr,ir=d=>{WD.day=d;WD.mes=d.slice(0,7);FILL.wod();if(innerWidth<900)$('wx').scrollIntoView({behavior:'smooth',block:'start'})};
   $('wc').innerHTML=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<span class="dw">${x}</span>`).join('')+wodMes().map(d=>{if(!d)return '<span></span>';const l=wodDia(d),f=ok&&d>=t&&d<=D7?wodFalta(d):[];
@@ -4090,6 +4143,7 @@ function renderModal(){
     b.querySelectorAll('[data-ld]').forEach(x=>x.onclick=e=>{e.preventDefault();openModal({kind:'lead',arg:x.dataset.ld})});
     $('m_ag').onclick=async()=>{const cid=val('m_al');if(!cid)return toast('Escolha o aluno.');try{const pa=await podeAgendar(cid,M.aid,M.date);if(!pa.ok)return toast('Não agendado: '+pa.msg);await putItems('agenda/'+M.date,{[nid()]:{aula:M.aid,cid,nome:S.cli[cid].nome}});$('m_al').value='';toast('Aluno agendado.')}catch(e){fail(e)}};
   }
+  else if(k==='conversa')atModal(b);else if(k==='zapsair')zapSair(b);
   else if(k==='plano'&&M.conf){const nv=M.conf,p=S.pla[a],al=M.alunos;
     b.innerHTML=`<h2>Confirmar novo valor</h2><p style="margin:0"><b>${esc(nv.nome)}</b>: de <s>${brl(p.valor)}</s> para <b style="color:var(--pink)">${brl(nv.valor)}</b></p>
     <p class="mut" style="margin:0">${al.length} aluno${al.length>1?'s estão':' está'} com este plano ativo. Os marcados passam a pagar o novo valor <b>a partir da próxima renovação</b>; o que já foi pago não muda. Desmarque quem deve continuar com o valor antigo.</p>
@@ -4184,6 +4238,7 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   ready=true;if(HOST.mode==='aluno'){alunoInit();return}if(HOST.mode==='agendar'){agendarInit();return}
   subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea');subCol('automacoes','aut');subCol('mensagens','msg');subCol('assinaturas','ass');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg;else db.doc('config/checkin').set({seg:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}).catch(()=>{})},errSnap);
+  if(HOST.mode==='sistema')atAviso();
   subDia();db.doc('config/app').onSnapshot(s=>{S.cfgApp=s.exists?s.data():{};fill()},errSnap);db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};if($('tmin')&&document.activeElement!==$('tmin'))$('tmin').value=String(tMin());fill()},errSnap);if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/totalpass').onSnapshot(s=>{S.tpSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});db.doc('config/pix').onSnapshot(s=>{S.cfgPix=s.exists?s.data():{};fill()},errSnap);db.doc('config/wifi').onSnapshot(s=>{S.cfgWifi=s.exists?s.data():{};fill()},errSnap);subMap('negados/'+today(),l=>{S.neg=l;fill()});subMap('vendas/'+today().slice(0,7),l=>{S.vAt=l;fill()});setWeek(today());
   try{if(sessionStorage.getItem('3rexTV')&&location.hash!=='#checkin')sessionStorage.removeItem('3rexTV');if(sessionStorage.getItem('3rexTV')||/tv/i.test(location.hash)){location.hash='#checkin';document.body.classList.add('tvm')}}catch(e){}
   go();if(document.body.classList.contains('tvm')&&view!=='checkin')document.body.classList.remove('tvm');

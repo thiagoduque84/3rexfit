@@ -1,0 +1,16 @@
+# Instala o atendimento do WhatsApp num Windows de verdade, com chaves falsas e banco de mentira, e confere que ele volta sozinho.
+name: Atendimento no Windows
+on:
+  pull_request:
+    paths: ['servidor/zap.js', 'servidor/atendimento.*', 'servidor/package.json', 'servidor/teste-windows.ps1', '.github/workflows/atendimento-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  instalar:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File servidor/teste-windows.ps1
+        shell: cmd

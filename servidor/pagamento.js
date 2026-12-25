@@ -116,15 +116,15 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   }
   return { novo, conferir, estado, agendar };
 }
-/* pg: diaria; mn: mensalidades; quem(cracha) -> { equipe: true } | { cpf } | null */
-function porta(pg, mn = null, quem = async () => null, log = console.log) {
+/* pg: diaria; mn: mensalidades; mt: matriculas do WhatsApp; quem(cracha) -> { equipe: true } | { cpf } | null */
+function porta(pg, mn = null, quem = async () => null, log = console.log, mt = null) {
   return async (req, resp) => {
     resp.set('Access-Control-Allow-Origin', SITE); resp.set('Vary', 'Origin'); resp.set('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
     if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
     const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a;
-    const doMes = mn && mn.idOk(b.order_nsu || b.id) ? mn : pg;
+    const doMes = [mn, mt].find(x => x?.idOk(b.order_nsu || b.id)) || pg;
     try {
       let z = null;
       if (a === 'novo') z = await pg.novo(b);
