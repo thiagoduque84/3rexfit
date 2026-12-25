@@ -21,4 +21,4 @@ echo "2/3 Liberando quem ja usa o app..."
 CHAVE="$(grep -o 'apiKey:"[^"]*"' "$D/aluno/index.html" | head -1 | cut -d'"' -f2)" || PARA
 TOKEN="$(gcloud auth print-access-token </dev/null)" API_KEY="$CHAVE" node "$D/servidor/acesso-migrar.js" </dev/null || PARA
 echo "3/3 Atualizando as permissoes..."
-bash "$D/servidor/regras.sh" </dev/null
+ACESSO_OK=1 bash "$D/servidor/regras.sh" </dev/null
