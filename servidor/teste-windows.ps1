@@ -1,10 +1,10 @@
 # Usado so pelo teste automatico do GitHub (atendimento-windows.yml). Nao rodar no computador da academia.
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-$T = '3REX Atendimento WhatsApp'; $D = "$env:ProgramData\3rex-atendimento"; $B = 'http://127.0.0.1:8088/v1/projects/rex-fit-10f0d/databases/(default)/documents'; $H = @{ Authorization = 'Bearer owner' }
+$T = '3REX Atendimento WhatsApp'; $D = "$env:ProgramData\3rex-atendimento"; $BANCO = 'http://127.0.0.1:8088/v1/projects/rex-fit-10f0d/databases/(default)/documents'; $H = @{ Authorization = 'Bearer owner' }
 Invoke-WebRequest -UseBasicParsing 'https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar' -OutFile "$env:TEMP\e.jar"
 $java = if ($env:JAVA_HOME_21_X64) { "$env:JAVA_HOME_21_X64\bin\java.exe" } else { 'java' }
 Start-Process $java -ArgumentList '-jar', "$env:TEMP\e.jar", '--port', '8088', '--host', '127.0.0.1' -WindowStyle Hidden; Start-Sleep 10
-function Le { try { (Invoke-RestMethod "$B/atendimento/estado" -Headers $H).fields } catch { $null } }
+function Le { try { (Invoke-RestMethod "$BANCO/atendimento/estado" -Headers $H).fields } catch { $null } }
 function Espera($nome, $s, [scriptblock]$b) { foreach ($n in 1..$s) { if (& $b) { Write-Host "ok: $nome"; return }; Start-Sleep 1 }; if (Test-Path "$D\diario\atendimento.log") { Get-Content "$D\diario\atendimento.log" -Tail 20 }; throw "falhou: $nome" }
 # o mesmo arquivo que o atendimento.sh gera, com o instalador desta copia
 $sh = [IO.File]::ReadAllLines("$PSScriptRoot\atendimento.sh"); $a = [array]::IndexOf($sh, "{ cat <<'CMD'"); $z = [array]::IndexOf($sh, 'CMD'); $cab = $sh[($a + 1)..($z - 1)]
@@ -21,7 +21,7 @@ Espera 'banco recebeu a situacao' 30 { (Le).st.stringValue -eq 'desconectado' }
 $dono = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'zap\.js' } | ForEach-Object { (Invoke-CimMethod $_ -MethodName GetOwnerSid).Sid }; if ($dono -ne 'S-1-5-19') { throw "rodando como $dono" }
 if ((Get-Acl "$D\chaves.env").Access | Where-Object { $_.IdentityReference -match 'Users|Everyone' }) { throw 'chaves abertas para qualquer usuario' }
 # QR de verdade, do WhatsApp; ninguem conecta
-Invoke-RestMethod -Method Patch "$B/atendimento/pedido" -Headers $H -ContentType 'application/json' -Body '{"fields":{"acao":{"stringValue":"conectar"},"id":{"stringValue":"t1"}}}' | Out-Null
+Invoke-RestMethod -Method Patch "$BANCO/atendimento/pedido" -Headers $H -ContentType 'application/json' -Body '{"fields":{"acao":{"stringValue":"conectar"},"id":{"stringValue":"t1"}}}' | Out-Null
 Espera 'WhatsApp mandou o QR Code' 60 { $e = Le; $e.st.stringValue -eq 'qr' -and $e.qr.stringValue.Length -gt 50 }
 # queda: derruba o programa e espera voltar sozinho
 $antes = (Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'zap\.js' }).ProcessId; Stop-Process -Force -Id $antes
