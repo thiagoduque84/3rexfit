@@ -642,6 +642,9 @@ function loginEquipe(){return new Promise(res=>{
       document.getElementById('hl_rv').onclick=async e=>{e.preventDefault();try{await u.sendEmailVerification();document.getElementById('hl_er').textContent='E-mail reenviado.'}catch(x){document.getElementById('hl_er').textContent=msgErro(x)}};
       document.getElementById('hl_o').onclick=e=>{e.preventDefault();auth.signOut()}}
     else tela(`<h1>Sem acesso</h1><p>A conta <b>${esc(u.email)}</b> ainda não tem acesso ao sistema. Peça ao administrador da 3REX para liberar.</p><button class="hl-b" id="hl_o">Sair</button>`),document.getElementById('hl_o').onclick=()=>auth.signOut()})})}
+/* quem confere CPF e data de nascimento é o servidor; "fora" = servidor não respondeu */
+async function srvAcesso(cpf,senha){let r;try{r=await fetch('https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/acesso',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cpf,senha}),signal:AbortSignal.timeout(30000)})}catch(e){return {fora:true}}
+  if(r.ok)return {ok:true};const j=await r.json().catch(()=>null);return j?.erro?{msg:j.erro}:{fora:true}}
 function loginAluno(){let tent=null;return new Promise(res=>{
   const draw=msg=>{tela(`<h1>Bem-vindo!</h1><p>Entre com seu CPF e sua senha.</p><form id="hlf"><label>CPF<input id="hl_c" inputmode="numeric" placeholder="000.000.000-00" autocomplete="username"></label>
     <label>Senha<input id="hl_p" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="current-password"></label>
@@ -651,15 +654,18 @@ function loginAluno(){let tent=null;return new Promise(res=>{
     const c=document.getElementById('hl_c');c.oninput=()=>{const d=dig(c.value).slice(0,11);c.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
     document.getElementById('hlf').onsubmit=async e=>{e.preventDefault();const cpf=dig(c.value),pw=dig(document.getElementById('hl_p').value),er=document.getElementById('hl_er');
       if(cpf.length!==11||pw.length!==6)return er.textContent='Confira o CPF e a senha de 6 números.';er.textContent='Entrando…';const em=cpf+ALUNO_DOM;
-      tent={pw,novo:false};try{await auth.signInWithEmailAndPassword(em,pw)}catch(x){if(['auth/invalid-credential','auth/user-not-found'].includes(x.code)){try{tent.novo=true;await auth.createUserWithEmailAndPassword(em,pw)}catch(y){er.textContent=y.code==='auth/email-already-in-use'?'CPF ou senha incorretos.':msgErro(y)}}else er.textContent=msgErro(x)}}};
+      tent={pw,novo:false};try{await auth.signInWithEmailAndPassword(em,pw)}catch(x){if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(x.code)){try{const a=await srvAcesso(cpf,pw);tent.srv=true;if(a.ok){await auth.signInWithEmailAndPassword(em,pw);return}if(a.msg){er.textContent=a.msg;return}tent.novo=true;await auth.createUserWithEmailAndPassword(em,pw)}catch(y){er.textContent=y.code==='auth/email-already-in-use'?'CPF ou senha incorretos.':msgErro(y)}}else er.textContent=msgErro(x)}}};
   let primeiro=true;
-  auth.onAuthStateChanged(async u=>{if(!u){draw();return}
+  const entra=async u=>{if(!u){draw();return}
     if(!u.email.endsWith(ALUNO_DOM)){await auth.signOut();return}
-    const cpf=u.email.split('@')[0];let q;try{q=await fs.collection('clientes').where('cpf','==',cpf).limit(1).get()}catch(e){q=null}
+    const cpf=u.email.split('@')[0];let q,neg=false;try{q=await fs.collection('clientes').where('cpf','==',cpf).limit(1).get()}catch(e){q=null;neg=e.code==='permission-denied'}
+    if(neg&&!tent){await auth.signOut();draw('Entre de novo com seu CPF e sua senha.');return}
+    if(neg&&!tent.srv){tent.srv=true;const a=await srvAcesso(cpf,tent.pw);if(a.ok){try{const r=await auth.signInWithEmailAndPassword(u.email,tent.pw);if(r.user.uid===u.uid)return entra(r.user)}catch(e){draw(msgErro(e))}return}}
     if(!q||q.empty){if(tent&&tent.novo){try{await u.delete()}catch(e){}}else await auth.signOut();tent=null;draw('Não encontramos seu cadastro. Fale com a recepção da 3REX.');return}
     const d=q.docs[0],n=String(d.data().nascimento||''),pw=n.length===10?n.slice(8,10)+n.slice(5,7)+n.slice(2,4):'';
     if(tent&&tent.novo&&tent.pw!==pw){try{await u.delete()}catch(e){await auth.signOut()}tent=null;draw('CPF ou senha incorretos.');return}tent=null;
-    fechaTela();if(primeiro){primeiro=false;HOST.cpf=cpf;res({cid:d.id})}})})}
+    fechaTela();if(primeiro){primeiro=false;HOST.cpf=cpf;res({cid:d.id})}};
+  auth.onAuthStateChanged(entra)})}
 
 function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo <b>3rexfit-dados.json</b>. Os dados que já existem com o mesmo nome são substituídos.</p><input type="file" id="im_f" accept=".json,application/json"><button class="hl-b" id="im_b">Importar</button><p class="hl-er" id="im_s"></p><p class="hl-sm"><a href="#" id="im_x">Fechar</a></p>`);
   document.getElementById('im_x').onclick=e=>{e.preventDefault();fechaTela();location.hash=''};

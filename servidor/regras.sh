@@ -16,6 +16,8 @@ A="$(curl "${H[@]}" "$API/projects/$PROJ/releases/cloud.firestore" </dev/null)" 
 ANT="$(jq -r .rulesetName <<<"$A")"
 C="$(curl "${H[@]}" "$API/$ANT" </dev/null | jq -r '.source.files[0].content')" || ERRO "leitura da versao atual"
 if [[ "$C" == "$(cat "$F")" ]]; then echo "PRONTO: as permissoes ja estavam atualizadas."; exit 0; fi
+# sem o acesso.sh antes, nenhum aluno conferido existiria e todos sairiam do app
+if grep -q 'documents/acessos/' "$F" && [[ "$C" != *documents/acessos/* && -z "${ACESSO_OK:-}" ]]; then echo "Nada foi alterado: rode primeiro o acesso.sh, que ja atualiza as permissoes no fim."; exit 1; fi
 printf '%s\n' "$C" > "$GUARDA"
 N="$(jq -n --rawfile c "$F" '{source:{files:[{name:"firestore.rules",content:$c}]}}' | curl "${H[@]}" -X POST -d @- "$API/projects/$PROJ/rulesets")" || ERRO "$N"
 NOVA="$(jq -r .name <<<"$N")"

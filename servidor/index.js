@@ -87,7 +87,7 @@ const { INFINITE_TAG } = process.env;
 async function quemE(cracha) {
   if (!cracha) return null;
   const u = await getAuth().verifyIdToken(cracha), em = String(u.email || '');
-  const al = /^(\d{11})@aluno\.3rexfit\.app$/.exec(em); if (al) return { cpf: al[1] };
+  const al = /^(\d{11})@aluno\.3rexfit\.app$/.exec(em); if (al) return (await db.doc('acessos/' + u.uid).get()).exists ? { cpf: al[1] } : null;
   if (u.email_verified && ['thiagoduque84@gmail.com', 'box3rex@outlook.com'].includes(em)) return { equipe: true };
   if ((await db.doc('equipe/' + u.uid).get()).exists) return { equipe: true };
   if (u.email_verified && em && !em.includes('/') && (await db.doc('equipe/' + em).get()).exists) return { equipe: true };
@@ -95,15 +95,6 @@ async function quemE(cracha) {
 }
 const depPg = INFINITE_TAG ? { db, api: pagamento.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' } : null;
 functions.http('pagamento', depPg ? pagamento.porta(pagamento.criar(depPg), mensalidade.criar(depPg), quemE) : pagamento.porta(null));
-/* Atendimento por IA no WhatsApp: funcao separada, instalada pelo atendimento.sh */
-const atendimento = require('./atendimento');
-const { ANTHROPIC_API_KEY, IA_MODELO, ZAP_TOKEN, ZAP_FONE, ZAP_SEGREDO, ZAP_VERIFICA } = process.env;
-const ATD = 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/atendimento';
-const atd = () => {
-  if (!ANTHROPIC_API_KEY) return null;
-  const Anthropic = require('@anthropic-ai/sdk');
-  return atendimento.criar({ db, ia: atendimento.criarIA(new Anthropic({ timeout: 40000, maxRetries: 1 }), IA_MODELO || undefined), zap: atendimento.criarZap({ token: ZAP_TOKEN, fone: ZAP_FONE }) });
-};
-functions.http('atendimento', atendimento.porta({ at: atd(), quem: quemE, env: { segredo: ZAP_SEGREDO, verifica: ZAP_VERIFICA, fone: ZAP_FONE },
-  /* A Meta quer resposta rapida; o servidor chama a si mesmo e responde ao cliente nesse segundo pedido. */
-  chamar: b => Promise.race([dormir(700), fetch(ATD + '?a=depois', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-chave': atendimento.chaveInterna(ZAP_SEGREDO) }, body: JSON.stringify(b) }).catch(e => console.error('atendimento: chamada', e.message))]) }));
+/* Primeiro acesso do aluno: funcao separada, instalada pelo acesso.sh */
+const acesso = require('./acesso');
+functions.http('acesso', (req, resp) => acesso.porta(acesso.criar({ db, auth: getAuth() }), async () => { await getAuth().listUsers(1); await db.doc('config/checkin').get(); })(req, resp));
