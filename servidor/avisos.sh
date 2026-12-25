@@ -21,10 +21,7 @@ gcloud functions deploy avisos --gen2 --project "$PROJ" --region "$REG" --runtim
   --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 3 \
   --set-env-vars "AVISOS_PUBLICA=$PUB,AVISOS_PRIVADA=$PRI,AVISOS_CHAVE=$CH" --quiet >/dev/null </dev/null || PARA
 echo "2/3 Preparando o aviso de treino pronto..."
-for C in liberaEm libEm; do
-  gcloud firestore indexes fields update "$C" --collection-group=treinos --project "$PROJ" --async --quiet \
-    --index=order=ascending --index=order=descending --index=array-config=contains --index=query-scope=collection-group,order=ascending >/dev/null </dev/null || echo "- o aviso de treino pronto fica para depois (os outros funcionam). Mande esta tela para o Claude."
-done
+bash "$D/servidor/avisos-treino.sh" </dev/null || echo "- o aviso de treino pronto fica para depois (os outros funcionam). Mande esta tela para o Claude."
 echo "3/3 Programando a conferencia a cada 5 minutos..."
 R="$(curl -s -m 100 -X POST -H "x-chave: $CH" -H 'Content-Type: application/json' -d '{}' "$URL?a=rodar" </dev/null)" || R="sem resposta"
 [[ "$R" == *'"ok":true'* ]] || { echo "${R:0:400}"; PARA; }
