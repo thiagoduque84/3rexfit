@@ -28,7 +28,7 @@ A="$HOME/instalar-atendimento.cmd"; rm -f "$A"
 title 3REX FIT - Atendimento WhatsApp
 set "ARQ=%~f0"
 net session >nul 2>&1 || (powershell -NoProfile -Command "Start-Process -Verb RunAs -FilePath $env:ARQ" & exit /b)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol='Tls12';$p=Join-Path $env:TEMP '3rex-atendimento.ps1';Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/thiagoduque84/3rexfit/main/servidor/atendimento.ps1' -OutFile $p;& $p" & pause & exit /b
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol='Tls12';$p=Join-Path $env:TEMP '3rex-atendimento.ps1';Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/thiagoduque84/3rexfit/main/servidor/atendimento.ps1' -OutFile $p;& $p" & pause & exit
 :DADOS
 CMD
   K="$K" TAG="$TAG" node -e 'const e=process.env,l=["ANTHROPIC_API_KEY="+e.K];if(e.TAG)l.push("INFINITE_TAG="+e.TAG);console.log(Buffer.from(JSON.stringify({env:l,conta:require("fs").readFileSync(process.argv[1],"utf8")})).toString("base64").replace(/.{76}/g,"$&\n"))' "$D/conta.json"

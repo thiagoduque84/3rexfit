@@ -14,7 +14,7 @@ $conta = '{"type":"service_account","project_id":"rex-fit-10f0d","private_key_id
 $dados = @{ env = @('ANTHROPIC_API_KEY=sk-ant-falsa', 'INFINITE_TAG=falsa', 'FIRESTORE_EMULATOR_HOST=127.0.0.1:8088'); conta = $conta } | ConvertTo-Json
 $dir = "$env:TEMP\pasta com espaco"; New-Item -ItemType Directory -Force $dir | Out-Null; $arq = "$dir\instalar-atendimento.cmd"
 [IO.File]::WriteAllLines($arq, [string[]]($cab + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dados), 'InsertLineBreaks').Split("`r`n", [StringSplitOptions]::RemoveEmptyEntries)))
-function Instala($f) { $f; $s = cmd /c "`"$f`" < nul" 2>&1 | Out-String; Write-Host $s; if ($s -notmatch 'PRONTO') { throw 'a instalacao nao terminou' } }
+function Instala($f) { $ErrorActionPreference = 'Continue'; $s = cmd /c "`"$f`" < nul" 2>&1 | Out-String; Write-Host $s; if ($s -notmatch 'PRONTO' -or $s -match 'cannot be found') { throw 'a instalacao nao terminou' } }
 Instala $arq
 if (Test-Path $arq) { throw 'o arquivo com as chaves ficou no computador' }
 Espera 'banco recebeu a situacao' 30 { (Le).st.stringValue -eq 'desconectado' }
