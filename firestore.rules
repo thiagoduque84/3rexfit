@@ -9,6 +9,28 @@ service cloud.firestore {
     function cpf() { return request.auth.token.email.split('@')[0]; }
     function meuCli(cid) { return aluno() && get(/databases/$(database)/documents/clientes/$(cid)).data.cpf == cpf(); }
 
+    // agenda, checkins e negados: um documento por dia, com os registros de todos dentro de 'lista'.
+    // O aluno so pode mexer em UM registro por vez, e so se for dele.
+    function lst() { return request.resource.data.lista; }
+    function lstAnt() { return resource.data.lista; }
+    function soLista() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lista']); }
+    function mudou(novos, mudados, tirados) { let x = lst().diff(lstAnt()); return soLista() && x.addedKeys().size() == novos && x.changedKeys().size() == mudados && x.removedKeys().size() == tirados; }
+    function primeiro() { return request.resource.data.keys().hasOnly(['lista']) && lst().size() == 1; }
+    function posto() { return lst().values().removeAll(lstAnt().values())[0]; }
+    function tirado() { return lstAnt().values().removeAll(lst().values())[0]; }
+    // o app do aluno so usa a semana atual e os proximos dias (folga por causa do fuso e da virada do dia)
+    function dia(d) { return timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])); }
+    function entre(d, antes, depois) { return d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && dia(d) >= request.time - duration.value(antes, 'd') && dia(d) <= request.time + duration.value(depois, 'd'); }
+    function meuReg(x) { let c = get(/databases/$(database)/documents/clientes/$(x.cid)).data; return c.cpf == cpf() && x.nome == c.nome; }
+    function reservaMinha(x) { return x.keys().hasOnly(['aula','cid','nome','via']) && x.via == 'app' && x.aula is string && meuReg(x); }
+    function checkinMeu(x) { return x.keys().hasOnly(['cid','nome','hora','origem','via','mod','res']) && x.via == 'app' && meuReg(x); }
+    function negadoMeu(x) { return x.keys().hasOnly(['cid','nome','hora','msg','res']) && meuReg(x); }
+    // presenca na propria aula; cancelar so antes da presenca, e reserva da TotalPass so pelo app deles
+    function presencaMinha(a, n) { return n.diff(a).affectedKeys().hasOnly(['pres']) && a.get('pres', '') == '' && n.pres is string && meuCli(a.cid); }
+    function possoCancelar(a) { return a.get('pres', '') == '' && !('tp' in a) && meuCli(a.cid); }
+    // experimental da pagina publica: nunca em nome de um aluno cadastrado
+    function visita(x) { return x.exp == true && !('cid' in x) && !('pres' in x); }
+
     match /{doc=**} { allow read, write: if equipe(); }
 
     match /equipe/{uid} { allow read: if logado() && request.auth.uid == uid; allow write: if admin(); }
@@ -29,12 +51,13 @@ service cloud.firestore {
     match /automacoes/{id} { allow read: if aluno(); }
     match /config/{id} { allow read: if aluno(); }
     match /agenda/{d} {
-      allow read, write: if aluno();
-      allow create: if anon() && request.resource.data.keys().hasOnly(['lista']) && request.resource.data.lista.size() == 1;
-      allow update: if anon() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lista'])
-        && request.resource.data.lista.diff(resource.data.lista).addedKeys().size() == 1
-        && request.resource.data.lista.diff(resource.data.lista).changedKeys().size() == 0
-        && request.resource.data.lista.diff(resource.data.lista).removedKeys().size() == 0;
+      allow get: if aluno() && entre(d, 9, 14);
+      allow create: if aluno() && entre(d, 2, 8) && primeiro() && reservaMinha(lst().values()[0]);
+      allow update: if aluno() && entre(d, 2, 8) && mudou(1, 0, 0) && reservaMinha(posto());
+      allow update: if aluno() && entre(d, 2, 8) && mudou(0, 0, 1) && possoCancelar(tirado());
+      allow update: if aluno() && entre(d, 2, 1) && mudou(0, 1, 0) && presencaMinha(tirado(), posto());
+      allow create: if anon() && primeiro() && visita(lst().values()[0]);
+      allow update: if anon() && mudou(1, 0, 0) && visita(posto());
     }
     match /leads/{id} {
       allow create: if anon() && request.resource.data.origem == 'Agendamento online' && request.resource.data.anon == request.auth.uid
@@ -42,8 +65,16 @@ service cloud.firestore {
       allow update: if anon() && resource.data.anon == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aulas','perdido','nome','email','obj']);
     }
-    match /checkins/{d} { allow read, write: if aluno(); }
-    match /negados/{d} { allow read, write: if aluno(); }
+    match /checkins/{d} {
+      allow get: if aluno() && entre(d, 9, 14);
+      allow create: if aluno() && entre(d, 2, 1) && primeiro() && checkinMeu(lst().values()[0]);
+      allow update: if aluno() && entre(d, 2, 1) && mudou(1, 0, 0) && checkinMeu(posto());
+    }
+    match /negados/{d} {
+      allow get: if aluno() && entre(d, 2, 1);
+      allow create: if aluno() && entre(d, 2, 1) && primeiro() && negadoMeu(lst().values()[0]);
+      allow update: if aluno() && entre(d, 2, 1) && mudou(1, 0, 0) && negadoMeu(posto());
+    }
     match /mensagens/{id} { allow read: if aluno() && resource.data.cpf == cpf(); }
     match /rostos/{cid} {
       function novo() { return request.resource.data; }
@@ -53,6 +84,15 @@ service cloud.firestore {
       allow create: if meuCli(cid) && (cadastra() || recusa());
       allow update: if meuCli(cid) && (recusa() || (resource.data.aut == false && cadastra()));
     }
-    match /assinaturas/{cid} { allow read, update: if meuCli(cid); }
+    // 3REX Pay: o aluno so cadastra o cartao. Valor, plano, cobrancas e datas sao da equipe.
+    match /assinaturas/{cid} {
+      function a() { return resource.data; }
+      function n() { return request.resource.data; }
+      allow get: if meuCli(cid);
+      allow update: if meuCli(cid) && a().st in ['pendente','falha'] && n().st == 'ativa'
+        && n().diff(a()).affectedKeys().hasOnly(['cartao','st','log'])
+        && n().cartao.keys().hasOnly(['band','fim'])
+        && n().log.size() == a().get('log', []).size() + 1 && (a().get('log', []).size() == 0 || n().log[0:a().log.size()] == a().log);
+    }
   }
 }
