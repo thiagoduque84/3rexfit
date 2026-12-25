@@ -671,9 +671,24 @@ function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo
       s.style.color='#0a7d32';s.textContent='Pronto! '+n+' registros importados. Toque em Fechar.'}catch(e){s.textContent='Erro: '+(e.code||e.message)}}}
 /* WODs salvos no app 3REX WOD TIMER (projeto rex-wod, somente leitura) */
 function wodSub(ok,er){try{const w=firebase.apps.find(z=>z.name==='wod')||firebase.initializeApp({apiKey:'AIzaSyDVkvEoUIKT5o0KfnDD9KBxuPkbmBeYaFY',projectId:'rex-wod'},'wod');return w.firestore().collection('wods').onSnapshot(q=>ok(q.docs.map(d=>d.data())),e=>{console.warn('wod',e.code);er(e)})}catch(e){er(e)}}
-window.HOST={mode:MODE,wodSub,fs,auth,DB,
+/* avisos no celular do aluno: aparecem mesmo com o app fechado (servidor/avisos.js). av.st: '' = nada na tela (servidor ainda não ligado ou celular sem suporte), pedir, ligado, desligado ou negado */
+const AVU='https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/avisos';
+const av={st:'',chave:'',muda(){},off:v=>{try{if(v===undefined)return localStorage.getItem('rexAvisos')==='off';v?localStorage.setItem('rexAvisos','off'):localStorage.removeItem('rexAvisos')}catch(e){return false}},
+  por(st){av.st=st;av.muda()},
+  async ini(){if(MODE!=='aluno'||!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window))return;
+    try{const r=await fetch(AVU);if(!r.ok)return;av.chave=(await r.json()).chave;if(!av.chave)return}catch(e){return}
+    const p=Notification.permission;if(p!=='granted')return av.por(p==='denied'?'negado':'pedir');if(av.off())return av.por('desligado');
+    try{await av.liga();av.por('ligado')}catch(e){console.warn('avisos',e);av.por('desligado')}},
+  async liga(){const g=await navigator.serviceWorker.ready,k=Uint8Array.from(atob(av.chave.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));let s=await g.pushManager.getSubscription();
+    if(s&&s.options?.applicationServerKey&&String(new Uint8Array(s.options.applicationServerKey))!==String(k)){await s.unsubscribe();s=null}
+    s=s||await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
+    const r=await fetch(AVU,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await auth.currentUser.getIdToken()},body:JSON.stringify({sub:s.toJSON()})});if(!r.ok)throw new Error('http '+r.status)},
+  async ligar(){const p=await Notification.requestPermission();if(p!=='granted'){av.por(p==='denied'?'negado':'pedir');return false}await av.liga();av.off(false);av.por('ligado');return true},
+  async solta(){const g=await navigator.serviceWorker.getRegistration(),s=await g?.pushManager?.getSubscription();if(s)await s.unsubscribe()},
+  async desligar(){await av.solta();av.off(true);av.por('desligado')}};
+window.HOST={mode:MODE,wodSub,fs,auth,DB,av,
   start:async()=>{if(MODE==='agendar'){try{const u=(await new Promise(r=>{const x=auth.onAuthStateChanged(v=>{x();r(v)})}))||(await auth.signInAnonymously()).user;HOST.uid=u.uid}catch(e){tela('<h1>Ops!</h1><p>Não foi possível abrir o agendamento agora. Tente de novo em instantes ou fale com a 3REX pelo WhatsApp.</p><p class="hl-sm"><a href="https://wa.me/5527999680024">Falar no WhatsApp</a></p>');throw e}}else if(MODE==='aluno'){const r=await loginAluno();HOST.cid=r.cid}else{await loginEquipe();if(location.hash==='#importar')importador()}return DB},importar:importador,
-  sair:()=>auth.signOut().then(()=>location.reload())};
+  sair:async()=>{if(MODE==='aluno')try{await Promise.race([av.solta(),new Promise(r=>setTimeout(r,3000))])}catch(e){}await auth.signOut();location.reload()}};
 })();
 
 </script>
@@ -2423,11 +2438,20 @@ function autoStats(aid,a){const ts=agoraTs();let env=0,lid=0,ult='',prox='';
   return {env,lid,ult,prox}}
 const fdt=s=>s?fd(s.slice(0,10))+' às '+s.slice(11):'–';
 function gatTxt(a){const g=GAT[a.gat]||['?',''];if(a.gat==='data')return g[0]+' · '+fd(a.data)+' · '+pubTxt(a.pub);if(a.gat==='venda'||a.gat==='renov')return g[0]+' · na hora';if(a.gat==='aniv')return g[0];const n=+a.dias||0;return g[0]+' · '+(n?n+' '+g[1]:a.gat==='vence'?'no dia do vencimento':a.gat==='vencido'?'no dia em que venceu':'no dia do cadastro')}
+/* avisos no celular: convite no Início e chave no Perfil */
+let avNao=false;try{avNao=localStorage.getItem('rexAvisosNao')==='1'}catch(e){}
+const apAvIni=()=>window.HOST?.av?.st==='pedir'&&!avNao?`<div class="ap-card" style="flex-wrap:wrap"><span class="mi" style="color:var(--pink)">notifications_active</span><div style="flex:1;min-width:0"><b>Receba os avisos da 3REX</b><small>As mensagens da academia aparecem no seu celular, mesmo com o app fechado.</small></div><div style="display:flex;gap:8px;width:100%"><button class="ap-btn" data-avn style="flex:1;background:none;border:1px solid var(--line);color:var(--ink)">Agora não</button><button class="ap-btn" data-avl style="flex:1;background:var(--pink);border:0;color:#fff">Ligar avisos</button></div></div>`:'';
+function apAvPf(){const s=window.HOST?.av?.st;if(!s)return '';const T={pedir:['Desligados','Toque para receber as mensagens com o app fechado'],desligado:['Desligados','Toque para receber as mensagens com o app fechado'],ligado:['Ligados','As mensagens aparecem mesmo com o app fechado. Toque para desligar'],negado:['Bloqueados neste celular','Nas configurações do celular, abra as notificações deste app (ou do navegador) e permita. Depois abra o app de novo']}[s];
+  return `<h3 class="ap-h">Avisos no celular</h3><${s==='negado'?'div class="ap-card"':'button class="ap-card ap-tap" data-av'+(s==='ligado'?'d':'l')}><div><b>${T[0]}</b><small>${T[1]}</small></div><span class="mi"${s==='ligado'?' style="color:#1fa34a"':''}>${s==='ligado'?'notifications_active':'notifications_off'}</span></${s==='negado'?'div':'button'}>`}
+function apAvBt(){const q=(s,f)=>$('apc').querySelectorAll(s).forEach(b=>b.onclick=()=>{b.disabled=true;f().catch(e=>{console.warn('avisos',e);toast('Não deu certo agora. Tente de novo.')}).finally(()=>{b.disabled=false})});
+  q('[data-avl]',async()=>{if(await HOST.av.ligar())toast('Pronto! Os avisos estão ligados.')});q('[data-avd]',async()=>{await HOST.av.desligar();toast('Avisos desligados neste celular.')});
+  q('[data-avn]',async()=>{avNao=true;try{localStorage.setItem('rexAvisosNao','1')}catch(e){}renderAP()})}
+const apVerMsgs=()=>{if(!AP||AP.off)return false;AP.tab='msgs';renderAP();$('apc').scrollTop=0;return true};
 let PUSHSEEN=null;
 function apPush(m){const ph=document.querySelector('.phone');if(!ph)return;const el=document.createElement('button');el.className='ap-push';
   el.innerHTML=`<span class="pi">3R</span><span class="pt"><small>3REX FIT · agora</small><b>${esc(m.tit)}</b><span>${esc(m.txt)}</span></span>`;
   ph.appendChild(el);requestAnimationFrame(()=>el.classList.add('in'));const out=()=>{el.classList.remove('in');setTimeout(()=>el.remove(),400)};el.onclick=()=>{out();AP.tab='msgs';renderAP()};setTimeout(out,5500)}
-function apPushCheck(c){const l=msgsCli(AP.cid),nl=l.filter(m=>!c.lidas?.[m.key]);if(!PUSHSEEN||PUSHSEEN.cid!==AP.cid){PUSHSEEN={cid:AP.cid,s:new Set(l.map(m=>m.key))};if(nl.length)apPush(nl.length===1?nl[0]:{tit:'Você tem '+nl.length+' mensagens novas',txt:nl[0].tit});return}
+function apPushCheck(c){const l=msgsCli(AP.cid),nl=l.filter(m=>!c.lidas?.[m.key]);if(!PUSHSEEN||PUSHSEEN.cid!==AP.cid){PUSHSEEN={cid:AP.cid,s:new Set(l.map(m=>m.key))};if(nl.length&&AP.tab!=='msgs')apPush(nl.length===1?nl[0]:{tit:'Você tem '+nl.length+' mensagens novas',txt:nl[0].tit});return}
   nl.filter(m=>!PUSHSEEN.s.has(m.key)).slice(0,2).forEach(apPush);l.forEach(m=>PUSHSEEN.s.add(m.key))}
 const GIC={cadastro:'waving_hand',aniv:'cake',vence:'event_busy',vencido:'event_busy',venda:'verified',renov:'verified',data:'campaign',aviso:'notifications'};
 /* ---------- WOD do dia (vem do app 3REX WOD TIMER) ---------- */
@@ -3542,7 +3566,7 @@ wod(){wodSub();const d0=AP.wday||today(),ds=[...Array(7)].map((_,i)=>addD(today(
 msgs(c){const l=msgsCli(AP.cid);return `<h3 class="ap-h" style="margin-top:4px">Mensagens</h3>${l.length?l.map(m=>`<div class="ap-msg${c.lidas?.[m.key]?'':' un'}"><span class="mi">${GIC[m.gat]||'notifications'}</span><div><small>${m.d===today()?'Hoje':fd(m.d)} · ${esc(m.h)}</small><b>${esc(m.tit)}</b><p>${esc(m.txt)}</p></div></div>`).join(''):'<div class="ap-card ap-mut">Nenhuma mensagem ainda.</div>'}`},
 inicio(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)),prox=minhasAulas()[0],cs=cStat(c),lk=apBloq(c),tr=lk?null:Object.values(AP.tre)[0],di=parc(c)&&!ks.length;
   return `<div class="ap-hi"><small>${(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))}</small><h2>Olá, ${esc(String(c.nome).split(' ')[0].toLowerCase().replace(/^./,x=>x.toUpperCase()))}!</h2></div>
-  ${apPgSt()}<div class="ap-duo">${(()=>{const ja=Object.values(S.chk).find(x=>x.cid===AP.cid);return ja?`<div class="ap-cki ok"><span class="mi">check_circle</span><div><b>Check-in feito às ${esc(ja.hora)}</b><small>Bom treino!</small></div></div>`:parc(c)?`<div class="ap-cki"><span class="mi">smartphone</span><div><b>Check-in pelo app ${parc(c)}</b><small>Agende a aula e faça o check-in no app ${parc(c)}</small></div></div>`:`<button class="ap-cki" data-ck><span class="mi">qr_code_scanner</span><div><b>Fazer check-in</b><small>Leia o QR Code da recepção</small></div></button>`})()}${apRosto(c,1)}</div>
+  ${apPgSt()}${apAvIni()}<div class="ap-duo">${(()=>{const ja=Object.values(S.chk).find(x=>x.cid===AP.cid);return ja?`<div class="ap-cki ok"><span class="mi">check_circle</span><div><b>Check-in feito às ${esc(ja.hora)}</b><small>Bom treino!</small></div></div>`:parc(c)?`<div class="ap-cki"><span class="mi">smartphone</span><div><b>Check-in pelo app ${parc(c)}</b><small>Agende a aula e faça o check-in no app ${parc(c)}</small></div></div>`:`<button class="ap-cki" data-ck><span class="mi">qr_code_scanner</span><div><b>Fazer check-in</b><small>Leia o QR Code da recepção</small></div></button>`})()}${apRosto(c,1)}</div>
   <div class="ap-card ap-st st-${cs}"><div><small>Seu plano</small><b>${esc(ks.map(k=>k.plano).join(' + ')||(di?'Diária '+parc(c):'Nenhum plano ativo'))}</b><small>${di?(cs==='ativo'?'Liberada hoje, até a meia-noite':'Faça o check-in no app '+parc(c)+' para liberar'):cs==='agd'?'Vencido em '+fd(c.contrato.fim):cs==='ativo'&&!ativo(c)?'Diária '+parc(c)+' liberada hoje':cs==='ativo'?'Ativo até '+fd(c.contrato.fim):cs==='venc'?'Vencido em '+fd(c.contrato.fim)+' · renove para treinar':cs==='susp'?'Suspenso':'Fale com a recepção para contratar'}</small></div><i class="dot" style="background:${DOT[cs][0]};width:14px;height:14px;margin:0"></i></div>
   ${apPgBt(c)||(cs==='venc'||(ativo(c)&&cs==='ativo'&&daysTo(c.contrato.fim)<=5)?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero renovar meu plano na 3REX. Sou '+c.nome+'.'))}">${WA} Renovar pelo WhatsApp</a>`:'')}
   ${(()=>{const A=S.ass[AP.cid];if(!A||A.st==='cancelada')return '';if(A.st==='pendente')return `<button class="ap-pay" data-pay><span class="mi">credit_card</span><div><b>Ative o pagamento automático</b><small>${brl(A.valor)}/mês no cartão, sem se preocupar com o vencimento</small></div><span class="mi">chevron_right</span></button>`;
@@ -3589,7 +3613,7 @@ avaliacao(c){if(!Object.keys(AP.ava).length)return '<div class="ap-empty"><span 
 perfil(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)||k.inicio>today());
   return `<div class="ap-pf"><div class="avw" id="avw" style="--sc:${DOT[cStat(c)][0]};width:96px;height:96px"><div class="av">${c.foto?`<img src="${esc(blobSrc(c.foto))}" alt="">`:esc(inic(c.nome))}</div><button class="avp" id="apf" title="Trocar foto" aria-label="Trocar foto"><span class="mi">add</span></button></div><h2>${esc(c.nome)}</h2><small>${esc(fcpf(c.cpf))}</small></div>
   <h3 class="ap-h">Meus planos</h3>${ks.length?ks.map(k=>{const[s,cl]=kStat(k);return `<div class="ap-card"><div><b>${esc(k.plano)}</b><small>${fd(k.inicio)} a ${fd(k.fim)}</small></div><span class="tag ${cl}">${esc(s)}</span></div>`}).join(''):parc(c)?`<div class="ap-card"><div><b>Diária ${parc(c)}</b><small>${dParc(c)?'Válida até a meia-noite de hoje':'Libera com o check-in no app '+parc(c)}</small></div><span class="tag ${dParc(c)?'ok':''}">${dParc(c)?'Liberada':'Bloqueada'}</span></div>`:'<div class="ap-card ap-mut">Nenhum plano ativo.</div>'}
-  ${apRosto(c)}
+  ${apRosto(c)}${apAvPf()}
   <a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Sou '+c.nome+', aluno(a) da 3REX.'))}">${WA} Falar com a 3REX</a>
   <button class="ap-btn" id="ap_out" style="background:none;border:1px solid var(--line);color:var(--ink)"><span class="mi">logout</span> Sair do app</button>
   <h3 class="ap-h">Meus dados</h3><div class="ap-card" style="display:block"><div class="ap-row"><span>Telefone</span><b>${esc(ftel(c.telefone))}</b></div><div class="ap-row"><span>Nascimento</span><b>${fd(c.nascimento)}</b></div>${c.email?`<div class="ap-row"><span>E-mail</span><b>${esc(c.email)}</b></div>`:''}</div>`}
@@ -3612,7 +3636,7 @@ const APB={
 wod(){$('apc').querySelectorAll('[data-wdy]').forEach(b=>b.onclick=()=>{AP.wday=b.dataset.wdy;renderAP()});const s=$('apc').querySelector('.ap-days');if(s)s.scrollLeft=s.scrollWidth},
 msgs(c){const l=msgsCli(AP.cid).filter(m=>!c.lidas?.[m.key]);if(l.length){const o={};l.forEach(m=>o[m.key]=true);db.doc('clientes/'+AP.cid).update({lidas:o}).catch(()=>{})}},
 avaliacao(){avLiga($('apc'),AP,()=>renderAP())},
-inicio(){apRosBt();const ckb=$('apc').querySelector('[data-ck]');if(ckb)ckb.onclick=ckScan;const pyb=$('apc').querySelector('[data-pay]');if(pyb)pyb.onclick=apCartao;$('apc').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.go;renderAP()});$('apc').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{AP.tab='treinos';AP.tid=b.dataset.tr;AP.ses=null;renderAP()})},
+inicio(){apRosBt();apAvBt();const ckb=$('apc').querySelector('[data-ck]');if(ckb)ckb.onclick=ckScan;const pyb=$('apc').querySelector('[data-pay]');if(pyb)pyb.onclick=apCartao;$('apc').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.go;renderAP()});$('apc').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{AP.tab='treinos';AP.tid=b.dataset.tr;AP.ses=null;renderAP()})},
 treinos(){if(!Object.keys(AP.tre).length||AP.troca)return quizBind();const EX=()=>(AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[];$('apc').querySelectorAll('[data-troca]').forEach(b=>b.onclick=()=>{trocaIni();renderAP();$('apc').scrollTop=0});const q=s=>$('apc').querySelectorAll(s),W=()=>{const k=AP.tid+':'+AP.ses;return AP.wk[k]=AP.wk[k]||{}},X=i=>{const w=W();return w[i]=w[i]||{sets:[],kg:[]}};
   const ex=i=>((AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[])[i];
   const fim=i=>{const x=X(i);x.done=true;AP.open=null;const e2=(AP.tre[AP.tid].sessoes[AP.ses].ex||[]);const g=bsGr(e2,i),fk=k=>!W()[k]?.done,pg=g.find(k=>k>i&&fk(k))??g.find(fk),nx=pg??e2.findIndex((e,k)=>fk(k));AP.open=nx>=0?nx:null;renderAP()};
@@ -3632,7 +3656,7 @@ treinos(){if(!Object.keys(AP.tre).length||AP.troca)return quizBind();const EX=()
 agenda(c){const q=s=>$('apc').querySelectorAll(s);q('[data-dy]').forEach(b=>b.onclick=()=>{AP.day=b.dataset.dy;renderAP()});
   q('[data-bk]').forEach(b=>b.onclick=async()=>{const au0=S.aul[b.dataset.bk];if(au0&&!jaAbriu(AP.day,au0)){toast('Esta aula abre '+abreTxt(AP.day,au0)+'.');return renderAP()}b.disabled=true;try{const pa=await podeAgendar(AP.cid,b.dataset.bk,AP.day);if(!pa.ok){b.disabled=false;return apAviso(pa.msg)}await putItems('agenda/'+AP.day,{[nid()]:{aula:b.dataset.bk,cid:AP.cid,nome:c.nome,via:'app'}});toast(pa.lim?`Aula agendada! ${pa.n} de ${pa.lim} de ${mNome(S.aul[b.dataset.bk].mod)} nesta semana.`:'Aula agendada!')}catch(e){b.disabled=false;fail(e)}});
   q('[data-cx]').forEach(b=>b.onclick=async()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmar';return}try{await delItem('agenda/'+AP.day,b.dataset.cx);toast('Agendamento cancelado.')}catch(e){fail(e)}})},
-perfil(c){apRosBt();$('ap_out').onclick=()=>{if(window.HOST)return HOST.sair();AP.logged=false;AP.tab='inicio';renderAP()};$('apf').onclick=()=>openModal({kind:'fsrc',cid:AP.cid})}
+perfil(c){apRosBt();apAvBt();$('ap_out').onclick=()=>{if(window.HOST)return HOST.sair();AP.logged=false;AP.tab='inicio';renderAP()};$('apf').onclick=()=>openModal({kind:'fsrc',cid:AP.cid})}
 };
 
 /* ---------- ações ---------- */
@@ -4141,8 +4165,9 @@ function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automac
 addEventListener('hashchange',mktOpen);mktOpen();
 pgLiga();
 function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k));location.hash='#agendar';go()}
-function alunoInit(){const cid=HOST.cid;
-  db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data(),cid)};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true}okSnap(s);fill();renderAP()},errSnap);
+function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abriu tocando em um aviso */
+  navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();
+  db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data(),cid)};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true;if(ir){ir=false;AP.tab='msgs'}}okSnap(s);fill();renderAP()},errSnap);
   [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg},errSnap);
   subDia();
