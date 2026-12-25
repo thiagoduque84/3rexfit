@@ -1,1 +1,1 @@
-{"name":"3rexfit-servidor","private":true,"main":"index.js","engines":{"node":"22"},"scripts":{"test":"node --test"},"dependencies":{"@google-cloud/functions-framework":"^3.4.0","firebase-admin":"^13.0.0"}}
+{"name":"3rexfit-servidor","private":true,"main":"index.js","engines":{"node":"22"},"scripts":{"test":"node --test"},"dependencies":{"@anthropic-ai/sdk":"^1.25.0","@google-cloud/functions-framework":"^3.4.0","firebase-admin":"^13.0.0"}}
