@@ -2043,8 +2043,9 @@ async function marcaPres(cid,hora){const id=agHoje(cid);if(id)await putItems('ag
 async function ckApp(cid,via){const c=S.cli[cid];if(!c)return {ok:false,msg:'Aluno não encontrado.'};if(parc(c)&&(via==='app'||via==='rosto'))return {ok:false,msg:'Faça o check-in pelo app '+parc(c)+'.'};
   const ja=Object.values(S.chk).find(x=>x.cid===cid);if(ja)return {ok:true,msg:'Você já fez check-in hoje às '+ja.hora+'.',ja:true};
   const cs=cStat(c);if((!c.origem||c.origem==='Particular')&&cs!=='ativo')return {ok:false,msg:cs==='susp'?'Seu plano está suspenso. Fale com a recepção.':cs==='venc'?'Seu plano está vencido. Renove para treinar.':'Você não tem plano ativo. Fale com a recepção.'};
+  if(via==='app'&&!S.wk[today()]){const t=today(),l=(await docsLista('agenda',[t]))[t];S.wk[t]=S.wk[t]||l} /* a regra precisa saber se há aula agendada hoje */
   const rg=await regraCheckin(cid);if(!rg.ok){await negar(cid,rg.msg);return {ok:false,msg:rg.msg,bloq:true}}
-  const res=await resumoSem(cid,rg.mod).catch(()=>null);const h=now();await putItems('checkins/'+today(),{[nid()]:{cid,nome:c.nome,hora:h,origem:c.origem||'Particular',via,mod:rg.mod,res}});const ag=await marcaPres(cid,h);
+  const res=await resumoSem(cid,rg.mod).catch(()=>null);const h=now();await putItems('checkins/'+today(),{[nid()]:{cid,nome:c.nome,hora:h,origem:c.origem||'Particular',via,mod:rg.mod,res}});const ag=await marcaPres(cid,h).catch(()=>null);
   return {ok:true,msg:(ag?'Presença confirmada na aula de '+mNome(S.aul[S.wk[today()][ag].aula].mod)+'.':'Check-in feito. Bom treino!')+(res?.length?' Nesta semana: '+res.map(resTxt).join(' | ')+'.':'')}}
 let TOT=null;
 function totTick(){if(view!=='checkin'||!$('tqr')){clearInterval(TOT);TOT=null;return}
@@ -3505,7 +3506,7 @@ function openAP(cid){const keep=AP&&!AP.off?{tab:AP.tab,logged:AP.logged}:{};if(
   AP.u.push(db.collection('clientes/'+cid+'/treinos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.treAll=o;AP.tre=tVis(o);fill()},errSnap));
   AP.u.push(db.collection('clientes/'+cid+'/avaliacoes').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.ava=o;fill()},errSnap));
   if(fPode())AP.u.push(db.doc('rostos/'+cid).onSnapshot(s=>{if(AP&&AP.cid===cid){AP.ros=s.exists?s.data():null;fill()}},()=>{}));
-  for(let i=0;i<7;i++){const d=addD(today(),i);AP.u.push(subMap('agenda/'+d,l=>{AP.ag[d]=l;fill()}))}
+  for(let i=0;i<7;i++){const d=addD(today(),i);AP.u.push(subMap('agenda/'+d,l=>{AP.ag[d]=l;if(window.HOST?.mode==='aluno')S.wk[d]=l;fill()}))}
   fill()}
 const ACAD_WA='27999680024';
 const apTabs=[['inicio','home','Início'],['treinos','fitness_center','Treinos'],['wod','timer','WOD'],['agenda','event','Agenda'],['avaliacao','monitor_weight','Avaliação'],['perfil','person','Perfil']];
