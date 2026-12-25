@@ -8,7 +8,7 @@ import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collec
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
 const dia = n => new Date(Date.now() - 3 * 36e5 + n * 864e5).toISOString().slice(0, 10); // horario de Brasilia
 const H = dia(0), A = dia(1), CPF = '11111111111', CPF2 = '22222222222';
-let env, ana, bia, falso, visita, dono, prof;
+let env, ana, bia, falso, naoConferida, visita, dono, prof;
 const R = (cid, nome, o = {}) => ({ aula: 'cross6', cid, nome, via: 'app', ...o });
 const C = (cid, nome, o = {}) => ({ cid, nome, hora: '06:10', origem: 'Particular', via: 'app', mod: 'cross', res: [{ mod: 'cross', n: 1, cap: 3, rest: 2, lim: true }], ...o });
 const X = (o = {}) => ({ aula: 'cross6', lid: 'l1', nome: 'Visita', exp: true, hora: '', serie: '', valor: 0, via: 'online', ...o });
@@ -18,7 +18,7 @@ const tira = (db, p, k) => por(db, p, { [k]: deleteField() });
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-3rex', firestore: { host, port: +port, rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
   const al = (u, c) => env.authenticatedContext(u, { email: c + '@aluno.3rexfit.app', email_verified: false }).firestore();
-  ana = al('u1', CPF); bia = al('u2', CPF2); falso = al('u3', '99999999999');
+  ana = al('u1', CPF); bia = al('u2', CPF2); falso = al('u3', '99999999999'); naoConferida = al('u4', CPF);
   visita = env.authenticatedContext('v1', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
   dono = env.authenticatedContext('d1', { email: 'box3rex@outlook.com', email_verified: true }).firestore();
   prof = env.authenticatedContext('p1', { email: 'prof@x.com', email_verified: false }).firestore();
@@ -30,6 +30,7 @@ beforeEach(async () => {
     const s = (p, d) => setDoc(doc(c.firestore(), p), d);
     await s('clientes/ana', { nome: 'Ana', cpf: CPF, contratos: {} }); await s('clientes/bia', { nome: 'Bia', cpf: CPF2 });
     await s('equipe/p1', { nome: 'Prof' });
+    await s('acessos/u1', { cid: 'ana' }); await s('acessos/u2', { cid: 'bia' }); await s('acessos/u3', { cid: 'x' });
     const l = { a1: R('ana', 'Ana'), b1: R('bia', 'Bia'), tp1: { aula: 'cross6', cid: 'ana', nome: 'Ana', tp: 'z', via: 'totalpass' } };
     for (const d of [H, A, dia(-30)]) await s('agenda/' + d, { lista: l });
     await s('checkins/' + H, { lista: { b1: C('bia', 'Bia') } }); await s('checkins/' + dia(-30), { lista: { b1: C('bia', 'Bia') } });
@@ -119,3 +120,10 @@ test('visita nao mexe em reserva nem usa nome de aluno', async () => {
   await nao(por(visita, 'agenda/' + A, { n: X({ cid: 'ana' }) })); await nao(por(visita, 'agenda/' + dia(3), { n: R('ana', 'Ana') }));
   await nao(tira(visita, 'agenda/' + A, 'a1')); await nao(getDoc(doc(visita, 'agenda/' + A)));
 });
+test('conta que o servidor nao conferiu nao le nem grava nada', async () => {
+  const db = naoConferida;
+  await nao(getDocs(query(collection(db, 'clientes'), where('cpf', '==', CPF), limit(1)))); await nao(getDoc(doc(db, 'clientes/ana')));
+  for (const p of ['planos/p', 'agenda/' + H, 'checkins/' + H, 'assinaturas/ana', 'config/treino']) await nao(getDoc(doc(db, p)));
+  await nao(por(db, 'agenda/' + A, { n: R('ana', 'Ana') })); await nao(setDoc(doc(db, 'acessos/u4'), { cid: 'ana' })); await nao(getDoc(doc(db, 'acessos/u1')));
+});
+test('aluno nao mexe no proprio registro de acesso', async () => { await nao(setDoc(doc(ana, 'acessos/u1'), { cid: 'bia' })); await nao(deleteDoc(doc(ana, 'acessos/u1'))); });
