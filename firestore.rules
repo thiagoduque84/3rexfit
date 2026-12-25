@@ -4,7 +4,8 @@ service cloud.firestore {
     function logado() { return request.auth != null; }
     function admin() { return logado() && request.auth.token.email in ['thiagoduque84@gmail.com','box3rex@outlook.com'] && request.auth.token.email_verified == true; }
     function equipe() { return admin() || (logado() && (exists(/databases/$(database)/documents/equipe/$(request.auth.uid)) || (request.auth.token.email_verified == true && exists(/databases/$(database)/documents/equipe/$(request.auth.token.email))))); }
-    function aluno() { return logado() && request.auth.token.email.matches('[0-9]{11}@aluno[.]3rexfit[.]app'); }
+    // acessos/{uid} so e gravado pelo servidor (servidor/acesso.js), depois de conferir a data de nascimento
+    function aluno() { return logado() && request.auth.token.email.matches('[0-9]{11}@aluno[.]3rexfit[.]app') && exists(/databases/$(database)/documents/acessos/$(request.auth.uid)); }
     function anon() { return logado() && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
     function cpf() { return request.auth.token.email.split('@')[0]; }
     function meuCli(cid) { return aluno() && get(/databases/$(database)/documents/clientes/$(cid)).data.cpf == cpf(); }
