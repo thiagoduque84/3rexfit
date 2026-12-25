@@ -98,3 +98,7 @@ functions.http('pagamento', depPg ? pagamento.porta(pagamento.criar(depPg), mens
 /* Primeiro acesso do aluno: funcao separada, instalada pelo acesso.sh */
 const acesso = require('./acesso');
 functions.http('acesso', (req, resp) => acesso.porta(acesso.criar({ db, auth: getAuth() }), async () => { await getAuth().listUsers(1); await db.doc('config/checkin').get(); })(req, resp));
+/* Avisos no celular do aluno: funcao separada, instalada pelo avisos.sh */
+const avisos = require('./avisos');
+const { AVISOS_PUBLICA, AVISOS_PRIVADA, AVISOS_CHAVE } = process.env;
+functions.http('avisos', avisos.porta(AVISOS_PUBLICA && AVISOS_PRIVADA ? avisos.criar({ db, envia: avisos.criarEnvio({ publica: AVISOS_PUBLICA, privada: AVISOS_PRIVADA }) }) : null, quemE, { publica: AVISOS_PUBLICA, interna: AVISOS_CHAVE }));
