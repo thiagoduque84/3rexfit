@@ -1,5 +1,5 @@
 'use strict';
-/* Pagamentos online pelo Checkout Integrado da InfinitePay: diaria da experimental de HYROX (aqui) e mensalidades (mensalidade.js).
+/* Pagamentos online pelo Checkout Integrado da InfinitePay: diaria da experimental de HYROX e de musculacao com serie (aqui) e mensalidades (mensalidade.js).
    O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
@@ -14,7 +14,14 @@ const codOk = s => typeof s === 'string' && /^[\w.-]{4,120}$/.test(s);
 const erro = (m, http = 400) => Object.assign(new Error(m), { http, publico: true });
 const cpfOk = d => /^\d{11}$/.test(d) && !/^(\d)\1+$/.test(d) && [9, 10].every(n => { let t = 0; for (let i = 0; i < n; i++) t += +d[i] * (n + 1 - i); return (t * 10 % 11) % 10 === +d[n]; });
 const GUARDA = 7; // dias que o cadastro de quem nao pagou fica no pedido
-const PLANO = { nome: 'Diária HYROX', valor: VALOR, periodo: 'Diária', mods: ['hyrox'], lim: { hyrox: 1 } };
+/* O que se paga na pagina de agendamento. pid e o plano criado quando ainda nao existe um de diaria com a modalidade. */
+const MODS = {
+  hyrox: { nome: 'HYROX', serie: '', pid: 'diaria-hyrox', plano: { nome: 'Diária HYROX', valor: VALOR, periodo: 'Diária', mods: ['hyrox'], lim: { hyrox: 1 } } },
+  musc: { nome: 'musculação', serie: 'nossa', pid: 'diaria-musc', plano: { nome: 'Diária Musculação', valor: VALOR, periodo: 'Diária', mods: ['musc'], lim: {} } }
+};
+const min = s => { const [h, m] = String(s).split(':'); return +h * 60 + +m; };
+/* Musculacao e um periodo aberto: a pessoa escolhe a chegada, de 30 em 30 minutos (igual a pagina). */
+const chegadaOk = (a, h) => /^\d\d:\d\d$/.test(h || '') && min(h) >= min(a.hora) && min(h) <= min(a.fim || a.hora) - 30 && (min(h) - min(a.hora)) % 30 === 0;
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 function criarApi(handle, busca = fetch) {
@@ -75,11 +82,12 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   }
   async function novo(b) {
     const p = pessoa(b); if (b.ok !== true) throw erro('Marque a autorização de contato para continuar.');
-    const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora()), cad = b.cpf === undefined ? null : cadastro(b, t.dia);
+    const mod = b.mod === undefined ? 'hyrox' : b.mod; if (!Object.hasOwn(MODS, mod)) throw erro('Escolha a modalidade.');
+    const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora()), cad = b.cpf === undefined && mod === 'hyrox' ? null : cadastro(b, t.dia);
     await limpa(t.dia).catch(() => {});
-    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental HYROX' }], redirect_url: VOLTA, webhook_url: aviso,
+    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental ' + (mod === 'musc' ? 'musculacao' : 'HYROX') }], redirect_url: VOLTA, webhook_url: aviso,
       customer: { name: p.nome, phone_number: '+' + (p.tel.length > 11 ? p.tel : '55' + p.tel) } });
-    await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod: 'hyrox', dia: t.dia, hora: t.hora, ...(cad ? { cad, cadAte: soma(t.dia, GUARDA) } : {}) });
+    await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod, dia: t.dia, hora: t.hora, ...(cad ? { cad, cadAte: soma(t.dia, GUARDA) } : {}) });
     return { id, url };
   }
   /* Confirma na propria InfinitePay. O aviso que chega nao tem assinatura, entao nunca vale sozinho. */
@@ -91,8 +99,8 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (!codOk(tx) || !codOk(slug)) return { st: s.st };
     const c = await api.pago(id, tx, slug); if (!c) return { st: s.st };
     const t = agoraBR(agora()), q = await db.collection('leads').where('tel', '==', s.tel).limit(5).get();
-    const k = s.cad || null;
-    const pl = k ? (await db.collection('planos').where('periodo', '==', 'Diária').limit(20).get()).docs.find(d => +d.data().valor === VALOR && (d.data().mods || []).includes('hyrox')) : null;
+    const k = s.cad || null, md = MODS[s.mod] || MODS.hyrox;
+    const pl = k ? (await db.collection('planos').where('periodo', '==', 'Diária').limit(20).get()).docs.find(d => +d.data().valor === VALOR && (d.data().mods || []).includes(s.mod)) : null;
     await db.runTransaction(async tr => {
       const uso = db.doc('pagamentosTx/' + txId(tx));
       const [a, u, agr] = await Promise.all([tr.get(ped(id)), tr.get(uso), k ? tr.get(db.collection('clientes').where('cpf', '==', k.cpf).limit(5)) : { docs: [] }]);
@@ -101,11 +109,11 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       /* CPF novo: entra como aluno. CPF ja cadastrado com o mesmo nascimento: ganha a diaria e nada mais muda. Nascimento diferente: so oportunidade, para a equipe conferir. */
       const dono = k && agr.docs.find(d => d.data().nascimento === k.nascimento), cid = !k || (agr.docs.length && !dono) ? '' : dono ? dono.id : 'c' + id.slice(2, 16);
       const jaTem = q.docs.find(d => !d.data().cid || d.data().cid === cid), lid = jaTem ? jaTem.id : 'l' + id.slice(2, 16);
-      const pg = { id, valor: VALOR, dia: t.dia }, tel = s.tel.length > 11 && s.tel.startsWith('55') ? s.tel.slice(2) : s.tel;
+      const pg = { id, valor: VALOR, dia: t.dia, mod: s.mod }, tel = s.tel.length > 11 && s.tel.startsWith('55') ? s.tel.slice(2) : s.tel;
       const obs = k && !cid ? { obs: 'Pagou a diária com o CPF ' + k.cpf + ', que já está cadastrado com outra data de nascimento. Conferir.' } : {}, liga = cid ? { cid, diaria: true } : {};
-      const plano = pl ? pl.data().nome : PLANO.nome, planoId = pl ? pl.id : 'diaria-hyrox';
+      const plano = pl ? pl.data().nome : md.plano.nome, planoId = pl ? pl.id : md.pid;
       if (cid) {
-        if (!pl) tr.set(db.doc('planos/' + planoId), PLANO);
+        if (!pl) tr.set(db.doc('planos/' + planoId), md.plano);
         const contratos = { [id]: { planoId, plano, inicio: t.dia, fim: t.dia, valor: VALOR, mes: t.dia.slice(0, 7), diaria: true } };
         tr.set(db.doc('clientes/' + cid), dono ? { contratos } : { nome: s.nome, cpf: k.cpf, telefone: tel, nascimento: k.nascimento, email: k.email, sexo: k.sexo, origem: 'Particular', obs: 'Cadastro feito no agendamento online.' + (k.obj ? ' Objetivo: ' + k.obj : ''), criado: t.dia, contratos }, { merge: true });
       }
@@ -113,7 +121,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       tr.set(ped(id), { st: 'pago', lid, metodo: c.metodo, pagoEm: t.dia, pagoHora: t.hora, ...(k ? { cad: null, cadAte: null, comCad: true, email: k.email, obj: k.obj, ...(cid ? { cid } : {}) } : {}) }, { merge: true });
       if (jaTem) tr.set(db.doc('leads/' + lid), { pagoExp: pg, perdido: false, ...liga, ...obs }, { merge: true });
       else tr.set(db.doc('leads/' + lid), { nome: s.nome, tel: s.tel, email: k?.email || '', obj: k?.obj || '', origem: 'Agendamento online', criado: t.dia, hora: t.hora, contato: true, aulas: {}, pagoExp: pg, ...liga, ...obs });
-      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid, nome: s.nome, cpf: cid ? k.cpf : '', desc: cid ? plano : 'Diária · aula experimental HYROX', bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), forma: metodo(c.metodo),
+      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid, nome: s.nome, cpf: cid ? k.cpf : '', desc: cid ? plano : 'Diária · aula experimental ' + md.nome, bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), forma: metodo(c.metodo),
         ...(cid ? { tipo: 'plano', planoId, inicio: t.dia, fim: t.dia, online: true } : { tipo: 'avulso' }) } } }, { merge: true });
     });
     return estado(id);
@@ -121,7 +129,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   async function estado(id) {
     if (!idOk(id)) throw erro('Pedido inválido.');
     const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
-    return s.st === 'aguardando' ? { st: s.st } : { st: s.st, nome: s.nome, tel: s.tel, cad: s.comCad === true, ...(s.data ? { data: s.data, hora: s.aulaHora } : {}) };
+    return s.st === 'aguardando' ? { st: s.st } : { st: s.st, nome: s.nome, tel: s.tel, mod: s.mod, cad: s.comCad === true, ...(s.data ? { data: s.data, hora: s.aulaHora } : {}) };
   }
   async function agendar(b) {
     const { id, data, aula } = b; if (!idOk(id)) throw erro('Pedido inválido.');
@@ -133,18 +141,19 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       if (s.st === 'agendado') return { ok: true, data: s.data, hora: s.aulaHora };
       if (s.st !== 'pago') throw erro('O pagamento ainda não foi confirmado.', 402);
       const p = s.comCad ? s : pessoa(b), email = s.comCad ? '' : txt(b.email, 120), obj = s.comCad ? '' : txt(b.obj, 200); // com cadastro, valem os dados que ja foram pagos
-      if (!a || a.mod !== s.mod || !(a.dias || []).map(Number).includes(new Date(data + 'T12:00:00Z').getUTCDay()) || (data === t.dia && a.hora <= t.hora)) throw erro('Este horário não está mais disponível. Escolha outro.', 409);
+      if (!a || a.mod !== s.mod || !(a.dias || []).map(Number).includes(new Date(data + 'T12:00:00Z').getUTCDay()) || (s.mod === 'musc' ? !chegadaOk(a, b.chegada) : false) || (data === t.dia && (s.mod === 'musc' ? b.chegada : a.hora) <= t.hora)) throw erro('Este horário não está mais disponível. Escolha outro.', 409);
+      const hora = s.mod === 'musc' ? b.chegada : a.hora, serie = (MODS[s.mod] || MODS.hyrox).serie;
       const v = +a.vagas || 0, n = Object.values(g0.data()?.lista || {}).filter(x => x.aula === aula).length;
       if (v && n >= v) throw erro('Essa turma acabou de lotar. Escolha outro horário.', 409);
       const ag = id.slice(2, 18), k0 = s.cid ? (await tr.get(db.doc('clientes/' + s.cid))).data() : null;
-      tr.set(ref, { lista: { [ag]: { aula, lid: s.lid, ...(s.cid ? { cid: s.cid } : {}), nome: p.nome, exp: true, hora: '', serie: '', valor: VALOR, pago: true, via: 'online' } } }, { merge: true });
-      tr.set(db.doc('leads/' + s.lid), { nome: p.nome, tel: p.tel, ...(email ? { email } : {}), ...(obj ? { obj } : {}), perdido: false, aulas: { [ag]: { data, aula, mod: a.mod, hora: a.hora, serie: '', valor: VALOR, pago: true } } }, { merge: true });
+      tr.set(ref, { lista: { [ag]: { aula, lid: s.lid, ...(s.cid ? { cid: s.cid } : {}), nome: p.nome, exp: true, hora: s.mod === 'musc' ? hora : '', serie, valor: VALOR, pago: true, via: 'online' } } }, { merge: true });
+      tr.set(db.doc('leads/' + s.lid), { nome: p.nome, tel: p.tel, ...(email ? { email } : {}), ...(obj ? { obj } : {}), perdido: false, aulas: { [ag]: { data, aula, mod: a.mod, hora, serie, valor: VALOR, pago: true, ped: id } } }, { merge: true });
       if (k0?.contratos?.[id]) { // a diaria passa a valer no dia da aula
         tr.set(db.doc('clientes/' + s.cid), { contratos: { [id]: { inicio: data, fim: data } } }, { merge: true });
         tr.set(db.doc('vendas/' + s.pagoEm.slice(0, 7)), { lista: { [id]: { inicio: data, fim: data } } }, { merge: true });
       }
-      tr.set(ped(id), { st: 'agendado', data, aula, aulaHora: a.hora }, { merge: true });
-      return { ok: true, data, hora: a.hora };
+      tr.set(ped(id), { st: 'agendado', data, aula, aulaHora: hora }, { merge: true });
+      return { ok: true, data, hora };
     });
   }
   return { novo, conferir, estado, agendar };
@@ -154,7 +163,7 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
   return async (req, resp) => {
     resp.set('Access-Control-Allow-Origin', SITE); resp.set('Vary', 'Origin'); resp.set('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
-    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn });
+    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
     const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a;
     const doMes = [mn, mt].find(x => x?.idOk(b.order_nsu || b.id)) || pg;
