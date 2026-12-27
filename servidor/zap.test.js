@@ -89,7 +89,7 @@ test('conversas que precisam da equipe, para o aviso no celular', () => {
   assert.equal(esperando(Array.from({ length: 40 }, (_, i) => c('c' + i, {}))).length, 30);
 });
 test('reassumir: so conectado, so o que venceu, uma vez por conversa', async () => {
-  const x = monta(), v = []; let solta; x.z = criar({ db: {}, linha: { st: () => x.st }, envio: { parado: () => !!x.parado }, agora: () => AGORA, espera: async () => {}, log() {}, at: { venceu: d => d.v, vigiar: c => (v.push(c), new Promise(f => { solta = f; })) } });
+  const x = monta(), v = []; let solta; x.z = criar({ db: { doc: () => ({}) }, linha: { st: () => x.st }, envio: { parado: () => !!x.parado }, agora: () => AGORA, espera: async () => {}, log() {}, at: { venceu: d => d.v, vigiar: c => (v.push(c), new Promise(f => { solta = f; })) } });
   const l = [{ id: 'a', d: { v: true } }, { id: 'b', d: { v: false } }]; await x.z.vigiar(l); assert.deepEqual(v, []);
   x.st = 'conectado'; const p = x.z.vigiar(l); await x.z.vigiar(l); assert.deepEqual(v, ['a']); solta('respondida'); await p;
   x.parado = true; await x.z.vigiar(l); assert.deepEqual(v, ['a']);
