@@ -2,7 +2,7 @@
 /* Ligacao do atendimento com o WhatsApp como aparelho conectado (biblioteca Baileys, nao oficial). Roda no computador Windows da academia, sempre ligado, sem abrir nada para a internet.
    A tela do sistema conversa com ele pelo banco: atendimento/pedido (conectar), atendimento/estado (QR e situacao) e atendimentoTeste (conversa de teste). */
 const crypto = require('crypto'), fs = require('node:fs'), path = require('node:path');
-const { txt } = require('./atendimento');
+const { txt, ENQUETE } = require('./atendimento');
 const VELHA = 10 * 60e3, RESTRITO = 12 * 3600e3;
 const MIDIA = { imageMessage: 'uma imagem', audioMessage: 'um áudio', videoMessage: 'um vídeo', ptvMessage: 'um vídeo', stickerMessage: 'uma figurinha', documentMessage: 'um arquivo', locationMessage: 'uma localização', liveLocationMessage: 'uma localização', contactMessage: 'um contato', contactsArrayMessage: 'um contato' };
 const CAIXAS = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage'];
@@ -11,6 +11,12 @@ const chatDe = k => { const m = /^(\d+)(?::\d+)?@(s\.whatsapp\.net|lid)$/.exec(k
 const soTel = j => /^(\d+)(?::\d+)?@s\.whatsapp\.net$/.exec(j || '')?.[1] || '';
 const abreCaixa = c => { for (let i = 0; i < 5 && c; i++) { const k = CAIXAS.find(x => c[x]?.message); if (!k) break; c = c[k].message; } return c; };
 const somDe = c => abreCaixa(c)?.audioMessage || null;
+/* Toque na enquete da idade: a biblioteca abre o voto e devolve o codigo da opcao. Vira uma mensagem comum, com o texto da opcao. */
+const CODIGOS = new Map(ENQUETE.opcoes.map(o => [crypto.createHash('sha256').update(o).digest('hex'), o]));
+function votoDe(u) {
+  const o = (u?.vote?.selectedOptions || []).map(x => CODIGOS.get(Buffer.from(x).toString('hex'))).filter(Boolean), k = u?.pollUpdateMessageKey;
+  return o.length === 1 && k?.id && !k.fromMe ? { key: k, message: { conversation: o[0] }, messageTimestamp: Math.floor(Number(u.senderTimestampMs || Date.now()) / 1000), voto: true } : null;
+}
 function textoDe(c) {
   c = abreCaixa(c);
   if (!c) return '';
@@ -32,7 +38,7 @@ function criarLinha({ b, pasta, ao, dorme = ms => new Promise(f => setTimeout(f,
     const fila = f => (...a) => { if (eu === vez) Promise.resolve(f(...a)).catch(e => log('linha:', String(e.message).slice(0, 200))); };
     s.ev.on('creds.update', () => saveCreds().catch(e => log('linha: sessao nao gravada', e.message)));
     s.ev.on('messages.upsert', fila(async ({ messages }) => { for (const m of messages) await ao.chega(m); }));
-    s.ev.on('messages.update', fila(l => { for (const { key, update } of l) if (update.status === 0) esperando.get(key?.id)?.(String(update.messageStubParameters?.[0] || 'sem codigo')); }));
+    s.ev.on('messages.update', fila(async l => { for (const { key, update } of l) { for (const u of update.pollUpdates || []) { const v = votoDe(u); if (v) await ao.chega(v); } if (update.status === 0) esperando.get(key?.id)?.(String(update.messageStubParameters?.[0] || 'sem codigo')); } }));
     s.ev.on('connection.update', fila(async u => {
       if (u.reachoutTimeLock?.isActive) ao.restrito(+(u.reachoutTimeLock.timeEnforcementEnds || 0));
       if (u.qr) await muda('qr', { qr: u.qr });
@@ -86,6 +92,7 @@ function criarEnvio({ linha, conteudo, espera = ms => new Promise(f => setTimeou
 
 /* Imagem que a equipe cadastrou na tela, ou a localizacao da academia. */
 const criarConteudo = db => async a => {
+  if (a.tipo === 'enquete') return { poll: { name: ENQUETE.nome, values: ENQUETE.opcoes, selectableCount: 1 } };
   if (a.tipo === 'local') return a.link ? a.link : { location: { degreesLatitude: a.lat, degreesLongitude: a.lng, name: '3REX Training Club', address: a.endereco || '' } };
   const d = (await db.doc('atendimentoImagens/' + a.id).get()).data(), m = /^data:(image\/jpeg);base64,(.+)$/.exec(d?.img || ''); if (!m) throw new Error('imagem nao encontrada: ' + a.id);
   return { image: Buffer.from(m[2], 'base64'), mimetype: m[1], ...(d.w && d.h ? { width: d.w, height: d.h } : {}), ...(d.mini ? { jpegThumbnail: d.mini } : {}) };
@@ -117,7 +124,7 @@ function criar({ db, at, linha, envio, ler = null, ouve = null, agora = Date.now
     const tel = soTel(chat) || soTel(k.remoteJidAlt) || await linha.telefone(chat).catch(() => '');
     const conv = tel || chat.replace('@', '_'), som = somDe(m.message);
     if (som && ouve && Number(som.seconds || 0) <= 180 && await at.podeOuvir(conv)) try { const f = await ouve(await linha.baixa(m)); if (f) { t = txt(f, 2000); audio = true; } } catch (e) { log('audio:', String(e.message).slice(0, 200)); }
-    const x = { conv, chat, tel, id: k.id, txt: t, ...(audio ? { audio } : {}), nome: k.fromMe ? '' : txt(m.pushName, 80), de: k.fromMe ? 'equipe' : 'cliente' };
+    const x = { conv, chat, tel, id: k.id, txt: t, ...(audio ? { audio } : {}), ...(m.voto ? { voto: true } : {}), nome: k.fromMe ? '' : txt(m.pushName, 80), de: k.fromMe ? 'equipe' : 'cliente' };
     if (!k.fromMe) envio.chegou(chat, k);
     const responde = await at.guardar(x); if (k.fromMe) await at.aprender(x).catch(e => log('aprender:', String(e.message).slice(0, 200)));
     return responde ? x : null;
@@ -146,7 +153,7 @@ function criar({ db, at, linha, envio, ler = null, ouve = null, agora = Date.now
   }
   return { mudou, bater, pedido, mensagem, chega, retomar, testar, lerFoto };
 }
-module.exports = { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe };
+module.exports = { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe };
 
 /* Diario em arquivo, com no maximo 2 MB, sem o conteudo das conversas. */
 function diario(arq) {
