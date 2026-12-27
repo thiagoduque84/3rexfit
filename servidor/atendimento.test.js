@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http');
-const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, colher, esconde, duvida, querMatricula, textoPlano, textoTreino, semNome, semConvite } = require('./atendimento');
+const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, lerNome, colher, esconde, duvida, querMatricula, textoPlano, textoTreino, semNome, semConvite } = require('./atendimento');
 function banco(ini) {
   const D = structuredClone(ini); const mg = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? mg(a[k] || {}, b[k]) : b[k]; return a; };
   const semU = o => { if (o && typeof o === 'object') for (const k in o) { assert.notStrictEqual(o[k], undefined, 'campo vazio: ' + k); semU(o[k]); } }, snap = p => ({ id: p.split('/').pop(), exists: !!D[p], data: () => D[p] && structuredClone(D[p]) });
@@ -83,7 +83,7 @@ test('equipe ja chamada: nao repete o aviso, soma o motivo; menor de idade conti
   const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); await diz(y, 'm2', 'tenho 15'); const n = y.env.length; await diz(y, 'm3', 'quais os horários?'); assert.equal(y.env.length, n); assert.equal(y.ia.length, 0);
 });
 test('falha passageira da IA: tenta de novo antes de chamar a equipe', async () => {
-  let n = 0; const x = monta({ usa: () => { if (!n++) throw new Error('caiu'); return OK; } }); assert.equal(await diz(x, 'm1', 'tem estacionamento?'), OK.resposta); assert.equal(n, 2); assert.equal(x.conv().st, 'ia');
+  let n = 0; const x = monta({ usa: () => { if (!n++) throw new Error('caiu'); return OK; } }); assert.equal(await diz(x, 'm1', 'tem estacionamento?'), OK.resposta + '\n\nE como posso te chamar?'); assert.equal(n, 2); assert.equal(x.conv().st, 'ia');
 });
 test('interessado vira oportunidade uma vez; aluno nao vira', async () => {
   const r = { ...OK, interessado: true }, x = monta({ r }); await x.at.guardar(msg('m1')); await x.at.responder(T, 'm1'); await x.at.guardar(msg('m2')); await x.at.responder(T, 'm2');
@@ -230,7 +230,7 @@ test('idade: pergunta antes da IA, e so o maior de 18 chega nela', async () => {
   for (const [t, r] of [['sim', 'adulto'], ['Sim, mas não sei o preço', 'adulto'], ['não', 'menor'], ['tenho 17', 'menor'], ['16', 'menor'], ['não, tenho 20', 'adulto'], ['sou menor', 'menor'], ['tenho não', 'menor'], ['tenho', 'adulto'], ['quanto custa', '']]) assert.equal(lerIdade(t), r, t); assert.equal(seDiz('tenho 10 anos de treino'), ''); assert.equal(seDiz('minha filha tem 12 anos'), '');
   const x = monta({ adulto: false }); assert.match(await diz(x, 'm1', 'Quanto custa o cross?'), /assistente virtual[^]*18 anos ou mais/); assert.equal(x.ia.length, 0); assert.match(await diz(x, 'm2', 'oxe'), /não entendi/); assert.match(await diz(x, 'm3', 'sim'), /1\.189,90/); assert.equal(x.ia.length, 1); assert.match(x.ia[0].estado, /acabou de confirmar/); assert.equal(x.conv().adulto, true);
   await diz(x, 'm4', 'e o horário?'); assert.doesNotMatch(x.ia[1].estado, /confirmar/); assert.match(await diz(x, 'm5', 'é que eu tenho 15 anos'), /equipe/); assert.equal(x.ia.length, 2); assert.equal(x.conv().menor, true); x.t += 20 * 3600e3; assert.equal(await diz(x, 'm6', 'oi?'), ''); assert.deepEqual([x.conv().st, x.conv().espera, x.ia.length], ['equipe', true, 2]);
-  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.match(await diz(y, 'm2', 'sim'), /já é aluno da 3REX ou quer conhecer/); await diz(y, 'm2b', 'menu'); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
+  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.equal(await diz(y, 'm2', 'sim'), 'Certo! Como posso te chamar?'); assert.equal(await diz(y, 'm2a', 'Ana Paula'), 'Prazer, Ana! Você já é aluno da 3REX ou quer conhecer a academia?'); assert.equal(y.conv().chamar, 'Ana Paula'); await diz(y, 'm2b', 'menu'); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
   const z = monta({ adulto: false }); await diz(z, 'm1', 'oi'); assert.match(await diz(z, 'm2', 'não'), /avisar/); assert.equal(z.conv().motivo, 'Menor de 18 anos'); assert.equal(z.ia.length, 0); const w = monta({ adulto: false }); for (const i of [1, 2, 3]) await diz(w, 'm' + i, 'bla'); assert.equal(w.conv().st, 'equipe'); assert.equal(w.ia.length, 0);
 });
 test('idade pelo cadastro: aluno maior nao e perguntado; menor vai direto para a equipe', async () => {
@@ -262,13 +262,32 @@ test('so responde o que perguntaram: tira convite do fim, menos de quem tocou no
   for (const [r, t, a] of [['Aceitamos sim! Me conta, qual modalidade você quer?', 'quais os horários?', ''], ['Temos! Quer marcar uma aula experimental?', 'sim', 'dá pra experimentar?'], ['Quer fazer uma aula experimental?', 'oi moça', ''], ['Abre às 5:00. Tem estacionamento também.', 'que horas abre?', '']]) assert.equal(s(r, t, a), r);
   assert.equal(s('Aceitamos o Basic+. Quer fazer uma aula experimental?', 'e com wellhub?', 'quero experimentar'), 'Aceitamos o Basic+.');
 });
+test('idade escrita: numero, por extenso, ano ou data; na duvida, pergunta de novo', () => {
+  const D = '2026-12-27';
+  for (const [r, l] of [['adulto', ['32', '32 anos', 'tenho 32', 'Tenho 32 anos, quanto custa?', 'trinta e dois', 'tenho trinta e dois anos', 'vinte', 'dezoito', '18', 'sim, 45', '05/03/1990', '5/3/90', 'nasci em 1990', '1990', 'sou de 90', '5 de março de 1990', '27/12/2008', 'vou fazer 19', 'sou de maior', 'maior de 18', 'sou adulto', 'tenho mais de 18', 'Tenho 18 anos ou mais', '32 e vc?']],
+    ['menor', ['15', 'quinze', 'tenho dezesseis anos', '17 anos', 'sim, tenho 17', '28/12/2008', '2012', 'nasci em 2011', 'vou fazer 18', 'faço 18 mês que vem', 'não tenho 18', 'ainda não', 'tenho 9 anos', 'Sou menor de 18 anos']],
+    ['', ['2008', 'tenho 2 filhos', 'tenho um filho de 10', 'meu filho tem 15 anos', 'tenho medo', 'não entendi', 'não sei', 'quanto custa', '200', '18:30', 'R$ 120', 'sou aluno', 'treino há 5 anos', 'oxe', 'qual o menor preço?', '32/50/1990']]]) for (const t of l) assert.equal(lerIdade(t, D), r, t);
+  for (const t of ['tenho 10 anos de treino', 'estou com 6 anos parado', 'fiz 12 anos de muay thai', '05/03/2015', 'tenho 32']) assert.equal(seDiz(t, D), '', t); assert.equal(seDiz('nasci em 2011', D), 'menor'); assert.equal(seDiz('tenho quinze anos', D), 'menor');
+});
+test('le o nome so quando e nome', () => {
+  for (const [t, r] of [['Ana', 'Ana'], ['ana paula', 'ana paula'], ['Me chamo Carlos, quanto custa?', 'Carlos'], ['sou o João', 'João'], ['oi, sou a Maria Clara', 'Maria Clara'], ['Pode me chamar de Bia', 'Bia'], ['aqui é o Pedro da Silva', 'Pedro da Silva'], ['Joana, quanto custa?', 'Joana'], ['João e quero saber o preço', '']]) assert.equal(lerNome(t, true, 'Joana'), r, t);
+  for (const t of ['sim', 'quanto custa?', 'não quero dizer', 'pra que?', 'Legal, quanto custa?', 'musculação', 'sou aluno', 'sou a mãe da Ana', 'obrigado', 'ok', '27 99999-0000', 'kkkk']) assert.equal(lerNome(t, true, 'Joana'), '', t);
+  assert.equal(lerNome('Ana', false), ''); assert.equal(lerNome('meu nome é Ana', false), 'Ana');
+});
+test('pergunta o nome uma vez, responde a duvida antes e nao manda o nome para a IA', async () => {
+  const x = monta({ r: { ...OK, resposta: 'Temos sim, [nome].' } }); assert.equal(await diz(x, 'm1', 'tem estacionamento?'), 'Temos sim.\n\nE como posso te chamar?'); assert.equal(await diz(x, 'm2', 'Carlos Souza'), 'Prazer, Carlos! Se surgir outra dúvida, é só mandar por aqui.'); assert.equal(x.ia.length, 1);
+  assert.equal(await diz(x, 'm3', 'aqui o Carlos de novo, tem chuveiro?'), 'Temos sim, Carlos.'); assert.doesNotMatch(JSON.stringify(x.ia), /Carlos|Souza/); assert.match(x.ia[1].estado, /nome dela é conhecido/); assert.match(await diz(x, 'm4', 'oi'), /^Oi, Carlos!/);
+  const y = monta(); await diz(y, 'm1', 'tem estacionamento?'); assert.equal(await diz(y, 'm2', 'e chuveiro?'), OK.resposta); assert.equal(y.conv().chamar, undefined); // nao disse: segue sem insistir
+  const z = monta({ extra: ALUNO() }); assert.doesNotMatch(await diz(z, 'm1', 'tem estacionamento?'), /te chamar/); const w = monta(); assert.doesNotMatch(await diz(w, 'm1', 'obrigado'), /te chamar/);
+  const v = monta({ adulto: false }); await diz(v, 'm1', 'tem chuveiro?'); assert.match(await diz(v, 'm2', 'trinta e dois'), /1\.189,90\.\n\nE como posso te chamar\?$/); assert.equal(v.conv().adulto, true);
+});
 test('nome dela: resposta curta, sem a IA', async () => {
-  const x = monta(); for (const [i, t] of ['qual seu nome mesmo?', 'Quem é você?', 'como vc se chama?'].entries()) assert.equal(await diz(x, 'm' + i, t), 'Eu sou a Duda, assistente virtual da 3REX Training Club 😊'); assert.equal(x.ia.length, 0);
+  const x = monta(); for (const [i, t] of ['qual seu nome mesmo?', 'Quem é você?', 'como vc se chama?'].entries()) assert.equal(await diz(x, 'm' + i, t), 'Eu sou a Duda, assistente virtual da 3REX Training Club 😊' + (i ? '' : '\n\nE como posso te chamar?')); assert.equal(x.ia.length, 0);
 });
 test('oi horas depois: so cumprimento, sem repetir a localizacao', async () => {
   const L = { ...OK, resposta: 'Rua B, 2. Vou te mandar a localização certinha.', anexos: ['local'] }, x = monta({ r: L, extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua B, 2', ponto: '-20.15, -40.18' } } });
   const manda = async (id, t) => { const n = (x.anx || []).length, r = await diz(x, id, t); return [r, (x.anx || []).length - n]; };
-  assert.deepEqual(await manda('m1', 'qual o endereço?'), [L.resposta, 1]);
+  assert.deepEqual(await manda('m1', 'qual o endereço?'), [L.resposta + '\n\nE como posso te chamar?', 1]);
   x.db.D['conversas/' + T].msgs.forEach(m => { m.em -= 5 * 3600e3; }); const n = x.ia.length; assert.deepEqual(await manda('m2', 'Oi'), ['Oi! Tudo bem? Como posso te ajudar?', 0]); assert.equal(x.ia.length, n);
   for (const [i, t] of ['Pq me mandou a localização?', 'por quê?', 'obrigado', 'qual o valor?', 'não pedi a localização', 'por que a localização?'].entries()) assert.deepEqual(await manda('n' + i, t), ['Rua B, 2.', 0], t);
   for (const [i, t] of ['me manda a localização de novo', 'onde fica mesmo?', 'vc não mandou a localização', 'como chego aí?'].entries()) assert.equal((await manda('s' + i, t))[1], 1, t);
