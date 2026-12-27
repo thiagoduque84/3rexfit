@@ -27,6 +27,6 @@ if [[ "$R" == *infinitepay* ]]; then
       --trigger-http --allow-unauthenticated --memory 256Mi --timeout 120s --min-instances 0 --max-instances 3 --quiet >/dev/null </dev/null || PARA
   fi
   bash "$D/servidor/regras.sh" </dev/null || PARA
-  echo; echo "PRONTO! Os pagamentos online estao ligados: diaria do HYROX e mensalidades."; else
+  echo; echo "PRONTO! Os pagamentos online estao ligados: diaria do HYROX, diaria da musculacao e mensalidades."; else
   echo; echo "A InfinitePay ainda nao aceitou. Confira a InfiniteTag e se 'Habilitar checkout integrado' esta ligado no app. Mande esta tela para o Claude:"; echo "$R"
   gcloud logging read "resource.labels.service_name=\"pagamento\" AND textPayload:\"pagamento erro\"" --project "$PROJ" --limit 3 --freshness 10m --format='value(textPayload)' </dev/null 2>/dev/null | cut -c1-300 || true; exit 1; fi
