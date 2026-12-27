@@ -45,7 +45,7 @@ function contexto({ cfg, planos, mods, aulas }) {
   const P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([id, p]) => ({ ...p, _id: id })).map(p =>
     `- ${p.nome} [plano ${p._id}]: ${brl(p.valor)} (${p.periodo || 'Mensal'}). Inclui: ${(p.mods || []).map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') || 'não informado'}.`).sort(ord);
   const A = Object.values(aulas).map(a => `- ${nome(a.mod)}: ${(a.dias || []).map(Number).sort().map(d => DIAS[d]).join(', ')}, ${a.hora}${a.fim ? ' às ' + a.fim : ''}${a.prof ? ', com ' + a.prof : ''}`).sort(ord);
-  return `Seu nome: ${linha(cfg.nome, 40) || 'Rexa'}, assistente virtual da 3REX Training Club.
+  return `Seu nome: ${linha(cfg.nome, 40) || 'Duda'}, assistente virtual da 3REX Training Club.
 <planos>\n${P.join('\n') || 'Nenhum plano liberado para informar. Se perguntarem preço, passe para a equipe.'}\n</planos>
 <horarios>\n${A.join('\n') || 'Horários não informados.'}\n</horarios>
 <aula_experimental>
@@ -187,7 +187,7 @@ function lerIdade(t) {
 const OPCOES = '*1* Horários\n*2* Planos\n*3* Matrícula\n*4* Aula experimental\n*5* Endereço\n*6* Falar com a equipe';
 const MENU = `Claro! É só mandar o número, ou escrever a sua dúvida:\n\n${OPCOES}`;
 /* o nome da assistente fica na tela do sistema */
-const apresenta = (cfg, hora) => `${saudacao(hora)}! Tudo bem? Eu sou ${linha(cfg.nome, 40) || 'Rexa'}, assistente virtual da 3REX Training Club 😊`;
+const apresenta = (cfg, hora) => `${saudacao(hora)}! Tudo bem? Eu sou ${linha(cfg.nome, 40) || 'Duda'}, assistente virtual da 3REX Training Club 😊`;
 const saudacao = h => h >= '05:00' && h < '12:00' ? 'Bom dia' : h >= '12:00' && h < '18:00' ? 'Boa tarde' : 'Boa noite';
 const OI = /^(?:(?:oi+|ola+|opa|e ai|eai|hey|bom dia|boa tarde|boa noite|tudo bem|tudo bom|td bem|menu|inicio)[ ?]*)+$/;
 function rapida(t, msgs, { cfg, planos, mods, aulas }, agora, hora) {

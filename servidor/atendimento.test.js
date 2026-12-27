@@ -124,7 +124,7 @@ test('colhe dados soltos e esconde dados pessoais da IA', () => {
   assert.equal(esconde('sou 529.982.247-25, ana@x.com, 05/03/1990, (27) 99999-0000'), 'sou [número], [e-mail], [data], [número]'); assert.equal(esconde('R$ 189,90 às 18:30 dia 28/12'), 'R$ 189,90 às 18:30 dia 28/12');
 });
 test('menu de 1 a 6 responde sem a IA; numero solto fora do menu vai para a IA', async () => {
-  const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua A, 1', funciona: 'seg a sex, 5h às 22h' } } }); assert.match(await diz(x, 'm1', 'Oi, boa tarde!'), /^Boa tarde! Tudo bem\? Eu sou Rexa, assistente virtual[^*]*$/); assert.match(await diz(x, 'm1b', 'menu'), /\*6\*/);
+  const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua A, 1', funciona: 'seg a sex, 5h às 22h' } } }); assert.match(await diz(x, 'm1', 'Oi, boa tarde!'), /^Boa tarde! Tudo bem\? Eu sou Duda, assistente virtual[^*]*$/); assert.match(await diz(x, 'm1b', 'menu'), /\*6\*/);
   assert.match(await diz(x, 'm2', '1'), /5h às 22h[^]*\*Cross\*\nseg, qua: 18:30-19:20/); const p = await diz(x, 'm3', '2'); assert.match(p, /Cross 3x\*: R\$ 1\.189,90/); assert.doesNotMatch(p, /secreto/); assert.match(await diz(x, 'm4', '5'), /Rua A, 1/); assert.match(await diz(x, 'm5', '4'), /HYROX.*R\$ 20,00/); assert.equal(x.ia.length, 0);
   await diz(x, 'm6', '3'); assert.equal(x.ia.length, 1); await diz(x, 'm7', 'oi'); assert.equal(x.ia.length, 2); await diz(x, 'm8', 'menu'); assert.match(await diz(x, 'm9', '6'), /equipe/); assert.equal(x.conv().st, 'equipe'); assert.equal(x.ia.length, 2);
 });
