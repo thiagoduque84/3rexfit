@@ -75,10 +75,11 @@ public class Servico extends Service {
         File app = prepara(); fase = "";
         File lib = new File(getApplicationInfo().nativeLibraryDir), diario = new File(getFilesDir(), DIARIO);
         if (diario.length() > 1_000_000) diario.renameTo(new File(getFilesDir(), DIARIO + ".antigo"));
-        ProcessBuilder b = new ProcessBuilder(new File(lib, "libduda_node.so").getPath(), "--env-file=" + Chaves.env(this).getPath(), "ensaio.js");
+        // --use-bundled-ca: a lista de certificados vem no proprio Node. A do Termux nao existe aqui, e a do Android usa nomes que o OpenSSL novo nao acha.
+        ProcessBuilder b = new ProcessBuilder(new File(lib, "libduda_node.so").getPath(), "--use-bundled-ca", "--dns-result-order=ipv4first", "--env-file=" + Chaves.env(this).getPath(), "ensaio.js");
         Map<String, String> e = b.environment();
         e.put("LD_LIBRARY_PATH", lib.getPath()); e.put("HOME", getFilesDir().getPath()); e.put("TMPDIR", getCacheDir().getPath());
-        e.put("SSL_CERT_DIR", "/system/etc/security/cacerts"); e.put("OPENSSL_CONF", "/dev/null");
+        e.put("OPENSSL_CONF", "/dev/null");
         e.put("GOOGLE_APPLICATION_CREDENTIALS", Chaves.conta(this).getPath());
         e.put("DUDA_ESTADO", new File(getFilesDir(), ESTADO).getPath());
         b.directory(app).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(diario));

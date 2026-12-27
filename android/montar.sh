@@ -4,7 +4,7 @@
 # A assinatura fica fora do repositorio. Com outra assinatura, o Android nao aceita atualizar por cima.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"; W="$(mkdir -p "$1" && cd "$1" && pwd)"; JKS="$(realpath "$2")"; ABIS="${3:-aarch64}"; export DUDA_SENHA
-VERSAO=1; BAILEYS=7.3.0; API=35; BT=35.0.0; T=https://packages.termux.dev/apt/termux-main
+VERSAO=2; BAILEYS=7.3.0; API=35; BT=35.0.0; T=https://packages.termux.dev/apt/termux-main
 export ANDROID_HOME="$W/sdk"; F="$ANDROID_HOME/build-tools/$BT"; J="$ANDROID_HOME/platforms/android-$API/android.jar"
 if [ ! -f "$J" ] || [ ! -x "$F/d8" ]; then
   curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-9862592_latest.zip -o "$W/ferr.zip"; rm -rf "$W/ferr"; unzip -q "$W/ferr.zip" -d "$W/ferr"
