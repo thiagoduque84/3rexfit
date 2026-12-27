@@ -737,9 +737,10 @@ const fail=e=>{console.error(e);toast(e?.code==='quota_exceeded'?'Banco de dados
 const sorted=(o,f='nome')=>Object.entries(o).sort((a,b)=>String(a[1][f]??'').localeCompare(String(b[1][f]??''),'pt-BR'));
 const opts=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(t)}</option>`).join('');
 const cancOk=k=>!!(k?.cancelado&&k.cancelado.data<=today());
+/* diária comprada na página de agendamento (k.diaria): vale só no dia da aula, sem carência nem bloqueio */
 const CAR=1,BLQ=15; // dias de carência depois do vencimento e dias bloqueado (vermelho) antes de ficar inativo
-const kAct=k=>!cancOk(k)&&today()<=addD(k.fim,CAR);
-const kBlq=k=>!cancOk(k)&&today()>addD(k.fim,CAR)&&today()<=addD(k.fim,CAR+BLQ);
+const kAct=k=>!cancOk(k)&&(k.diaria?k.inicio<=today()&&today()<=k.fim:today()<=addD(k.fim,CAR));
+const kBlq=k=>!cancOk(k)&&!k.diaria&&today()>addD(k.fim,CAR)&&today()<=addD(k.fim,CAR+BLQ);
 const ativo=c=>(c._ks||[]).some(kAct);
 function cStat(c){const ks=c._ks||[];if(ks.some(k=>kAct(k)&&suspHoje(k))&&!ks.some(k=>kAct(k)&&!suspHoje(k)))return 'susp';if(ks.some(kAct))return 'ativo';if(parc(c))return dParc(c)?'ativo':'agd';if(ks.some(kBlq))return 'venc';return 'inat'}
 /* Wellhub e TotalPass entram como diária: vale no dia do check-in (ou da aula reservada para hoje) e acaba à meia-noite */
@@ -747,7 +748,7 @@ const dParc=c=>{const p=x=>x.cid===c._id,h=today();return !!(c._id&&parc(c)&&(Ob
 const DOT={ativo:['#1fa34a','Ativo'],venc:['#e5287f','Vencido (bloqueado)'],susp:['#f0a500','Suspenso'],agd:['#5b7fb5','Wellhub/TotalPass sem check-in hoje'],inat:['#9aa0a6','Inativo']};
 const dot=c=>{const[s,l]=DOT[cStat(c)];return `<i class="dot" style="background:${s}" title="${l}" aria-label="${l}"></i>`};
 function kList(r){const m={...(r.contratos||{})};if(r.contrato&&r.contrato.venda&&!m[r.contrato.venda])m[r.contrato.venda]=r.contrato;return Object.entries(m).map(([id,k])=>{const oi=k.anterior?.k?.inicio;return {...k,inicio:oi&&oi<k.inicio?oi:k.inicio,venda:id}})}
-function prim(ks){const a=ks.filter(kAct).sort((x,y)=>y.fim.localeCompare(x.fim));return a[0]||ks.slice().sort((x,y)=>(y.fim||'').localeCompare(x.fim||''))[0]||null}
+function prim(ks){const a=ks.filter(kAct).sort((x,y)=>y.fim.localeCompare(x.fim));return a[0]||ks.slice().sort((x,y)=>!!x.diaria-!!y.diaria||(y.fim||'').localeCompare(x.fim||''))[0]||null}
 function deco(r,id){const ks=kList(r);return {...r,_id:id,_raw:r,_ks:ks,contrato:prim(ks)}}
 const planosAtivos=c=>(c._ks||[]).filter(kAct).map(k=>k.plano).join(' + ');
 async function storeK(cid,fn){const r=S.cli[cid]?._raw;if(!r)return;const m={};kList(r).forEach(({venda,...x})=>m[venda]=x);fn(m);const{contrato,...rest}=r;await db.doc('clientes/'+cid).set({...rest,contratos:m})}
@@ -761,7 +762,9 @@ function kChains(l){const byId={};l.forEach(v=>byId[v._id]=v);const hid=new Set(
 const kTag=v=>{const[a,b]=kStat(v);return `<span class="tag ${b}">${esc(a)}</span>`};
 const inic=n=>String(n||'?').trim().split(/\s+/).filter(Boolean).map((w,i,a)=>i===0||i===a.length-1?w[0]:'').join('').toUpperCase();
 const wa=(tel,txt)=>{const t=dig(tel);return 'https://wa.me/'+(t.length>=10?'55'+t:'')+'?text='+encodeURIComponent(txt)};
+const diaFut=c=>(c._ks||[]).filter(k=>k.diaria&&!k.cancelado&&k.inicio>today()).sort((a,b)=>a.inicio.localeCompare(b.inicio))[0];
 function sit(c){
+  if(c.contrato?.diaria&&ativo(c))return '<span class="tag ok">Diária · vale hoje</span>';if(!ativo(c)&&cStat(c)==='inat'&&diaFut(c))return `<span class="tag pe">Diária em ${fd(diaFut(c).inicio)}</span>`;
   if(cancOk(c.contrato))return `<span class="tag at">Contrato cancelado</span>`;
   {const s=suspHoje(c.contrato);if(s)return `<span class="tag pe">Suspenso até ${fd(s.fim)}</span>`}
   if(ativo(c)&&c.contrato.fim<today())return `<span class="tag pe">Venceu ${fd(c.contrato.fim)} · renovar hoje</span>`;
@@ -2213,7 +2216,7 @@ function rostoBox(c){const R=CP.ros,ok=R?.aut&&fCods(R).length,nao=R&&!R.aut,pa=
 const DIARIA=20;
 const LST={novo:['Novo','ld'],agendada:['Experimental agendada','xp'],compareceu:['Compareceu','ok'],faltou:['Faltou','at'],matriculado:['Matriculado','pr'],perdido:['Perdido','']};
 function leadAulas(l){return Object.entries(l.aulas||{}).map(([id,x])=>({id,...x})).sort((a,b)=>(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||'')))}
-function leadStat(l){if(l.cid&&S.cli[l.cid])return 'matriculado';if(l.perdido)return 'perdido';const a=leadAulas(l).filter(x=>!x.cancel);if(!a.length)return 'novo';
+function leadStat(l){if(l.cid&&S.cli[l.cid]&&(!l.diaria||(S.cli[l.cid]._ks||[]).some(k=>!k.diaria&&k.inicio>=l.criado)))return 'matriculado';if(l.perdido)return 'perdido';const a=leadAulas(l).filter(x=>!x.cancel);if(!a.length)return 'novo';
   const u=a[a.length-1];if(u.pres)return 'compareceu';const au=S.aul[u.aula];const fim=u.hora&&S.mod[au?.mod]&&isM(au?.mod)?u.hora:(au?.fim||au?.hora||'23:59');
   if(u.data>today()||(u.data===today()&&fim>=now()))return 'agendada';return a.some(x=>x.pres)?'compareceu':'faltou'}
 const lTag=l=>{const s=leadStat(l),[t,c]=LST[s];return `<span class="tag ${c}">${t}</span>`};
@@ -2226,13 +2229,16 @@ const expVe=(mod,x)=>isM(mod)||+x.valor>0;
 function slotsDe(aid,d){const a=S.aul[aid];if(!a)return[];if(a.mod!=='musc')return d>today()||a.hora>now()?[a.hora]:[];const mn=s=>{const[h,m]=String(s).split(':');return +h*60+ +m},f=mn(a.fim||a.hora),o=[];
   for(let m=mn(a.hora);m<=f-30;m+=30){const s=p2(Math.floor(m/60))+':'+p2(m%60);if(d>today()||s>now())o.push(s)}return o}
 async function salvaExp(lid,data,aid,hora,extra){const a=S.aul[aid],ag=nid(),l=S.lea[lid];
-  await putItems('agenda/'+data,{[ag]:{aula:aid,lid,nome:l.nome,exp:true,hora:isM(a.mod)?hora:'',serie:extra.serie||'',valor:extra.valor??0,...(extra.pago?{pago:true}:{}),via:extra.via||'recepção'}});
-  await db.doc('leads/'+lid).update({aulas:{[ag]:{data,aula:aid,mod:a.mod,hora:isM(a.mod)?hora:a.hora,serie:extra.serie||'',valor:extra.valor??0,...(extra.pago?{pago:true}:{})}},perdido:false});return ag}
+  const dk=extra.pago&&l.diaria&&l.cid&&S.cli[l.cid]?._raw?.contratos?.[l.pagoExp?.id];
+  await putItems('agenda/'+data,{[ag]:{aula:aid,lid,...(dk?{cid:l.cid}:{}),nome:l.nome,exp:true,hora:isM(a.mod)?hora:'',serie:extra.serie||'',valor:extra.valor??0,...(extra.pago?{pago:true}:{}),via:extra.via||'recepção'}});
+  await db.doc('leads/'+lid).update({aulas:{[ag]:{data,aula:aid,mod:a.mod,hora:isM(a.mod)?hora:a.hora,serie:extra.serie||'',valor:extra.valor??0,...(extra.pago?{pago:true}:{})}},perdido:false});if(dk)await db.doc('clientes/'+l.cid).update({contratos:{[l.pagoExp.id]:{inicio:data,fim:data}}});return ag}
+/* presença marcada no app ou na recepção também aparece na oportunidade */
+function leadPres(){if(window.HOST?.mode!=='sistema')return;Object.values(S.wk).forEach(l=>Object.entries(l||{}).forEach(([id,x])=>{const a=x.lid&&x.cid&&x.pres&&S.lea[x.lid]?.aulas?.[id];if(a&&!a.pres){a.pres=x.pres;db.doc('leads/'+x.lid).update({aulas:{[id]:{pres:x.pres}}}).catch(()=>{})}}))}
 let BK=null;
 function bkSub(){if(BK)BK.u.forEach(f=>f());BK={u:[],ag:{},mod:'',d:'',aid:'',h:'',serie:'',done:null,keep:BK?.keep||{}};bkPagIni();
   if(window.HOST?.mode!=='agendar')for(let i=0;i<8;i++){const d=addD(today(),i);BK.u.push(subMap('agenda/'+d,l=>{if(BK){BK.ag[d]=l;fill()}}))}}
-function bkFormSave(){if(!BK||!$('bk_nome'))return;BK.keep={...BK.keep,nome:$('bk_nome').value,tel:$('bk_tel').value,...($('bk_email')?{email:$('bk_email').value,obj:$('bk_obj').value}:{}),ok:$('bk_lg').checked}}
-/* pagamento da diária (InfinitePay): só na página pública e só quando o servidor de pagamento está ligado */
+function bkFormSave(){if(!BK||!$('bk_nome'))return;BK.keep={...BK.keep,nome:$('bk_nome').value,tel:$('bk_tel').value,...($('bk_email')?{email:$('bk_email').value,obj:$('bk_obj').value}:{}),...($('bk_cpf')?{cpf:$('bk_cpf').value,nasc:$('bk_nasc').value,sexo:$('bk_sex').value}:{}),ok:$('bk_lg').checked}}
+/* pagamento da diária (InfinitePay): na página pública, o HYROX só libera o dia e o horário depois de pago */
 const PGU='https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento';
 const bkPub=()=>window.HOST?.mode==='agendar';
 async function pgPost(a,b,lg){const tk=lg?await HOST.auth.currentUser?.getIdToken():'';const r=await fetch(PGU+'?a='+a,{method:'POST',headers:{'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{})},body:JSON.stringify(b),signal:AbortSignal.timeout(25000)}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.erro||'Não deu certo agora. Tente de novo.'),{pg:true,http:r.status});return j}
@@ -2252,12 +2258,13 @@ const pgLoc=v=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('3re
 let PGV=null;
 function bkPagIni(){if(!bkPub()){BK.srv=false;return}const B=BK;
   if(PGV===null){const q=new URLSearchParams(location.search);PGV=q.get('order_nsu')?{order_nsu:q.get('order_nsu'),transaction_nsu:q.get('transaction_nsu')||'',slug:q.get('slug')||''}:false;if(PGV)history.replaceState(null,'',location.pathname+location.hash)}
-  fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{B.srv=j.ligado===true},()=>{B.srv=false}).then(()=>BK===B&&fill());
+  bkSrv(B);
   const g=pgLoc(),id=PGV?.order_nsu||(g&&Date.now()-g.t<3*864e5?g.id:'');if(id){B.ped={id,st:'conferindo'};B.pgOk=true;bkConfere(B,PGV?8:1)}}
+const bkSrv=B=>fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{B.srv=j.ligado===true},()=>{B.srv=false}).then(()=>BK===B&&fill());
 async function bkConfere(B,n){const id=B.ped.id;for(let i=0;i<n;i++){if(i)await new Promise(f=>setTimeout(f,3000));if(BK!==B)return;
     try{const s=PGV&&PGV.order_nsu===id?await pgPost('conferir',PGV):await pgPost('estado',{id});
       if(s.st==='agendado'){pgLoc(null);B.ped=null;B.pgOk=false;break}
-      if(s.st==='pago'){pgLoc({id,t:Date.now()});B.ped={id,st:'pago'};bkFormSave();B.keep={...B.keep,nome:B.keep.nome||s.nome,tel:B.keep.tel||s.tel,ok:true};break}}
+      if(s.st==='pago'){pgLoc({id,t:Date.now()});B.ped={id,st:'pago',cad:s.cad===true};bkFormSave();B.keep={...B.keep,nome:B.keep.nome||s.nome,tel:B.keep.tel||s.tel,ok:true};break}}
     catch(e){if(e.http===404){pgLoc(null);B.ped=null;break}}
     if(B.ped)B.ped.st=i<n-1?'conferindo':'aguardando'}
   if(BK===B)fill()}
@@ -2345,10 +2352,10 @@ async function relCalc(id,f){const t=today(),C=Object.entries(S.cli);
     const l=C.filter(([i,c])=>cStat(c)==='ativo'&&(!c.origem||c.origem==='Particular')&&!foi.has(i)).sort((a,b)=>String(a[1].nome).localeCompare(b[1].nome,'pt-BR'));
     return {kpi:[['Sem treinar há '+n+'+ dias',l.length],['Alunos ativos',C.filter(([,c])=>cStat(c)==='ativo').length]],nota:'Considera os check-ins registrados no 3REX FIT.',cols:['Cliente','Plano','Telefone',''],
       rows:l.map(([i,c])=>row([{t:c.nome,h:cl(i,c.nome)},planosAtivos(c),ftel(c.telefone),{t:'',h:wl(c.telefone,'Oi, '+pn(c.nome)+'! Sentimos sua falta aqui na 3REX. Bora voltar a treinar? 💪')}]))}}
-  if(id==='vencer'){const n=+(f.prox||7),lim=addD(t,n),l=[];C.forEach(([i,c])=>(c._ks||[]).filter(k=>kAct(k)&&!k.cancelado&&k.fim>=t&&k.fim<=lim).forEach(k=>{if(!(c._ks||[]).some(k2=>k2!==k&&k2.planoId===k.planoId&&k2.fim>k.fim))l.push([i,c,k])}));l.sort((a,b)=>a[2].fim.localeCompare(b[2].fim));
+  if(id==='vencer'){const n=+(f.prox||7),lim=addD(t,n),l=[];C.forEach(([i,c])=>(c._ks||[]).filter(k=>kAct(k)&&!k.cancelado&&!k.diaria&&k.fim>=t&&k.fim<=lim).forEach(k=>{if(!(c._ks||[]).some(k2=>k2!==k&&k2.planoId===k.planoId&&k2.fim>k.fim))l.push([i,c,k])}));l.sort((a,b)=>a[2].fim.localeCompare(b[2].fim));
     return {kpi:[['Vencem em até '+n+' dias',l.length],['Valor a renovar',brl(l.reduce((s,[,,k])=>s+(+(k.preco??S.pla[k.planoId]?.valor??k.valor)||0),0))]],cols:['Vencimento','Cliente','Plano','Faltam','Telefone',''],
       rows:l.map(([i,c,k])=>{const d=daysTo(k.fim);return row([fd(k.fim),{t:c.nome,h:cl(i,c.nome)},k.plano,d===0?'hoje':d+' dia'+(d>1?'s':''),ftel(c.telefone),{t:'',h:wl(c.telefone,'Oi, '+pn(c.nome)+'! Seu plano '+k.plano+' vence em '+fd(k.fim)+'. Quer já renovar? 😊')}])})}}
-  if(id==='evasao'){const [a,b]=perDe(f),l=[];C.forEach(([i,c])=>{if(c.origem&&c.origem!=='Particular')return;const s=cStat(c);if(s==='ativo'||s==='susp')return;const k=(c._ks||[]).filter(x=>!x.cancelado||true).sort((x,y)=>x.fim.localeCompare(y.fim)).pop();if(k&&k.fim>=a&&k.fim<=b)l.push([i,c,k,s])});l.sort((x,y)=>y[2].fim.localeCompare(x[2].fim));
+  if(id==='evasao'){const [a,b]=perDe(f),l=[];C.forEach(([i,c])=>{if(c.origem&&c.origem!=='Particular')return;const s=cStat(c);if(s==='ativo'||s==='susp')return;const k=(c._ks||[]).filter(x=>!x.diaria).sort((x,y)=>x.fim.localeCompare(y.fim)).pop();if(k&&k.fim>=a&&k.fim<=b)l.push([i,c,k,s])});l.sort((x,y)=>y[2].fim.localeCompare(x[2].fim));
     return {kpi:[['Não renovaram',l.length],['Ainda bloqueados (podem voltar)',l.filter(x=>x[3]==='venc').length]],cols:['Venceu em','Cliente','Último plano','Situação','Telefone',''],
       rows:l.map(([i,c,k,s])=>row([fd(k.fim),{t:c.nome,h:cl(i,c.nome)},k.plano+(k.cancelado?' (cancelado)':''),SITL[s],ftel(c.telefone),{t:'',h:wl(c.telefone,'Oi, '+pn(c.nome)+'! Sentimos sua falta na 3REX. Temos uma condição especial para você voltar. Posso te contar?')}]))}}
   if(id==='porplano'){const g={};C.forEach(([i,c])=>(c._ks||[]).filter(k=>kAct(k)&&!k.cancelado).forEach(k=>{const x=g[k.planoId]=g[k.planoId]||{n:0,v:0,nome:k.plano};x.n++;x.v+=+(k.preco??S.pla[k.planoId]?.valor??k.valor)||0}));
@@ -2416,7 +2423,7 @@ function noPub(c,p){if(!p||p==='todos')return true;if(p==='ativos')return cStat(
 function txtVar(s,c,k){return String(s||'').replace(/\{nome\}/g,pn(c.nome)).replace(/\{plano\}/g,k?.plano||planosAtivos(c)||'').replace(/\{vencimento\}/g,k?fd(k.fim):'').replace(/\{academia\}/g,'3REX Training Club')}
 const agoraTs=()=>today()+' '+now();
 function ocorr(a,c){const o=[],cr=(a.criado||'2000-01-01').slice(0,10),ok=d=>d&&d>=cr&&d>=addD(today(),-60);
-  const ks=(c._ks||[]).filter(k=>!k.cancelado&&!(c._ks||[]).some(k2=>k2!==k&&k2.planoId===k.planoId&&k2.fim>k.fim));
+  const ks=(c._ks||[]).filter(k=>!k.cancelado&&!k.diaria&&!(c._ks||[]).some(k2=>k2!==k&&k2.planoId===k.planoId&&k2.fim>k.fim));
   if(a.gat==='cadastro'&&c.criado){const d=addD(c.criado,+a.dias||0);if(ok(d))o.push({key:'c',d})}
   if(a.gat==='aniv'&&c.nascimento){[+today().slice(0,4)-1,+today().slice(0,4)].forEach(y=>{const d=y+c.nascimento.slice(4);if(ok(d))o.push({key:'a'+y,d})})}
   if(a.gat==='vence')ks.forEach(k=>{const d=addD(k.fim,-(+a.dias||0));if(ok(d)&&kAct(k))o.push({key:'v'+k.fim,d,k})});
@@ -2430,7 +2437,7 @@ function msgsCli(cid){const c=S.cli[cid];if(!c)return[];const ts=agoraTs(),out=[
   if(AP&&AP.cid===cid){const v=tVenc(AP.treAll);if(v&&tMusc(cid)){const d=addD(v[1].validade,1);if(d+' 08:00'<=ts)out.push({key:'trv:'+v[0]+':'+v[1].validade,tit:'Hora de trocar o treino',txt:'Seu treino completou o prazo. Abra a aba Treinos e toque em Solicitar troca de treino.',d,h:'08:00',gat:'aviso'})}}
   return out.sort((x,y)=>(y.d+y.h).localeCompare(x.d+x.h))}
 async function autoEvento(gat,cid,k){const c=S.cli[cid];if(!c)return;const a=Object.entries(S.aut||{}).find(([,x])=>x.on&&x.gat===gat);if(!a)return;
-  if(gat==='venda'&&(c._ks||[]).length>1)return;
+  if(gat==='venda'&&(c._ks||[]).filter(k=>!k.diaria).length>1)return;
   try{await db.doc('mensagens/'+nid()).set({para:'cli:'+cid,cpf:S.cli[cid]?.cpf||'',aid:a[0],gat,tit:txtVar(a[1].tit,c,k),txt:txtVar(a[1].txt,c,k),d:today(),h:now()})}catch(e){}}
 function autoStats(aid,a){const ts=agoraTs();let env=0,lid=0,ult='',prox='';
   Object.entries(S.cli).forEach(([cid,c])=>{if(a.gat==='venda'||a.gat==='renov')return;ocorr(a,c).forEach(x=>{const t=x.d+' '+(a.hora||'08:00');if(t<=ts){env++;if(c.lidas?.[aid+':'+x.key])lid++;if(t>ult)ult=t}else if(!prox||t<prox)prox=t})});
@@ -2719,7 +2726,7 @@ async function excluirCli(id){
   await db.doc('clientes/'+id).delete()}
 function irCli(id){if(ePro()||view==='pro'){PRO.tab='alunos';PRO.cid=id;if(view!=='pro')location.hash='pro';else proRender()}else location.hash='cliente-'+id}
 const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const proAten=c=>{if(parc(c))return false;const s=cStat(c);return s==='venc'||(s==='ativo'&&c.contrato?.fim&&daysTo(c.contrato.fim)<=5)};
+const proAten=c=>{if(parc(c))return false;const s=cStat(c);return s==='venc'||(s==='ativo'&&c.contrato?.fim&&!c.contrato.diaria&&daysTo(c.contrato.fim)<=5)};
 function proLista(){const q=semAc($('paq').value.trim()),dq=dig(q),L=sorted(S.cli).filter(([,c])=>q?semAc(c.nome).includes(q)||(dq.length>2&&(dig(c.cpf).includes(dq)||dig(c.telefone).includes(dq))):PRO.fil!=='aten'||proAten(c));
   if(!q&&PRO.fil==='aten')L.sort((a,b)=>String(a[1].contrato?.fim).localeCompare(String(b[1].contrato?.fim)));const nA=Object.values(S.cli).filter(proAten).length;
   $('paf').hidden=!!q;$('paf').innerHTML=[['todos','Todos'],['aten','Vencendo e vencidos ('+nA+')']].map(([k,n])=>`<button data-pf="${k}" class="${PRO.fil===k?'on':''}" aria-pressed="${PRO.fil===k}">${n}</button>`).join('');
@@ -2808,7 +2815,7 @@ const AJ=[
 ['Financeiro','local_atm',[
  ['Ver quanto entrou','faturamento recebido caixa dinheiro mes total planilha excel receita',['Abra <b>Financeiro</b> e escolha o período.','Use os filtros de aluno, planos, tipo ou desconto. Em <b>Planos</b> você pode marcar vários de uma vez.','Para levar ao Excel, toque em <b>Copiar planilha</b> e cole lá.'],'financeiro'],
  ['Calcular a comissão de um professor','comissao professor professora pagar porcentagem pilates planos',['Abra <b>Financeiro</b> e escolha o período.','Em <b>Planos</b>, marque todos os planos do professor.','Em <b>Comissão</b>, digite a porcentagem. O valor a pagar aparece na hora.','Toque em <b>Copiar resumo</b> para guardar ou mandar a lista.'],'financeiro'],
- ['Aula experimental de HYROX','hyrox experimental diaria paga pagamento infinitepay online',['No HYROX, a aula experimental custa uma diária de R$ 20,00.','Com o pagamento online ligado, a pessoa paga na página de agendamento e só depois escolhe o dia e o horário.','O valor entra sozinho no <b>Financeiro</b>, e a aula aparece na <b>Agenda</b> como já paga.','Quem pagou e não marcou o dia aparece em <b>Oportunidades</b>.'],'leads'],
+ ['Aula experimental de HYROX','hyrox experimental diaria paga pagamento infinitepay online',['No HYROX, a aula experimental custa uma diária de R$ 20,00.','Na página de agendamento, a pessoa paga primeiro e só depois escolhe o dia e o horário. Se o pagamento online estiver fora do ar, o horário não abre.','Antes de pagar, ela preenche o cadastro (nome, CPF, nascimento e WhatsApp). Com o pagamento, já entra em <b>Clientes</b> com a <b>diária</b>, que vale no dia da aula marcada.','O valor entra sozinho no <b>Financeiro</b>, e a aula aparece na <b>Agenda</b> como já paga.','Para vender um plano depois, abra a pessoa em <b>Oportunidades</b> e toque em <b>Matricular</b>.','Quem pagou e não marcou o dia também aparece em <b>Oportunidades</b>. Marque a aula por lá: a diária passa para o dia escolhido.','Se o CPF já existir com outra data de nascimento, o cadastro antigo não muda e a observação aparece em <b>Oportunidades</b>.'],'leads'],
  ['Aluno pagar a mensalidade pelo app','cobrar mensalidade link pix cartao infinitepay online pagar renovar sozinho baixa automatica',['O aluno vê o botão <b>Pagar mensalidade</b> no app dele a partir de 5 dias antes do vencimento, e também enquanto estiver bloqueado.','Quando ele paga, o plano renova sozinho a partir do vencimento antigo e o valor entra no <b>Financeiro</b>.','Aluno <b>inativo</b> não renova: precisa comprar um plano novo, com a data nova.','Se alguém pagar o mesmo link duas vezes, aparece <b>PAGAMENTO REPETIDO</b> no Financeiro. Devolva pelo app da InfinitePay.'],'inicio'],
  ['Lançar um valor avulso','avulso diaria camiseta produto recebimento vender lancar',['Abra <b>Financeiro</b> e toque em <b>+ Recebimento avulso</b>.','Escolha o aluno ou escreva o nome.','Preencha a descrição e o valor e toque em <b>Continuar</b> até o comprovante.'],'financeiro'],
  ['Reenviar um comprovante ou estornar','comprovante recibo segunda via estorno estornar devolver whatsapp',['Abra <b>Financeiro</b> ou a aba Financeiro da ficha do aluno.','Toque em <b>Comprovante</b> no lançamento.','Escolha enviar pelo WhatsApp, copiar o texto ou <b>Estornar</b>.','<b>Atenção:</b> o estorno corrige o registro no sistema. A devolução do dinheiro é feita por fora.'],'financeiro'],
@@ -3187,7 +3194,7 @@ leads(){const q=($('lq').value||'').trim().toLowerCase(),all=Object.entries(S.le
 agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
   const head=`<div class="bk-hd"><div class="lgw">${$('lgsrc')?.innerHTML||''}</div><h2>Agende sua aula experimental</h2><p>Escolha a modalidade, o dia e o horário. Leva menos de 1 minuto.</p></div>`;
   if(B.done){const d=B.done;el.innerHTML=head+`<div class="bk-b"><div class="bk-ok"><span class="mi">event_available</span><h2 style="margin:6px 0">Aula agendada, ${esc(d.pn)}!</h2>
-    <p style="font-size:17px">${esc(d.mod)} · <b>${esc(d.dia)}</b> às <b>${esc(d.hora)}</b></p>${d.dia20?`<p class="bk-note">${d.pago?'A diária de <b>'+brl(DIARIA)+'</b> já está paga. É só chegar!':'A diária de <b>'+brl(DIARIA)+'</b> é paga na recepção, no dia da aula.'}</p>`:''}${d.musc?`<p class="bk-note" style="text-align:left">${d.serie==='propria'?'Traga a sua série (treino) da outra academia: a aula experimental é <b>gratuita</b>.':'Vamos montar uma série para você testar. Será cobrada a <b>diária de '+brl(DIARIA)+'</b> na recepção.'}</p>`:''}
+    <p style="font-size:17px">${esc(d.mod)} · <b>${esc(d.dia)}</b> às <b>${esc(d.hora)}</b></p>${d.dia20?`<p class="bk-note">${d.pago?'A diária de <b>'+brl(DIARIA)+'</b> já está paga. É só chegar!'+(d.cad?'</p><p class="bk-note" style="text-align:left"><b>Você já tem cadastro na 3REX.</b> Entre no <a href="../aluno/">app do aluno</a> com o seu CPF. A senha são os 6 números da sua data de nascimento (dia, mês e ano).':''):'A diária de <b>'+brl(DIARIA)+'</b> é paga na recepção, no dia da aula.'}</p>`:''}${d.musc?`<p class="bk-note" style="text-align:left">${d.serie==='propria'?'Traga a sua série (treino) da outra academia: a aula experimental é <b>gratuita</b>.':'Vamos montar uma série para você testar. Será cobrada a <b>diária de '+brl(DIARIA)+'</b> na recepção.'}</p>`:''}
     <p class="mut">Endereço: 3REX Training Club · Praia de Jacaraípe, Serra/ES. Chegue 10 minutos antes.</p>
     <a class="p btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:10px 18px;border-radius:10px;background:#1fa34a;color:#fff" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Agendei uma aula experimental de '+d.mod+' para '+d.dia+' às '+d.hora+'. Meu nome é '+d.nome+'.'))}"><span class="mi">chat</span> Falar com a 3REX no WhatsApp</a>
     <p><button id="bk_new" style="margin-top:14px">Agendar outra aula</button></p></div></div>`;$('bk_new').onclick=()=>{BK.done=null;BK.mod=BK.d=BK.aid=BK.h='';fill()};return}
@@ -3200,20 +3207,25 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
   const slots=turmas.flatMap(([id,a])=>slotsDe(id,B.d).map(h=>({id,h,l:livres(id)})));
   if(B.aid&&!slots.some(s=>s.id===B.aid&&s.h===B.h))B.aid=B.h='';
   if(!B.mod&&B.ped)B.mod=mods.find(([id])=>expPg(id))?.[0]||'';
-  const pgm=!!B.mod&&expPg(B.mod),onl=pgm&&bkPub()&&B.srv!==false&&!B.recep,pago=B.ped?.st==='pago',lib=!pgm||(B.pgOk&&(!onl||pago)),n0=pgm?(onl?3:2):1;
+  const pgm=!!B.mod&&expPg(B.mod),onl=pgm&&bkPub(),pago=B.ped?.st==='pago',cad=pago&&B.ped.cad,lib=!pgm||(onl?pago:B.pgOk),n0=pgm?(onl?3:2):1;
   const musc=isM(B.mod),k=B.keep,dl=d=>d===today()?'Hoje':d===addD(today(),1)?'Amanhã':DIAS[new Date(d+'T12:00').getDay()];
   el.innerHTML=head+`<div class="bk-b">
    <div><h3><b>1</b>Qual modalidade?</h3><div class="opt">${mods.map(([id,m])=>`<button data-m="${esc(id)}" class="${B.mod===id?'on':''}"><span class="md"><i class="${modCls(id)}"></i>${esc(m.nome)}</span></button>`).join('')||'<p class="mut">Nenhuma aula na grade ainda.</p>'}</div></div>
    ${musc?`<div><h3><b>?</b>Você já tem uma série (treino)?</h3><div class="opt"><button data-s="propria" class="${B.serie==='propria'?'on':''}">Sim, vou trazer a minha série<em class="hl gr">Experimental grátis</em></button><button data-s="nossa" class="${B.serie==='nossa'?'on':''}">Preciso de uma série<em class="hl pk">Diária ${brl(DIARIA)}</em></button></div></div>`:''}
-   ${pgm?`<div><h3><b>2</b>Aula experimental de ${esc(S.mod[B.mod].nome)}</h3><div class="bk-vl"><b>${brl(DIARIA)}</b><p>No ${esc(S.mod[B.mod].nome)}, a aula experimental tem o valor de ${brl(DIARIA)}, que é a nossa diária.</p>${B.pgOk?'':'<button class="p" id="bk_pc">Continuar</button>'}</div></div>`:''}
-   ${pgm&&B.pgOk&&onl?`<div><h3><b>3</b>Pagamento</h3>${pago?'<div class="bk-pg"><span class="mi">check_circle</span><p><b>Pagamento confirmado!</b><br>Agora escolha o dia e o horário da sua aula.</p></div>'
+   ${pgm?`<div><h3><b>2</b>Aula experimental de ${esc(S.mod[B.mod].nome)}</h3><div class="bk-vl"><b>${brl(DIARIA)}</b><p>No ${esc(S.mod[B.mod].nome)}, a aula experimental tem o valor de ${brl(DIARIA)}, que é a nossa diária.</p>${B.pgOk||onl?'':'<button class="p" id="bk_pc">Continuar</button>'}</div></div>`:''}
+   ${onl?`<div><h3><b>3</b>${pago?'Pagamento':'Seus dados e pagamento'}</h3>${pago?'<div class="bk-pg"><span class="mi">check_circle</span><p><b>Pagamento confirmado!</b><br>Agora escolha o dia e o horário da sua aula.</p></div>'
      :B.srv===undefined||B.ped?.st==='conferindo'?`<div class="bk-pg es"><span class="mi">hourglass_top</span><p>${B.ped?'<b>Conferindo o seu pagamento…</b><br>Leva só alguns segundos.':'Um momento…'}</p></div>`
-     :`${B.ped?'<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento ainda não apareceu.</b><br>Se você já pagou, toque em conferir de novo. Não pague outra vez.</p><button id="bk_cf">Conferir de novo</button></div>':''}<div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label><label class="req">WhatsApp<input id="bk_tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(k.tel||'')}"></label>
-      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a entrar em contato comigo pelo WhatsApp sobre esta aula e os planos.</label>
-      <button class="bsv p" id="bk_pg" style="min-height:48px;font-size:16px">Pagar ${brl(DIARIA)}</button>${B.pgErr?'<button id="bk_rc">Continuar e pagar na recepção</button>':''}<p class="mut" style="margin:0">Pix ou cartão, pela InfinitePay. Depois de pagar, você volta para cá e escolhe o dia e o horário.</p></div>`}</div>`:''}
+     :B.srv===false&&!B.ped?`<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento online está fora do ar agora.</b><br>O horário só é liberado depois do pagamento. Tente de novo em alguns minutos ou fale com a 3REX no WhatsApp.</p><button id="bk_sv">Tentar de novo</button><a class="btn" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero fazer a aula experimental de '+S.mod[B.mod].nome+', mas o pagamento online não abriu.'))}">Falar no WhatsApp</a></div>`
+     :`${B.ped?'<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento ainda não apareceu.</b><br>Se você já pagou, toque em conferir de novo. Não pague outra vez.</p><button id="bk_cf">Conferir de novo</button></div>':''}<div style="display:grid;gap:10px"><p class="mut" style="margin:0">Com estes dados fazemos o seu cadastro na 3REX.</p><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
+      <div class="f2"><label class="req">CPF<input id="bk_cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="${esc(k.cpf||'')}"></label><label class="req">Data de nascimento<input id="bk_nasc" type="date" max="${today()}" value="${esc(k.nasc||'')}"></label></div>
+      <div class="f2"><label class="req">WhatsApp<input id="bk_tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(k.tel||'')}"></label><label>E-mail<input id="bk_email" type="email" autocomplete="email" value="${esc(k.email||'')}"></label></div>
+      <div class="f2"><label>Sexo<select id="bk_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],k.sexo||'')}</select></label><label>Seu objetivo (opcional)<input id="bk_obj" placeholder="Ex.: competir no HYROX" value="${esc(k.obj||'')}"></label></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a guardar estes dados no meu cadastro e a falar comigo pelo WhatsApp sobre esta aula e os planos.</label>
+      <button class="bsv p" id="bk_pg" style="min-height:48px;font-size:16px">Pagar ${brl(DIARIA)}</button><p class="mut" style="margin:0">Na página da InfinitePay, escolha <b>Pix</b>. Depois de pagar, você volta para cá e escolhe o dia e o horário.</p></div>`}</div>`:''}
    ${B.mod&&lib?`<div><h3><b>${n0+1}</b>Qual dia?</h3><div class="opt">${dias.map(d=>`<button data-d="${d}" class="${B.d===d?'on':''}">${dl(d)}<small>${d.slice(8)}/${d.slice(5,7)}</small></button>`).join('')||'<p class="mut">Sem horários nos próximos dias.</p>'}</div></div>`:''}
    ${B.d&&lib?`<div><h3><b>${n0+2}</b>Qual horário?</h3><div class="opt">${slots.map(s=>`<button data-a="${esc(s.id)}" data-h="${esc(s.h)}" class="${B.aid===s.id&&B.h===s.h?'on':''}"${s.l<=0?' disabled':''}>${esc(s.h)}<small>${s.l<=0?'Turma cheia':musc?'horário de chegada':s.l<99?s.l+' vaga'+(s.l>1?'s':''):''}</small></button>`).join('')}</div></div>`:''}
-   ${B.aid&&lib?`<div><h3><b>${n0+3}</b>Seus dados</h3><div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
+   ${B.aid&&lib&&cad?`<div><h3><b>${n0+3}</b>Confirme a sua aula</h3><div style="display:grid;gap:10px"><div class="bk-note">${esc(k.nome||'')} · ${dl(B.d)}, ${B.d.slice(8)}/${B.d.slice(5,7)}, às <b>${esc(B.h)}</b><br>A sua diária de <b>${brl(DIARIA)}</b> já está paga e vale nesse dia.</div><button class="bsv p" id="bk_ok" style="min-height:48px;font-size:16px">Confirmar agendamento</button></div></div>`:''}
+   ${B.aid&&lib&&!cad?`<div><h3><b>${n0+3}</b>Seus dados</h3><div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
     <div class="f2"><label class="req">WhatsApp<input id="bk_tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(k.tel||'')}"></label><label>E-mail<input id="bk_email" type="email" autocomplete="email" value="${esc(k.email||'')}"></label></div>
     <label>Seu objetivo (opcional)<input id="bk_obj" placeholder="Ex.: emagrecer, ganhar força, competir no HYROX" value="${esc(k.obj||'')}"></label>
     <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a entrar em contato comigo pelo WhatsApp sobre esta aula e os planos.</label>
@@ -3226,15 +3238,16 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
   el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{BK.d=b.dataset.d;BK.aid=BK.h='';fill()});
   el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{BK.aid=b.dataset.a;BK.h=b.dataset.h;fill()});
   if($('bk_pc'))$('bk_pc').onclick=()=>{B.pgOk=true;fill()};
-  if($('bk_rc'))$('bk_rc').onclick=()=>{bkFormSave();B.recep=true;fill()};
+  if($('bk_sv'))$('bk_sv').onclick=()=>{B.srv=undefined;fill();bkSrv(B)};
   if($('bk_cf'))$('bk_cf').onclick=()=>{B.ped.st='conferindo';fill();bkConfere(B,3)};
-  if($('bk_pg'))$('bk_pg').onclick=async e=>{bkFormSave();const k=B.keep;if(k.nome.trim().split(/\s+/).length<2)return toast('Escreva o nome completo.');if(dig(k.tel).length<10)return toast('Escreva o WhatsApp com DDD.');if(!k.ok)return toast('Marque a autorização de contato para continuar.');
-    const b=e.target;b.disabled=true;b.textContent='Abrindo o pagamento…';try{const x=await pgPost('novo',{nome:k.nome.trim(),tel:dig(k.tel),ok:true});pgLoc({id:x.id,t:Date.now()});location.href=x.url}catch(x){B.pgErr=true;toast(x.pg?x.message:'Sem conexão com o pagamento agora. Tente de novo.');fill()}};
+  if($('bk_pg'))$('bk_pg').onclick=async e=>{bkFormSave();const k=B.keep;if(k.nome.trim().split(/\s+/).length<2)return toast('Escreva o nome completo.');if(dig(k.tel).length<10)return toast('Escreva o WhatsApp com DDD.');if(!cpfOk(k.cpf))return toast('CPF inválido. Confira os números.');if(!k.nasc||k.nasc>today()||idade(k.nasc)>110)return toast('Confira a data de nascimento.');if(idade(k.nasc)<18)return toast('Para menores de 18 anos, o responsável precisa falar com a 3REX.');if(!k.ok)return toast('Marque a autorização para continuar.');
+    const b=e.target;b.disabled=true;b.textContent='Abrindo o pagamento…';try{const x=await pgPost('novo',{nome:k.nome.trim(),tel:dig(k.tel),cpf:dig(k.cpf),nascimento:k.nasc,sexo:k.sexo||'',email:(k.email||'').trim(),obj:(k.obj||'').trim(),ok:true});pgLoc({id:x.id,t:Date.now()});location.href=x.url}catch(x){toast(x.pg?x.message:'Sem conexão com o pagamento agora. Tente de novo.');fill()}};
+  if($('bk_cpf'))$('bk_cpf').oninput=e=>{const d=dig(e.target.value).slice(0,11);e.target.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
   if($('bk_ok'))$('bk_ok').onclick=async e=>{bkFormSave();const k=BK.keep,tel=dig(k.tel);
     if(k.nome.trim().split(/\s+/).length<2)return toast('Escreva o nome completo.');if(tel.length<10)return toast('Escreva o WhatsApp com DDD.');
     if(musc&&!BK.serie)return toast('Diga se você já tem uma série.');if(!k.ok)return toast('Marque a autorização de contato para continuar.');
     if(livres(BK.aid)<=0)return toast('Essa turma acabou de lotar. Escolha outro horário.');
-    const fim=()=>{BK.done={pn:k.nome.trim().split(/\s+/)[0],nome:k.nome.trim(),mod:S.mod[BK.mod]?.nome||'Aula',dia:new Date(BK.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),hora:BK.h,musc,serie:BK.serie,dia20:pgm,pago:pgm&&pago};BK.keep={};BK.pgOk=false;fill()};
+    const fim=()=>{BK.done={pn:k.nome.trim().split(/\s+/)[0],nome:k.nome.trim(),mod:S.mod[BK.mod]?.nome||'Aula',dia:new Date(BK.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),hora:BK.h,musc,serie:BK.serie,dia20:pgm,pago:pgm&&pago,cad};BK.keep={};BK.pgOk=false;fill()};
     if(pgm&&onl&&pago){e.target.disabled=true;try{await pgPost('agendar',{id:B.ped.id,data:B.d,aula:B.aid,nome:k.nome.trim(),tel,email:k.email||'',obj:k.obj||''});pgLoc(null);fim();B.ped=null}catch(x){e.target.disabled=false;toast(x.pg?x.message:'Sem conexão. Tente de novo.')}return}
     e.target.disabled=true;try{let lid=Object.keys(S.lea).find(i=>dig(S.lea[i].tel)===tel&&!S.lea[i].cid);
       if(lid)await db.doc('leads/'+lid).update({nome:k.nome.trim(),email:k.email.trim()||S.lea[lid].email||'',obj:k.obj.trim()||S.lea[lid].obj||''});
@@ -3253,7 +3266,7 @@ inicio(){
   if(INI.dia!==today())iniCarrega();
   const cs=Object.entries(S.cli),at=cs.filter(([,c])=>ativo(c)).length,t=today(),h=now(),oc=iniOlho();
   const vs=Object.values(S.vAt),rec=vs.reduce((s,v)=>s+(+v.valor||0),0);
-  const venc=cs.flatMap(([id,c])=>c._ks.filter(k=>!k.cancelado&&daysTo(k.fim)<=5&&daysTo(k.fim)>=-30&&!(kEnc(k)&&ativo(c))).map(k=>[id,c,k])).sort((a,b)=>a[2].fim.localeCompare(b[2].fim)),nv=venc.filter(([,,k])=>k.fim<t).length;
+  const venc=cs.flatMap(([id,c])=>c._ks.filter(k=>!k.cancelado&&!k.diaria&&daysTo(k.fim)<=5&&daysTo(k.fim)>=-30&&!(kEnc(k)&&ativo(c))).map(k=>[id,c,k])).sort((a,b)=>a[2].fim.localeCompare(b[2].fim)),nv=venc.filter(([,,k])=>k.fim<t).length;
   $('hoje').textContent=(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}));
   $('iol').textContent=h<'12:00'?'Bom dia!':h<'18:00'?'Boa tarde!':'Boa noite!';
   const dw=new Date().getDay(),aulas=sorted(S.aul,'hora').filter(([,a])=>(a.dias||[]).includes(dw)),ag=S.wk[t],tur=aulas.filter(([,a])=>+a.vagas>0),liv=aulas.filter(([,a])=>!(+a.vagas>0));
@@ -3295,7 +3308,7 @@ recepcao(){
 },
 clientes(){
   const q=($('cq').value||'').trim().toLowerCase(),f=$('cf').value;
-  const F={todos:['Todos',()=>true],ativo:['Ativos',c=>cStat(c)==='ativo'],vencendo:['Vencendo em 5 dias',c=>c._ks.some(k=>kAct(k)&&daysTo(k.fim)<=5)],venc:['Vencidos',c=>cStat(c)==='venc'],agd:['Wellhub e TotalPass',c=>!!parc(c)],susp:['Suspensos',c=>cStat(c)==='susp'],inativo:['Inativos',c=>cStat(c)==='inat'],incomp:['Cadastro incompleto',c=>!cpfOk(c.cpf)||!c.nascimento||dig(c.telefone).length<10]};
+  const F={todos:['Todos',()=>true],ativo:['Ativos',c=>cStat(c)==='ativo'],vencendo:['Vencendo em 5 dias',c=>c._ks.some(k=>kAct(k)&&!k.diaria&&daysTo(k.fim)<=5)],venc:['Vencidos',c=>cStat(c)==='venc'],agd:['Wellhub e TotalPass',c=>!!parc(c)],susp:['Suspensos',c=>cStat(c)==='susp'],inativo:['Inativos',c=>cStat(c)==='inat'],incomp:['Cadastro incompleto',c=>!cpfOk(c.cpf)||!c.nascimento||dig(c.telefone).length<10]};
   const tds=Object.values(S.cli);$('cfs').innerHTML=Object.entries(F).map(([k,[n,fn]])=>`<button type="button" data-cf="${k}" class="${k===f?'on':''}" aria-pressed="${k===f}">${n} <b>${tds.filter(fn).length}</b></button>`).join('');
   const l=sorted(S.cli).filter(([,c])=>(!q||match(c,q))&&F[f][1](c)),pc=n=>{const m=/^(.*?)\s*\((.*)\)\s*$/.exec(n);return m?`${esc(m[1])}<br><span class="mut">${esc(m[2].replace(/\s*\|\s*/g,' + '))}</span>`:esc(n)};
   $('cl').innerHTML=l.length?`<p class="cl-t">${l.length} cliente${l.length>1?'s':''}</p><table class="stack"><thead><tr><th>Nome</th><th>CPF</th><th>Plano</th><th>Situação</th><th></th></tr></thead><tbody>${l.slice(0,CLN).map(([id,c])=>`<tr class="ck" data-id="${esc(id)}" tabindex="0"><td><span class="cl-n"><span class="cl-a" title="${esc(DOT[cStat(c)][1])}">${c.foto?`<img src="${esc(blobSrc(c.foto))}" alt="" loading="lazy">`:`<span>${esc(inic(c.nome))}</span>`}<i style="background:${DOT[cStat(c)][0]}"></i></span><div><b>${esc(c.nome)}</b><small>${esc(ftel(c.telefone)||'Sem telefone')}</small></div></span></td><td>${c.cpf?esc(fcpf(c.cpf)):'<span class="mut">Sem CPF</span>'}</td><td>${pc(planosAtivos(c)||(dParc(c)?'Diária '+parc(c):c.contrato?.plano||''))}</td><td>${sit(c)}</td><td class="cl-w">${c.telefone?`<a class="in-w" style="display:inline-grid" target="_blank" rel="noopener" href="${esc(wa(c.telefone,'Olá, '+pn(c.nome)+'! Aqui é da 3REX.'))}" title="WhatsApp" aria-label="WhatsApp de ${esc(c.nome)}">${WA}</a>`:''}</td></tr>`).join('')}</tbody></table>${l.length>CLN?`<button class="in-m" id="clm">Mostrar mais (${l.length-CLN})</button>`:''}`
@@ -3379,8 +3392,8 @@ planos(){
 
 /* ---------- agenda ---------- */
 function setWeek(d){const x=new Date(d+'T12:00'),dw=(x.getDay()+6)%7;wkStart=addD(d,-dw);unWk.forEach(u=>u());unWk=[];S.wk={};
-  for(let i=0;i<7;i++){const dd=addD(wkStart,i);unWk.push(subMap('agenda/'+dd,l=>{S.wk[dd]=l;fill()}))}
-  if(today()<wkStart||today()>addD(wkStart,6))unWk.push(subMap('agenda/'+today(),l=>{S.wk[today()]=l;fill()}));
+  for(let i=0;i<7;i++){const dd=addD(wkStart,i);unWk.push(subMap('agenda/'+dd,l=>{S.wk[dd]=l;leadPres();fill()}))}
+  if(today()<wkStart||today()>addD(wkStart,6))unWk.push(subMap('agenda/'+today(),l=>{S.wk[today()]=l;leadPres();fill()}));
   if(view==='agenda')FILL.agenda()}
 
 /* ---------- ficha do aluno ---------- */
@@ -3609,18 +3622,18 @@ setInterval(viraDia,20000);document.addEventListener('visibilitychange',()=>{if(
 const APLK={treinos:'Treinos bloqueados',wod:'WOD bloqueado',agenda:'Agenda bloqueada'};
 const apBloq=c=>cStat(c)!=='ativo';
 function apLock(c){const s=cStat(c),w=t=>`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,t+' Sou '+c.nome+'.'))}">${WA} `;
-  return `<div class="ap-lk"><span class="mi">lock</span><h2>${APLK[AP.tab]}</h2><p>${s==='agd'?`Faça o check-in no app ${parc(c)} para liberar. O acesso vale até a meia-noite do dia.`:s==='susp'?'Seu plano está suspenso. O acesso volta quando ele for reativado.':s==='venc'?`Seu plano venceu em ${fd(c.contrato.fim)}. Renove para liberar de novo.`:'Você não tem um plano ativo no momento.'}</p>${s==='agd'?'':s==='venc'?apPgBt(c)||w('Olá! Quero renovar meu plano na 3REX.')+'Renovar pelo WhatsApp</a>':w('Olá! Quero falar sobre o meu plano na 3REX.')+'Falar com a 3REX</a>'}</div>`}
+  return `<div class="ap-lk"><span class="mi">lock</span><h2>${APLK[AP.tab]}</h2><p>${s==='inat'&&diaFut(c)?`Sua diária vale no dia ${fd(diaFut(c).inicio)}. O acesso libera nesse dia.`:s==='agd'?`Faça o check-in no app ${parc(c)} para liberar. O acesso vale até a meia-noite do dia.`:s==='susp'?'Seu plano está suspenso. O acesso volta quando ele for reativado.':s==='venc'?`Seu plano venceu em ${fd(c.contrato.fim)}. Renove para liberar de novo.`:'Você não tem um plano ativo no momento.'}</p>${s==='agd'?'':s==='venc'?apPgBt(c)||w('Olá! Quero renovar meu plano na 3REX.')+'Renovar pelo WhatsApp</a>':w('Olá! Quero falar sobre o meu plano na 3REX.')+'Falar com a 3REX</a>'}</div>`}
 const APV={
 wod(){wodSub();const d0=AP.wday||today(),ds=[...Array(7)].map((_,i)=>addD(today(),i-6)),l=wodDia(d0);
   return `<div class="ap-hi"><small>${d0===today()?'Treino de hoje':'Treino de '+fd(d0)}</small><h2>WOD</h2></div>
   <div class="ap-days">${ds.map(x=>`<button data-wdy="${x}" class="${x===d0?'on':''}"><small>${x===today()?'Hoje':DIAS[new Date(x+'T12:00').getDay()]}</small><b>${x.slice(8)}</b></button>`).join('')}</div>
   ${wodErr?`<div class="ap-card ap-mut">O treino não carregou agora. Tente de novo daqui a pouco.</div>`:!S.wod?'<div class="ap-card ap-mut">Carregando…</div>':l.length?l.map(w=>`<div class="ap-card wodx">${wodHTML(w)}</div>`).join(''):`<div class="ap-card ap-mut">${d0===today()?'O treino de hoje ainda não foi publicado.':'Não teve WOD neste dia.'}</div>`}`},
 msgs(c){const l=msgsCli(AP.cid);return `<h3 class="ap-h" style="margin-top:4px">Mensagens</h3>${l.length?l.map(m=>`<div class="ap-msg${c.lidas?.[m.key]?'':' un'}"><span class="mi">${GIC[m.gat]||'notifications'}</span><div><small>${m.d===today()?'Hoje':fd(m.d)} · ${esc(m.h)}</small><b>${esc(m.tit)}</b><p>${esc(m.txt)}</p></div></div>`).join(''):'<div class="ap-card ap-mut">Nenhuma mensagem ainda.</div>'}`},
-inicio(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)),prox=minhasAulas()[0],cs=cStat(c),lk=apBloq(c),tr=lk?null:Object.values(AP.tre)[0],di=parc(c)&&!ks.length;
+inicio(c){const df=diaFut(c),ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)||k===df),prox=minhasAulas()[0],cs=cStat(c),lk=apBloq(c),tr=lk?null:Object.values(AP.tre)[0],di=parc(c)&&!ks.length;
   return `<div class="ap-hi"><small>${(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))}</small><h2>Olá, ${esc(String(c.nome).split(' ')[0].toLowerCase().replace(/^./,x=>x.toUpperCase()))}!</h2></div>
   ${apPgSt()}${apAvIni()}<div class="ap-duo">${(()=>{const ja=Object.values(S.chk).find(x=>x.cid===AP.cid);return ja?`<div class="ap-cki ok"><span class="mi">check_circle</span><div><b>Check-in feito às ${esc(ja.hora)}</b><small>Bom treino!</small></div></div>`:parc(c)?`<div class="ap-cki"><span class="mi">smartphone</span><div><b>Check-in pelo app ${parc(c)}</b><small>Agende a aula e faça o check-in no app ${parc(c)}</small></div></div>`:`<button class="ap-cki" data-ck><span class="mi">qr_code_scanner</span><div><b>Fazer check-in</b><small>Leia o QR Code da recepção</small></div></button>`})()}${apRosto(c,1)}</div>
-  <div class="ap-card ap-st st-${cs}"><div><small>Seu plano</small><b>${esc(ks.map(k=>k.plano).join(' + ')||(di?'Diária '+parc(c):'Nenhum plano ativo'))}</b><small>${di?(cs==='ativo'?'Liberada hoje, até a meia-noite':'Faça o check-in no app '+parc(c)+' para liberar'):cs==='agd'?'Vencido em '+fd(c.contrato.fim):cs==='ativo'&&!ativo(c)?'Diária '+parc(c)+' liberada hoje':cs==='ativo'?'Ativo até '+fd(c.contrato.fim):cs==='venc'?'Vencido em '+fd(c.contrato.fim)+' · renove para treinar':cs==='susp'?'Suspenso':'Fale com a recepção para contratar'}</small></div><i class="dot" style="background:${DOT[cs][0]};width:14px;height:14px;margin:0"></i></div>
-  ${apPgBt(c)||(cs==='venc'||(ativo(c)&&cs==='ativo'&&daysTo(c.contrato.fim)<=5)?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero renovar meu plano na 3REX. Sou '+c.nome+'.'))}">${WA} Renovar pelo WhatsApp</a>`:'')}
+  <div class="ap-card ap-st st-${cs}"><div><small>Seu plano</small><b>${esc(ks.map(k=>k.plano).join(' + ')||(di?'Diária '+parc(c):'Nenhum plano ativo'))}</b><small>${di?(cs==='ativo'?'Liberada hoje, até a meia-noite':'Faça o check-in no app '+parc(c)+' para liberar'):cs==='agd'?'Vencido em '+fd(c.contrato.fim):cs==='ativo'&&!ativo(c)?'Diária '+parc(c)+' liberada hoje':cs==='ativo'?(c.contrato.diaria?'Vale hoje, até a meia-noite':'Ativo até '+fd(c.contrato.fim)):cs==='inat'&&df?'Vale no dia '+fd(df.inicio):cs==='venc'?'Vencido em '+fd(c.contrato.fim)+' · renove para treinar':cs==='susp'?'Suspenso':'Fale com a recepção para contratar'}</small></div><i class="dot" style="background:${DOT[cs][0]};width:14px;height:14px;margin:0"></i></div>
+  ${apPgBt(c)||(cs==='venc'||(ativo(c)&&cs==='ativo'&&!c.contrato.diaria&&daysTo(c.contrato.fim)<=5)?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero renovar meu plano na 3REX. Sou '+c.nome+'.'))}">${WA} Renovar pelo WhatsApp</a>`:'')}
   ${(()=>{const A=S.ass[AP.cid];if(!A||A.st==='cancelada')return '';if(A.st==='pendente')return `<button class="ap-pay" data-pay><span class="mi">credit_card</span><div><b>Ative o pagamento automático</b><small>${brl(A.valor)}/mês no cartão, sem se preocupar com o vencimento</small></div><span class="mi">chevron_right</span></button>`;
     if(A.st==='falha')return `<button class="ap-pay bad" data-pay><span class="mi">error</span><div><b>Não conseguimos cobrar seu cartão</b><small>Toque para atualizar o cartão e evitar o bloqueio</small></div><span class="mi">chevron_right</span></button>`;
     return `<div class="ap-pay ok"><span class="mi">verified</span><div><b>Pagamento automático ${A.st==='pausada'?'pausado':'ativo'}</b><small>${esc(cartTxt(A))}${A.st==='ativa'?' · próxima cobrança '+fd(assProx(AP.cid)):''}</small></div></div>`})()}
@@ -3658,7 +3671,7 @@ agenda(c){const dias=[...Array(7)].map((_,i)=>addD(today(),i)),d=AP.day,dw=new D
   ${livres.length?`<div class="ap-card ap-mut" style="display:block"><b style="font-size:14px">${esc([...new Set(livres.map(([,a])=>S.mod[a.mod]?.nome))].join(', '))} · livre, sem agendamento</b><small>${livres.map(([,a])=>esc(a.hora)+' – '+esc(a.fim||'')).join(' e ')} · é só chegar e fazer check-in</small></div>`:''}
   ${turmas.length?`<p class="ap-reg">${pa?`Você agenda as aulas e faz o check-in pelo app ${pa}.`:'Cada aula abre para agendamento no dia anterior, quando termina aquele mesmo horário.'}</p>`:''}
   ${turmas.length?turmas.map(([id,a])=>{const ins=agd.filter(([,x])=>x.aula===id),meu=ins.find(([,x])=>x.cid===AP.cid),v=+a.vagas,rest=v-ins.length,pas=d===today()&&a.hora<=now(),pd=podeAula(c,a);
-    let btn;if(meu&&meu[1].pres)btn='<span class="tag pr">Presente</span>';else if(meu)btn=pas?'<span class="tag ok">Agendada</span>':meu[1].tp?'<span class="ap-ab">Para cancelar, use o<b>app TotalPass</b></span>':`<button class="bcn ap-sm out" data-cx="${esc(meu[0])}">Cancelar</button>`;else if(pas)btn='<span class="tag">Encerrada</span>';else if(rest<=0)btn='<span class="tag at">Lotada</span>';else if(pa)btn=`<span class="ap-ab">Agende no<b>app ${pa}</b></span>`;else if(!pd.ok)btn=`<span class="tag">${esc(pd.msg)}</span>`;else if(!jaAbriu(d,a))btn=`<span class="ap-ab">Abre<b>${abreTxt(d,a)}</b></span>`;else btn=`<button class="ap-sm" data-bk="${esc(id)}">Agendar</button>`;
+    let btn;if(meu&&meu[1].pres)btn='<span class="tag pr">Presente</span>';else if(meu)btn=pas?'<span class="tag ok">Agendada</span>':meu[1].tp?'<span class="ap-ab">Para cancelar, use o<b>app TotalPass</b></span>':meu[1].pago?'<span class="ap-ab">Para remarcar,<b>fale com a 3REX</b></span>':`<button class="bcn ap-sm out" data-cx="${esc(meu[0])}">Cancelar</button>`;else if(pas)btn='<span class="tag">Encerrada</span>';else if(rest<=0)btn='<span class="tag at">Lotada</span>';else if(pa)btn=`<span class="ap-ab">Agende no<b>app ${pa}</b></span>`;else if(!pd.ok)btn=`<span class="tag">${esc(pd.msg)}</span>`;else if(!jaAbriu(d,a))btn=`<span class="ap-ab">Abre<b>${abreTxt(d,a)}</b></span>`;else btn=`<button class="ap-sm" data-bk="${esc(id)}">Agendar</button>`;
     return `<div class="ap-cls ${modCls(a.mod)}b${meu?' meu':''}"><div class="t"><b>${esc(a.hora)}</b><small>${esc(a.fim||'')}</small></div><div class="i"><b>${esc(S.mod[a.mod]?.nome||'Aula')}</b><small>${meu?'Você está agendado':rest>0?rest+' vaga'+(rest>1?'s':'')+' de '+v:'Sem vagas'}${a.prof?' · '+esc(a.prof):''}</small></div>${btn}</div>`}).join(''):'<div class="ap-empty"><span class="mi">event_busy</span>Sem aulas com agendamento neste dia.</div>'}`},
 avaliacao(c){if(!Object.keys(AP.ava).length)return '<div class="ap-empty"><span class="mi">monitor_weight</span>Você ainda não fez avaliação física. Agende com seu professor.</div>';
   const L=avLista(AP.ava,c),x=avSel(L,AP.avS).x;return `<div class="ap-hi" style="padding-top:6px"><small>${x.a.proxima&&x.i===undefined&&x.a.proxima>=today()?'Próxima avaliação em '+fd(x.a.proxima):'Seu corpo em números'}</small><h2 style="font-size:20px">Avaliação física</h2></div>${avPainel(c,L,AP.avS,true)}`},
@@ -3880,7 +3893,7 @@ function renderModal(){
     if($('m_eag'))$('m_eag').onclick=async e=>{const ta2=val('m_et'),d2=val('m_ed');if(!ta2)return;const q=S.aul[ta2],v=+q.vagas||0;if(v&&Object.values(S.wk[d2]||{}).filter(y=>y.aula===ta2).length>=v)toast('Atenção: a turma já está cheia.');
       e.target.disabled=true;try{const m=isM(q.mod),ser=m?val('m_es'):'';await salvaExp(a,d2,ta2,m?val('m_eh'):q.hora,{serie:ser,valor:ser==='nossa'||expPg(q.mod)?DIARIA:0,pago:jaPg&&expPg(q.mod)});toast('Aula experimental agendada.')}catch(x){e.target.disabled=false;fail(x)}};
     if($('m_lp'))$('m_lp').onclick=()=>db.doc('leads/'+a).update({perdido:!L.perdido}).then(()=>toast(L.perdido?'Reaberta.':'Marcada como perdida.'),fail);
-    if($('m_lm'))$('m_lm').onclick=async()=>{const d=dados();try{await db.doc('leads/'+a).update(d)}catch(e){}openModal({kind:'cli',lead:a})};
+    if($('m_lm'))$('m_lm').onclick=async()=>{const d=dados();try{await db.doc('leads/'+a).update(d)}catch(e){}if(L.cid&&S.cli[L.cid]){irCli(L.cid);return venda(L.cid)}openModal({kind:'cli',lead:a})};
     if($('m_ldel'))twoStep($('m_ldel'),()=>db.doc('leads/'+a).delete().then(()=>{closeModal();toast('Oportunidade excluída.')},fail));
   }
   else if(k==='venda'||k==='avulsa'){
@@ -4234,7 +4247,7 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   try{db=await HOST.start()}catch(e){console.error(e);db=null}
   if(!db){clearTimeout(timer);st('Banco indisponível');$('v').innerHTML='<p class="empty">Não foi possível conectar ao banco de dados. Entre na sua conta do Claude e abra o 3REX FIT de novo.</p>';return}
   ready=true;if(HOST.mode==='aluno'){alunoInit();return}if(HOST.mode==='agendar'){agendarInit();return}
-  subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea');subCol('automacoes','aut');subCol('mensagens','msg');subCol('assinaturas','ass');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
+  subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea',()=>{leadPres();fill()});subCol('automacoes','aut');subCol('mensagens','msg');subCol('assinaturas','ass');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg;else db.doc('config/checkin').set({seg:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}).catch(()=>{})},errSnap);
   if(HOST.mode==='sistema')atAviso();
   subDia();db.doc('config/app').onSnapshot(s=>{S.cfgApp=s.exists?s.data():{};fill()},errSnap);db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};if($('tmin')&&document.activeElement!==$('tmin'))$('tmin').value=String(tMin());fill()},errSnap);if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/totalpass').onSnapshot(s=>{S.tpSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});db.doc('config/pix').onSnapshot(s=>{S.cfgPix=s.exists?s.data():{};fill()},errSnap);db.doc('config/wifi').onSnapshot(s=>{S.cfgWifi=s.exists?s.data():{};fill()},errSnap);subMap('negados/'+today(),l=>{S.neg=l;fill()});subMap('vendas/'+today().slice(0,7),l=>{S.vAt=l;fill()});setWeek(today());

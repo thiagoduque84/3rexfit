@@ -12,6 +12,9 @@ const txId = tx => crypto.createHash('sha256').update(tx).digest('hex').slice(0,
 const metodo = m => 'InfinitePay · ' + (m === 'pix' ? 'Pix' : 'Cartão');
 const codOk = s => typeof s === 'string' && /^[\w.-]{4,120}$/.test(s);
 const erro = (m, http = 400) => Object.assign(new Error(m), { http, publico: true });
+const cpfOk = d => /^\d{11}$/.test(d) && !/^(\d)\1+$/.test(d) && [9, 10].every(n => { let t = 0; for (let i = 0; i < n; i++) t += +d[i] * (n + 1 - i); return (t * 10 % 11) % 10 === +d[n]; });
+const GUARDA = 7; // dias que o cadastro de quem nao pagou fica no pedido
+const PLANO = { nome: 'Diária HYROX', valor: VALOR, periodo: 'Diária', mods: ['hyrox'], lim: { hyrox: 1 } };
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 function criarApi(handle, busca = fetch) {
@@ -57,12 +60,26 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (tel.length < 10 || tel.length > 13) throw erro('Escreva o WhatsApp com DDD.');
     return { nome, tel };
   };
+  /* Dados do cadastro de aluno. Nunca diz se o CPF ja existe: a pagina e publica. */
+  const cadastro = (b, hoje) => {
+    const cpf = dig(b.cpf), nasc = String(b.nascimento || ''), d = new Date(nasc + 'T12:00:00Z');
+    if (!cpfOk(cpf)) throw erro('CPF inválido. Confira os números.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(nasc) || isNaN(d) || d.toISOString().slice(0, 10) !== nasc || nasc > hoje || +hoje.slice(0, 4) - +nasc.slice(0, 4) > 110) throw erro('Confira a data de nascimento.');
+    if (+hoje.slice(0, 4) - +nasc.slice(0, 4) - (hoje.slice(5) < nasc.slice(5) ? 1 : 0) < 18) throw erro('Para menores de 18 anos, o responsável precisa falar com a 3REX.');
+    return { cpf, nascimento: nasc, email: txt(b.email, 120), sexo: ['Feminino', 'Masculino'].includes(b.sexo) ? b.sexo : '', obj: txt(b.obj, 200) };
+  };
+  /* Quem comecou e nao pagou: os dados pessoais saem do pedido depois de alguns dias. */
+  async function limpa(hoje) {
+    const q = await db.collection('pagamentos').where('cadAte', '<', hoje).limit(20).get();
+    await Promise.all(q.docs.map(d => ped(d.id).set({ cad: null, cadAte: null }, { merge: true })));
+  }
   async function novo(b) {
     const p = pessoa(b); if (b.ok !== true) throw erro('Marque a autorização de contato para continuar.');
-    const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora());
+    const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora()), cad = b.cpf === undefined ? null : cadastro(b, t.dia);
+    await limpa(t.dia).catch(() => {});
     const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental HYROX' }], redirect_url: VOLTA, webhook_url: aviso,
       customer: { name: p.nome, phone_number: '+' + (p.tel.length > 11 ? p.tel : '55' + p.tel) } });
-    await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod: 'hyrox', dia: t.dia, hora: t.hora });
+    await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod: 'hyrox', dia: t.dia, hora: t.hora, ...(cad ? { cad, cadAte: soma(t.dia, GUARDA) } : {}) });
     return { id, url };
   }
   /* Confirma na propria InfinitePay. O aviso que chega nao tem assinatura, entao nunca vale sozinho. */
@@ -74,42 +91,58 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (!codOk(tx) || !codOk(slug)) return { st: s.st };
     const c = await api.pago(id, tx, slug); if (!c) return { st: s.st };
     const t = agoraBR(agora()), q = await db.collection('leads').where('tel', '==', s.tel).limit(5).get();
-    const jaTem = q.docs.find(d => !d.data().cid), lid = jaTem ? jaTem.id : 'l' + id.slice(2, 16);
+    const k = s.cad || null;
+    const pl = k ? (await db.collection('planos').where('periodo', '==', 'Diária').limit(20).get()).docs.find(d => +d.data().valor === VALOR && (d.data().mods || []).includes('hyrox')) : null;
     await db.runTransaction(async tr => {
       const uso = db.doc('pagamentosTx/' + txId(tx));
-      const [a, u] = await Promise.all([tr.get(ped(id)), tr.get(uso)]);
+      const [a, u, agr] = await Promise.all([tr.get(ped(id)), tr.get(uso), k ? tr.get(db.collection('clientes').where('cpf', '==', k.cpf).limit(5)) : { docs: [] }]);
       if (a.data().st !== 'aguardando') return;
       if (u.exists && u.data().id !== id) throw erro('Este pagamento já foi usado.', 409);
-      const pg = { id, valor: VALOR, dia: t.dia };
+      /* CPF novo: entra como aluno. CPF ja cadastrado com o mesmo nascimento: ganha a diaria e nada mais muda. Nascimento diferente: so oportunidade, para a equipe conferir. */
+      const dono = k && agr.docs.find(d => d.data().nascimento === k.nascimento), cid = !k || (agr.docs.length && !dono) ? '' : dono ? dono.id : 'c' + id.slice(2, 16);
+      const jaTem = q.docs.find(d => !d.data().cid || d.data().cid === cid), lid = jaTem ? jaTem.id : 'l' + id.slice(2, 16);
+      const pg = { id, valor: VALOR, dia: t.dia }, tel = s.tel.length > 11 && s.tel.startsWith('55') ? s.tel.slice(2) : s.tel;
+      const obs = k && !cid ? { obs: 'Pagou a diária com o CPF ' + k.cpf + ', que já está cadastrado com outra data de nascimento. Conferir.' } : {}, liga = cid ? { cid, diaria: true } : {};
+      const plano = pl ? pl.data().nome : PLANO.nome, planoId = pl ? pl.id : 'diaria-hyrox';
+      if (cid) {
+        if (!pl) tr.set(db.doc('planos/' + planoId), PLANO);
+        const contratos = { [id]: { planoId, plano, inicio: t.dia, fim: t.dia, valor: VALOR, mes: t.dia.slice(0, 7), diaria: true } };
+        tr.set(db.doc('clientes/' + cid), dono ? { contratos } : { nome: s.nome, cpf: k.cpf, telefone: tel, nascimento: k.nascimento, email: k.email, sexo: k.sexo, origem: 'Particular', obs: 'Cadastro feito no agendamento online.' + (k.obj ? ' Objetivo: ' + k.obj : ''), criado: t.dia, contratos }, { merge: true });
+      }
       tr.set(uso, { id });
-      tr.set(ped(id), { st: 'pago', lid, metodo: c.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
-      if (jaTem) tr.set(db.doc('leads/' + lid), { pagoExp: pg, perdido: false }, { merge: true });
-      else tr.set(db.doc('leads/' + lid), { nome: s.nome, tel: s.tel, email: '', obj: '', origem: 'Agendamento online', criado: t.dia, hora: t.hora, contato: true, aulas: {}, pagoExp: pg });
-      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid: '', nome: s.nome, cpf: '', desc: 'Diária · aula experimental HYROX', bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), tipo: 'avulso', forma: metodo(c.metodo) } } }, { merge: true });
+      tr.set(ped(id), { st: 'pago', lid, metodo: c.metodo, pagoEm: t.dia, pagoHora: t.hora, ...(k ? { cad: null, cadAte: null, comCad: true, email: k.email, obj: k.obj, ...(cid ? { cid } : {}) } : {}) }, { merge: true });
+      if (jaTem) tr.set(db.doc('leads/' + lid), { pagoExp: pg, perdido: false, ...liga, ...obs }, { merge: true });
+      else tr.set(db.doc('leads/' + lid), { nome: s.nome, tel: s.tel, email: k?.email || '', obj: k?.obj || '', origem: 'Agendamento online', criado: t.dia, hora: t.hora, contato: true, aulas: {}, pagoExp: pg, ...liga, ...obs });
+      tr.set(db.doc('vendas/' + t.dia.slice(0, 7)), { lista: { [id]: { cid, nome: s.nome, cpf: cid ? k.cpf : '', desc: cid ? plano : 'Diária · aula experimental HYROX', bruto: VALOR, desconto: 0, valor: VALOR, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), forma: metodo(c.metodo),
+        ...(cid ? { tipo: 'plano', planoId, inicio: t.dia, fim: t.dia, online: true } : { tipo: 'avulso' }) } } }, { merge: true });
     });
     return estado(id);
   }
   async function estado(id) {
     if (!idOk(id)) throw erro('Pedido inválido.');
     const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
-    return s.st === 'aguardando' ? { st: s.st } : { st: s.st, nome: s.nome, tel: s.tel, ...(s.data ? { data: s.data, hora: s.aulaHora } : {}) };
+    return s.st === 'aguardando' ? { st: s.st } : { st: s.st, nome: s.nome, tel: s.tel, cad: s.comCad === true, ...(s.data ? { data: s.data, hora: s.aulaHora } : {}) };
   }
   async function agendar(b) {
     const { id, data, aula } = b; if (!idOk(id)) throw erro('Pedido inválido.');
     if (!/^\d{4}-\d\d-\d\d$/.test(data || '') || typeof aula !== 'string' || !/^[\w-]{1,60}$/.test(aula)) throw erro('Escolha o dia e o horário.');
     const t = agoraBR(agora()); if (data < t.dia || data > soma(t.dia, 7)) throw erro('Escolha um dia dos próximos 7 dias.');
-    const p = pessoa(b), email = txt(b.email, 120), obj = txt(b.obj, 200);
     return db.runTransaction(async tr => {
-      const ref = db.doc('agenda/' + data), [s0, a0, g0] = await Promise.all([tr.get(ped(id)), tr.get(db.doc('aulas/' + aula)), tr.get(ref)]);
+      const ref = db.doc('agenda/' + data); const [s0, a0, g0] = await Promise.all([tr.get(ped(id)), tr.get(db.doc('aulas/' + aula)), tr.get(ref)]);
       const s = s0.data(), a = a0.data(); if (!s) throw erro('Pedido não encontrado.', 404);
       if (s.st === 'agendado') return { ok: true, data: s.data, hora: s.aulaHora };
       if (s.st !== 'pago') throw erro('O pagamento ainda não foi confirmado.', 402);
+      const p = s.comCad ? s : pessoa(b), email = s.comCad ? '' : txt(b.email, 120), obj = s.comCad ? '' : txt(b.obj, 200); // com cadastro, valem os dados que ja foram pagos
       if (!a || a.mod !== s.mod || !(a.dias || []).map(Number).includes(new Date(data + 'T12:00:00Z').getUTCDay()) || (data === t.dia && a.hora <= t.hora)) throw erro('Este horário não está mais disponível. Escolha outro.', 409);
       const v = +a.vagas || 0, n = Object.values(g0.data()?.lista || {}).filter(x => x.aula === aula).length;
       if (v && n >= v) throw erro('Essa turma acabou de lotar. Escolha outro horário.', 409);
-      const ag = id.slice(2, 18);
-      tr.set(ref, { lista: { [ag]: { aula, lid: s.lid, nome: p.nome, exp: true, hora: '', serie: '', valor: VALOR, pago: true, via: 'online' } } }, { merge: true });
+      const ag = id.slice(2, 18), k0 = s.cid ? (await tr.get(db.doc('clientes/' + s.cid))).data() : null;
+      tr.set(ref, { lista: { [ag]: { aula, lid: s.lid, ...(s.cid ? { cid: s.cid } : {}), nome: p.nome, exp: true, hora: '', serie: '', valor: VALOR, pago: true, via: 'online' } } }, { merge: true });
       tr.set(db.doc('leads/' + s.lid), { nome: p.nome, tel: p.tel, ...(email ? { email } : {}), ...(obj ? { obj } : {}), perdido: false, aulas: { [ag]: { data, aula, mod: a.mod, hora: a.hora, serie: '', valor: VALOR, pago: true } } }, { merge: true });
+      if (k0?.contratos?.[id]) { // a diaria passa a valer no dia da aula
+        tr.set(db.doc('clientes/' + s.cid), { contratos: { [id]: { inicio: data, fim: data } } }, { merge: true });
+        tr.set(db.doc('vendas/' + s.pagoEm.slice(0, 7)), { lista: { [id]: { inicio: data, fim: data } } }, { merge: true });
+      }
       tr.set(ped(id), { st: 'agendado', data, aula, aulaHora: a.hora }, { merge: true });
       return { ok: true, data, hora: a.hora };
     });
