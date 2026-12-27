@@ -1,8 +1,8 @@
 # Instala ou atualiza o atendimento por IA do WhatsApp num computador Windows da academia.
 # Quem chama e o arquivo gerado pelo atendimento.sh. So letras sem acento: o Windows le este arquivo em outra codificacao.
-param([string]$Fonte = '')
+param([string]$ZIP = 'https://codeload.github.com/thiagoduque84/3rexfit/zip/refs/heads/main')
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-$D = Join-Path $env:ProgramData '3rex-atendimento'; $TAREFA = '3REX Atendimento WhatsApp'; $ZIP = 'https://codeload.github.com/thiagoduque84/3rexfit/zip/refs/heads/main'
+$D = Join-Path $env:ProgramData '3rex-atendimento'; $TAREFA = '3REX Atendimento WhatsApp'
 $NODE = 'node-v22.24.0-win-x64'; $NODESHA = '4263B6F719B291CEEC663D4416100E745429F3981E76EB97D362409E635E3366'; $BAILEYS = '7.3.0'
 function Roda([string]$oque, [scriptblock]$b) { $ErrorActionPreference = 'Continue'; $s = & $b 2>&1 | Out-String; if ($LASTEXITCODE -ne 0) { throw "$oque`: $($s.Trim())" } }
 function Expande($zip, $dest) { New-Item -ItemType Directory -Force $dest | Out-Null; Roda 'abrir arquivo' { & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $dest } }
@@ -29,8 +29,12 @@ try {
   }
   Write-Host '3/5 Baixando o atendimento (uns 3 minutos, nao feche)...'
   $novo = "$D\novo"; if (Test-Path $novo) { Remove-Item -Recurse -Force $novo }; New-Item -ItemType Directory $novo | Out-Null
-  if ($Fonte) { Copy-Item "$Fonte\*" $novo -Include '*.js', 'package.json' }
-  else { Invoke-WebRequest -UseBasicParsing $ZIP -OutFile "$D\app.zip"; Expande "$D\app.zip" "$D\baixado"; Copy-Item "$D\baixado\*\servidor\*" $novo -Include '*.js', 'package.json'; Remove-Item -Recurse -Force "$D\baixado", "$D\app.zip" }
+  if (Test-Path "$D\baixado") { Remove-Item -Recurse -Force "$D\baixado" }
+  Invoke-WebRequest -UseBasicParsing $ZIP -OutFile "$D\app.zip"; Expande "$D\app.zip" "$D\baixado"
+  # a pasta de dentro sai por nome: com * no meio do caminho, o -Include do Windows nao copia nada e nao avisa
+  $raiz = (Get-ChildItem "$D\baixado" -Directory | Select-Object -First 1).FullName; Copy-Item "$raiz\servidor\*" $novo -Include '*.js', 'package.json'
+  foreach ($x in 'zap.js', 'atendimento.js', 'gemini.js', 'package.json') { if (-not (Test-Path "$novo\$x")) { throw "faltou o arquivo $x." } }
+  Remove-Item -Recurse -Force "$D\baixado", "$D\app.zip"
   $env:Path = "$D\$NODE;$env:Path"
   Push-Location $novo; try { Roda 'baixar partes' { & "$D\$NODE\node.exe" "$D\$NODE\node_modules\npm\bin\npm-cli.js" install --omit=dev --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --loglevel=error "@whiskeysockets/baileys@$BAILEYS" } } finally { Pop-Location }
   if (Test-Path "$D\app") { Remove-Item -Recurse -Force "$D\app" }; Rename-Item $novo 'app'
