@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { EventEmitter } = require('node:events');
-const { criar, criarLinha, criarEnvio, chatDe, textoDe } = require('./zap');
+const { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe } = require('./zap');
 const AGORA = Date.parse('2026-12-25T14:00:00-03:00'), T = '5527999990000', J = T + '@s.whatsapp.net';
 const msg = (key = {}, x = {}) => ({ key: { remoteJid: J, id: 'ABC', fromMe: false, ...key }, messageTimestamp: AGORA / 1000, pushName: 'Joana', message: { conversation: 'oi' }, ...x });
 function monta({ ligado = true } = {}) {
@@ -9,7 +9,7 @@ function monta({ ligado = true } = {}) {
   const at = { config: async () => ({ ligado }), guardar: async m => (x.g.push(m), m.de === 'cliente'), responder: async (...a) => (x.r.push(a), 'respondida'), teste: async b => { if (b.ruim) throw Object.assign(new Error('Escreva uma mensagem.'), { publico: true }); if (b.cai) throw new Error('chave secreta'); return { resposta: 'oi' }; } };
   const envio = { meu: id => id === 'MEU', parado: () => !!x.parado, chegou: (...a) => x.lidas.push(a) };
   const docs = [['a', { msgs: [{ id: '1', de: 'cliente' }] }], ['b', { msgs: [{ id: '2', de: 'ia' }] }], ['c', { resp: '3', msgs: [{ id: '3', de: 'cliente' }] }]].map(([id, d]) => ({ id, data: () => d }));
-  x.z = criar({ db: { doc: () => ({ set: async v => Object.assign(x.est, v) }), collection: () => ({ where: () => ({ get: async () => ({ docs }) }) }) }, at, linha, envio, agora: () => AGORA, log() {} }); return x;
+  x.z = criar({ db: { doc: () => ({ set: async v => Object.assign(x.est, v) }), collection: () => ({ where: () => ({ get: async () => ({ docs }) }) }) }, at, linha, envio, agora: () => AGORA, acaso: () => 0.5, espera: async ms => { x.esperou = ms; }, log() {} }); return x;
 }
 test('so conversas individuais; grupos, status e canais ficam de fora; texto e midias', () => {
   assert.equal(chatDe({ remoteJid: J }), J); assert.equal(chatDe({ remoteJid: T + ':12@s.whatsapp.net' }), J); assert.equal(chatDe({ remoteJid: '123@lid' }), '123@lid');
@@ -34,7 +34,7 @@ test('pedidos da tela: conectar, codigo, desconectar; antigo ou repetido nao val
 test('retoma so quem ficou sem resposta', async () => { const x = monta(); await x.z.retomar(); assert.deepEqual(x.r, [['a', '1']]); });
 test('conversa de teste devolve a resposta sem mostrar erro interno', async () => {
   const x = monta(), vai = async (b, em = AGORA) => { let r = null; await x.z.testar({ set: async v => { r = v; } }, b, em); return r; };
-  assert.deepEqual(await vai({}), { r: { resposta: 'oi' } }); assert.match((await vai({ ruim: 1 })).erro, /Escreva/); assert.doesNotMatch((await vai({ cai: 1 })).erro, /secreta/); assert.equal(await vai({}, AGORA - 200e3), null); assert.equal(await vai({ r: {} }), null);
+  assert.deepEqual(await vai({}), { r: { resposta: 'oi' } }); assert.equal(x.esperou, 7500); assert.match((await vai({ ruim: 1 })).erro, /Escreva/); assert.doesNotMatch((await vai({ cai: 1 })).erro, /secreta/); assert.equal(await vai({}, AGORA - 200e3), null); assert.equal(await vai({ r: {} }), null);
 });
 test('envio: um por vez, com digitando e pausa; restricao do WhatsApp para tudo', async () => {
   const l = []; let t = AGORA, cod = ''; const n = k => async (c, x) => { l.push([k, c, x]); }, linha = { visto: n('visto'), digitando: n('dig'), enviar: async (c, x, id) => { if (cod) throw Object.assign(new Error('recusou'), { cod }); l.push(['env', c, x, id]); } };
@@ -56,4 +56,11 @@ test('linha: QR, conectar, queda, recusa e aparelho removido', async t => {
   esperas.length = 0; await cai(428); await tique(); assert.equal(ss.length, 4); assert.deepEqual(esperas, [6000]); await assert.rejects(L.enviar(J, 'oi', 'x'), /desconectado/); ss[2].ev.emit('connection.update', { connection: 'open' }); await tique(); assert.equal(L.st(), 'ligando');
   await cai(403); await tique(); assert.equal(ss.length, 4); assert.match(est.at(-1)[1], /recusou/); assert(L.temSessao()); await L.abre(); await evento({ connection: 'open' }); await cai(401); assert.match(est.at(-1)[1], /desconectado pelo celular/); assert(!fs.existsSync(pasta));
   await L.abre(); await evento({ connection: 'open' }); await L.sair(); assert(ss.at(-1).saiu); assert.equal(L.st(), 'desconectado');
+});
+test('imagem e localizacao no formato do WhatsApp; leitura da imagem nova', async () => {
+  const D = { 'atendimentoImagens/f': { img: 'data:image/jpeg;base64,QUJD', w: 10, h: 20, mini: 'QQ==' }, 'atendimentoFotos/f': { nome: '', ler: true } }, db = { doc: p => ({ get: async () => ({ data: () => D[p] }), set: async v => { D[p] = { ...D[p], ...v }; } }) }, c = criarConteudo(db);
+  assert.deepEqual(await c({ tipo: 'foto', id: 'f' }), { image: Buffer.from('ABC'), mimetype: 'image/jpeg', width: 10, height: 20, jpegThumbnail: 'QQ==' }); await assert.rejects(c({ tipo: 'foto', id: 'x' })); assert.equal((await c({ tipo: 'local', lat: -20.1, lng: -40.2 })).location.degreesLatitude, -20.1); assert.equal(await c({ tipo: 'local', link: 'https://m' }), 'https://m');
+  const env = [], e = criarEnvio({ conteudo: c, espera: async () => {}, linha: { visto: async () => {}, digitando: async () => { env.push('dig'); }, enviar: async (h, x) => { env.push(x); } } }); await e.zap({ chat: 'A' }, '', { tipo: 'foto', id: 'f' }); assert.equal(env.length, 1); assert(env[0].image);
+  const n = [], z = ler => criar({ db, at: {}, linha: {}, envio: {}, ler, log() {} }); await z(async (...a) => { n.push(a); return { nome: 'Planos', texto: 'Lite' }; }).lerFoto('f', D['atendimentoFotos/f']); assert.deepEqual(n, [['image/jpeg', 'QUJD']]); assert.deepEqual(D['atendimentoFotos/f'], { nome: 'Planos', ler: false, erro: '', texto: 'Lite' });
+  D['atendimentoFotos/f'].ler = true; await z(async () => { throw new Error('x'); }).lerFoto('f', D['atendimentoFotos/f']); assert.match(D['atendimentoFotos/f'].erro, /Escreva/); assert.equal(D['atendimentoFotos/f'].ler, false);
 });
