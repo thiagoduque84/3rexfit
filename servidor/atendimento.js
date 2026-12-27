@@ -54,7 +54,7 @@ function contexto({ cfg, planos, mods, aulas }) {
 - Demais modalidades: gratuita.
 Para marcar, veja os horários com ver_horarios_experimental e marque com marcar_experimental. Quem preferir pode marcar sozinho no link acima. Chegar 10 minutos antes.
 </aula_experimental>
-<informacoes_da_academia>\n${txt(cfg.info, 8000) || 'Nada informado.'}\n</informacoes_da_academia>
+<informacoes_da_academia>\n${[txt(cfg.endereco, 500) && 'Endereço: ' + txt(cfg.endereco, 500), txt(cfg.funciona, 500) && 'Funcionamento: ' + txt(cfg.funciona, 500), txt(cfg.info, 8000)].filter(Boolean).join('\n') || 'Nada informado.'}\n</informacoes_da_academia>
 <app_do_aluno>
 Endereço: ${APP} (abre no navegador do celular, e o próprio site convida para instalar).
 Primeiro acesso: entrar com o CPF; a senha são os 6 números da data de nascimento, dia, mês e ano. Exemplo: 05/03/1990 vira 050390.
@@ -72,7 +72,7 @@ Como escrever
 
 O que você pode afirmar
 - Use somente os dados abaixo. Nunca invente preço, desconto, horário, vaga, endereço ou regra, e não faça contas com valores.
-- Só diga que marcou, cadastrou ou gerou link depois que a ferramenta confirmar. Copie os links exatamente como vieram.
+- Só diga que marcou ou gerou link depois que a ferramenta confirmar. Copie os links exatamente como vieram.
 - Se a informação não estiver nos dados, diga que vai confirmar com a equipe e passe a conversa.
 - Em feriados o horário pode mudar: se os dados não falarem do feriado, passe para a equipe.
 - Não dê orientação médica nem de treino. Diante de dor, lesão ou problema de saúde, passe para a equipe.
@@ -81,12 +81,12 @@ Passe para a equipe (campo "passar") quando a pessoa pedir para falar com algué
 
 Matrícula, quando a pessoa quiser fechar. Peça uma coisa de cada vez, sem parecer formulário:
 1. Ajude a escolher o plano, com base no que ela quer treinar e em quantas vezes por semana.
-2. Peça nome completo, CPF, data de nascimento e e-mail (o e-mail é opcional). Diga que é para o cadastro na academia.
-3. Repita os dados e o plano e pergunte se está tudo certo. Só depois do sim, use cadastrar.
-4. Use gerar_pagamento e mande o link. Pix ou cartão, pela InfinitePay. O valor é sempre o do plano.
-5. Diga que a confirmação chega aqui sozinha. Se ela disser que pagou, use conferir_pagamento. Nunca confirme pagamento por comprovante ou pela palavra da pessoa.
-6. Depois de pago, ajude com o app: baixar, primeiro acesso, rosto e agendamento das aulas.
-Quem já é aluno renova pelo app. Não peça foto de documento, senha nem dados de cartão.
+2. Quando ela disser qual plano quer, use iniciar_matricula. O sistema pergunta os dados, confere, cadastra e manda o link de pagamento sozinho.
+3. Pix ou cartão, pela InfinitePay. O valor é sempre o do plano.
+4. Diga que a confirmação chega aqui sozinha. Se ela disser que pagou, use conferir_pagamento. Nunca confirme pagamento por comprovante ou pela palavra da pessoa.
+5. Depois de pago, ajude com o app: baixar, primeiro acesso, rosto e agendamento das aulas.
+Quem já é aluno renova pelo app.
+Nunca peça nome, CPF, data de nascimento, e-mail, telefone, foto de documento, senha nem dados de cartão: quando for preciso, o sistema pergunta. Dados pessoais aparecem escondidos para você, entre colchetes.
 
 Sobre você
 - Não precisa se apresentar como robô a cada mensagem. Se a pessoa perguntar se fala com uma pessoa ou com um robô, diga a verdade: você é o assistente virtual da 3REX, e pode chamar alguém da equipe. Nunca diga que é humano.
@@ -114,9 +114,8 @@ const F = (name, description, properties) => ({ name, description, strict: true,
 const T = d => ({ type: 'string', description: d });
 const FERRAMENTAS = [
   F('ver_horarios_experimental', 'Dias e horários com vaga para aula experimental de uma modalidade, de hoje até os próximos 7 dias. Use antes de oferecer ou marcar um horário.', { modalidade: T('Nome da modalidade, como aparece nos horários') }),
-  F('marcar_experimental', 'Marca a aula experimental depois que a pessoa escolheu o dia e o horário e disse o nome completo.', { nome: T('Nome completo'), data: T('AAAA-MM-DD, vinda de ver_horarios_experimental'), aula: T('Código da turma, vindo de ver_horarios_experimental'), hora: T('HH:MM, vinda de ver_horarios_experimental'), serie: { type: 'string', enum: ['propria', 'nossa', 'nao_se_aplica'], description: 'Só na musculação: propria se a pessoa traz o treino, nossa se a 3REX monta. Nas outras, nao_se_aplica.' } }),
-  F('cadastrar', 'Cadastra a pessoa no sistema para a matrícula. Só use depois que ela confirmou os dados.', { nome: T('Nome completo'), cpf: T('CPF, só números'), nascimento: T('Data de nascimento em AAAA-MM-DD'), email: T('E-mail, ou vazio se a pessoa não quis dar') }),
-  F('gerar_pagamento', 'Gera o link de pagamento do plano escolhido. Exige que cadastrar já tenha dado certo nesta conversa.', { plano: T('Código do plano, o que vem depois de "plano" entre colchetes') }),
+  F('marcar_experimental', 'Marca a aula experimental depois que a pessoa escolheu o dia e o horário. Se faltar o nome, o sistema pergunta.', { data: T('AAAA-MM-DD, vinda de ver_horarios_experimental'), aula: T('Código da turma, vindo de ver_horarios_experimental'), hora: T('HH:MM, vinda de ver_horarios_experimental'), serie: { type: 'string', enum: ['propria', 'nossa', 'nao_se_aplica'], description: 'Só na musculação: propria se a pessoa traz o treino, nossa se a 3REX monta. Nas outras, nao_se_aplica.' } }),
+  F('iniciar_matricula', 'Começa a matrícula no plano que a pessoa escolheu: o sistema recolhe os dados e manda o link de pagamento. Só use quando ela disser que quer esse plano.', { plano: T('Código do plano, o que vem depois de "plano" entre colchetes') }),
   F('conferir_pagamento', 'Consulta no sistema se o pagamento da matrícula desta conversa já foi aprovado.', {})
 ];
 /* cliente: SDK da Anthropic. usar(nome, dados) -> texto. Se a resposta nao servir, devolve null e a conversa vai para a equipe. */
@@ -133,6 +132,7 @@ function criarIA(cliente, modelo = MODELO) {
         const res = [];
         for (const b of r.content.filter(x => x.type === 'tool_use')) {
           let t, ruim = false; try { t = await usar(b.name, b.input || {}); } catch (e) { if (!e.publico) throw e; t = e.message; ruim = true; }
+          if (t?.fim) return { resposta: t.fim, passar: false, motivo: '', interessado: true, fontes: [t.fim] }; // o sistema assume a conversa para recolher os dados
           fontes.push(t); res.push({ type: 'tool_result', tool_use_id: b.id, content: t, ...(ruim ? { is_error: true } : {}) });
         }
         h.push({ role: 'assistant', content: r.content }, { role: 'user', content: res }); continue;
@@ -146,18 +146,62 @@ function criarIA(cliente, modelo = MODELO) {
   };
 }
 
+const EQ = 'Não dá para fazer isso por aqui: passe para a equipe. Motivo: ';
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[!.,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+/* Dados pessoais nao vao para a IA: no plano gratis, o Google pode ler e guardar o que ela recebe. */
+const esconde = t => String(t).replace(/[^\s@,;:]+@[^\s@]+\.[^\s@,;]+/g, '[e-mail]').replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[número]').replace(/\b\d{1,2}[/.-]\d{1,2}[/.-](?:19|20)\d{2}\b/g, '[data]').replace(/(?:\+?55\s*)?\(?\b\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/g, '[número]');
+const paraIA = msgs => msgs.map(m => ({ de: m.de, txt: m.priv ? (m.de === 'cliente' ? '[informou dados do cadastro]' : '[o sistema perguntou ou conferiu dados do cadastro]') : esconde(m.txt) }));
+
+/* Ficha: o sistema pergunta os dados, um por vez, sem a IA. */
+const PERGUNTA = { nome: 'Qual é o seu nome completo?', cpf: 'Qual é o seu CPF?', nascimento: 'Qual é a sua data de nascimento? Exemplo: 05/03/1990', email: 'Qual é o seu e-mail? Se não quiser informar, responda "pular".' };
+const DENOVO = { nome: 'Preciso do nome e do sobrenome, só com letras.', cpf: 'Esse CPF não confere.', nascimento: 'Não entendi a data. Escreva com dia, mês e ano.', email: 'Esse e-mail não parece certo.' };
+function colher(t, passo) {
+  const r = {}; t = String(t || '');
+  const c = (t.match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g) || []).find(cpfOk); if (c) r.cpf = dig(c);
+  const e = t.match(/[^\s@,;:]+@[^\s@]+\.[^\s@,;]+/); if (e) r.email = e[0].toLowerCase(); else if (passo === 'email' && /^(pular|pula|nao|sem|nenhum|prefiro nao|nao tenho|nao quero)\b/.test(norm(t))) r.email = '';
+  const d = t.match(/(?<!\d)(\d{1,2})\s*[/.\- ]\s*(\d{1,2})\s*[/.\- ]\s*((?:19|20)\d{2})(?!\d)/) || (passo === 'nascimento' && t.match(/(?<!\d)(\d{2})(\d{2})((?:19|20)\d{2})(?!\d)/));
+  if (d) { const iso = `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`, x = new Date(iso + 'T12:00:00Z'); if (!isNaN(x) && x.toISOString().slice(0, 10) === iso && iso >= '1920-01-01' && x < Date.now()) r.nascimento = iso; }
+  if (passo === 'nome') {
+    const n = linha(t.split('\n').find(l => /\p{L}{2}/u.test(l) && !/[\d@]/.test(l)) || '', 80).replace(/^(?:(?:oi|ola|olá|claro|ok)[,!. ]+)?(?:o )?(?:meu nome (?:completo )?(?:é|e)|me chamo|nome(?: completo)?:?|sou o|sou a|sou|é)\s+/i, '').replace(/[.!,]+$/, '');
+    if (/^[\p{L}'’. -]+$/u.test(n) && n.split(' ').length >= 2 && n.split(' ').length <= 9 && !/\b(quero|queria|qual|quanto|como|sim|nao|pode|tem|preco|valor|plano|horario|aula|obrigad[oa])\b/.test(norm(n))) r.nome = n;
+  }
+  return r;
+}
+
+/* Menu rapido de 1 a 6: respostas prontas, com os dados do sistema. Funciona mesmo quando o limite gratis da IA acaba. */
+const OPCOES = '*1* Horários\n*2* Planos\n*3* Matrícula\n*4* Aula experimental\n*5* Endereço\n*6* Falar com a equipe';
+const MENU = `Olá! Bem-vindo(a) à *3REX Training Club* 💪\nSou o assistente virtual da academia. Pode escrever a sua dúvida ou mandar o número:\n\n${OPCOES}`;
+const OI = /^(?:(?:oi+|ola+|opa|e ai|eai|hey|bom dia|boa tarde|boa noite|tudo bem|tudo bom|td bem|menu|inicio)[ ?]*)+$/;
+function rapida(t, msgs, { cfg, planos, mods, aulas }, agora) {
+  const n = norm(t), ia = msgs.filter(m => m.de === 'ia').at(-1), nova = !ia || agora - (ia.em || agora) > 6 * HORA;
+  if (n === 'menu' || (nova && OI.test(n))) return { resposta: MENU, menu: true };
+  if (!ia?.menu || !/^[1-6]$/.test(n)) return null;
+  const nome = id => mods[id]?.nome || id, P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([, p]) => p).sort((a, b) => a.valor - b.valor);
+  const lp = P.map(p => `• *${p.nome}*: ${brl(p.valor)} (${p.periodo || 'Mensal'})${p.mods?.length ? '\n  ' + p.mods.map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') : ''}`).join('\n');
+  const equipe = motivo => ({ resposta: PASSOU, passar: true, motivo });
+  if (n === '1') {
+    const g = {}; for (const a of Object.values(aulas)) ((g[nome(a.mod)] ||= {})[(a.dias || []).map(Number).sort().map(d => DIAS[d].slice(0, 3)).join(', ')] ||= []).push(a.hora + (a.fim ? '-' + a.fim : ''));
+    const l = Object.entries(g).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([m, x]) => `*${m}*\n` + Object.entries(x).map(([d, h]) => `${d}: ${[...new Set(h)].sort().join(', ')}`).join('\n')).join('\n\n'), f = txt(cfg.funciona, 500);
+    return f || l ? { resposta: [f && 'Funcionamento: ' + f, l, 'As aulas precisam ser agendadas antes. Quer saber mais alguma coisa? É só escrever.'].filter(Boolean).join('\n\n'), menu: true } : equipe('Perguntou os horários, que não estão no sistema');
+  }
+  if (n === '2') return lp ? { resposta: `Nossos planos:\n\n${lp}\n\nPara se matricular, mande *3*. Se quiser ajuda para escolher, me conte o que você quer treinar.`, menu: true, interessado: true } : equipe('Perguntou os planos');
+  if (n === '3') return lp ? { resposta: `Que bom! Qual plano você quer?\n\n${lp}\n\nSe estiver em dúvida, me conte o que quer treinar e quantas vezes por semana.`, interessado: true } : equipe('Quer se matricular');
+  if (n === '4') return { resposta: `Qual modalidade você quer experimentar? ${Object.values(mods).map(m => m.nome).sort().join(', ')}.\n\nNo HYROX a aula experimental custa ${brl(DIARIA)} e é marcada pelo link. Nas outras, posso marcar por aqui ou você marca sozinho: ${AGENDAR}`, interessado: true };
+  if (n === '5') return txt(cfg.endereco, 500) ? { resposta: `Estamos aqui: ${txt(cfg.endereco, 500)}`, menu: true } : equipe('Perguntou o endereço');
+  return equipe('Pediu para falar com a equipe');
+}
+
 /* dep: { db, ia, zap(conversa, texto), matricula, agora(), espera(ms), log } */
 function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera = ms => new Promise(f => setTimeout(f, ms)), log = console.log }) {
-  const erro = m => Object.assign(new Error(m), { publico: true });
+  const erro = m => Object.assign(new Error(m), { publico: true, ...(m.startsWith(EQ) ? { equipe: m.slice(EQ.length) } : {}) });
   const ref = c => db.doc('conversas/' + c), hoje = () => agoraBR(agora());
   const tudo = async c => Object.fromEntries((await db.collection(c).get()).docs.map(d => [d.id, d.data()]));
   const achar = async (c, k, v) => (await db.collection(c).where(k, '==', v).limit(5).get()).docs;
   const config = async () => (await db.doc('atendimento/config').get()).data() || {};
   const junta = (d, m) => [...(d.msgs || []), m].slice(-GUARDA);
   const quando = () => { const t = hoje(); return `${DIAS[semana(t.dia)]}, ${br(t.dia)}, ${t.hora}`; };
-  const EQ = 'Não dá para fazer isso por aqui: passe para a equipe. Motivo: ';
 
-  /* Um conjunto de ferramentas por resposta. est guarda o que ja aconteceu na conversa (cadastro, pedido, aula). simula: nada e gravado. */
+  /* Um conjunto de ferramentas por resposta: faz sao as do sistema, ia sao as que a IA enxerga. est guarda o que ja aconteceu na conversa (cadastro, pedido, aula). simula: nada e gravado. */
   function ferramentas({ cfg, planos, mods, aulas, tel, est, conv, simula }) {
     const guarda = async x => { Object.assign(est, x); if (!simula) await ref(conv).set(x, { merge: true }); };
     const dono = async () => tel.length >= 10 ? (await achar('leads', 'tel', tel)).find(d => !d.data().cid) : null;
@@ -177,7 +221,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         }
         return l.join('\n') || 'Sem horários livres nos próximos dias.';
       },
-      async marcar_experimental({ nome, data, aula, hora, serie }) {
+      async marcar_experimental({ nome, data, aula, hora, serie }, soVer = false) {
         const t = hoje(), a = aulas[aula]; nome = linha(nome, 80);
         if (nome.split(' ').length < 2) throw erro('Falta o nome completo.');
         if (tel.length < 10) throw erro('Não vejo o telefone desta pessoa. Mande o link ' + AGENDAR + ' para ela marcar.');
@@ -186,6 +230,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         if (m && !['propria', 'nossa'].includes(serie)) throw erro('Pergunte se a pessoa traz o próprio treino ou se a 3REX monta.');
         const ld = await dono(), fut = Object.values(ld?.data().aulas || {}).concat(est.exp ? [est.exp] : []).find(x => !x.cancel && !x.pres && x.data >= t.dia);
         if (fut) throw erro(`Já existe uma experimental marcada para ${br(fut.data)}. Se quiser trocar, passe para a equipe.`);
+        if (soVer) return '';
         const ag = 'wz' + hash(conv + data + aula, 14), lid = ld?.id || 'wa' + hash(tel, 16), s = m ? serie : '', valor = s === 'nossa' ? DIARIA : 0, exp = { data, aula, mod: a.mod, hora, serie: s, valor };
         if (!simula) await db.runTransaction(async tr => {
           const ra = db.doc('agenda/' + data), rl = db.doc('leads/' + lid), [g, l0] = await Promise.all([tr.get(ra), tr.get(rl)]);
@@ -225,22 +270,78 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         return (await matricula.estado(est.ped.id)).st === 'pago' ? 'Pagamento aprovado e matrícula ativa.' : 'O pagamento ainda não apareceu no sistema. Pode levar alguns minutos.';
       }
     };
-    return async (nome, x) => { if (!usos[nome]) throw erro('Ferramenta desconhecida.'); const z = await usos[nome](x); log('atendimento: usou', nome); return z; };
+    const ia = {
+      ver_horarios_experimental: usos.ver_horarios_experimental, conferir_pagamento: usos.conferir_pagamento,
+      async marcar_experimental(x) {
+        if (est.ficha) return 'O sistema já está recolhendo os dados.';
+        if (est.cad) return usos.marcar_experimental({ ...x, nome: est.cad.nome });
+        await usos.marcar_experimental({ ...x, nome: 'Nome Provisorio' }, true); await guarda({ ficha: { para: 'experimental', passo: 'nome', erros: 0, args: x, dados: {} } }); return { fim: 'Combinado! Para marcar, ' + PERGUNTA.nome[0].toLowerCase() + PERGUNTA.nome.slice(1) };
+      },
+      async iniciar_matricula({ plano }) {
+        if (est.ficha) return 'O sistema já está recolhendo os dados.';
+        if (!planos[plano] || cfg.planos?.[plano] !== true) throw erro('Plano não encontrado. Use um dos planos dos dados.');
+        if (est.cad) return usos.gerar_pagamento({ plano });
+        if (!simula && !matricula) throw erro(EQ + 'o pagamento online não está ligado.');
+        await guarda({ ficha: { para: 'matricula', passo: 'nome', erros: 0, args: { plano }, dados: {} } }); return { fim: `Ótimo! Vou fazer a sua matrícula no plano ${planos[plano].nome}, ${brl(planos[plano].valor)}. São 4 perguntas rápidas para o cadastro.\n\n${PERGUNTA.nome}` };
+      }
+    };
+    return { usos, guarda, ia: async (nome, x) => { if (!Object.hasOwn(ia, nome)) throw erro('Ferramenta desconhecida.'); const z = await ia[nome](x); log('atendimento: usou', nome); return z; } };
   }
   async function situacao(est, aluno) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
-    return [aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && `Cadastro já feito para ${est.cad.nome}.`,
+    return [aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
       est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
+  /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
+  async function preencher(t, est, planos, { usos, guarda }) {
+    const f = est.ficha, n = norm(t), dados = { ...f.dados }, sai = (resposta, x = {}) => ({ resposta, passar: false, motivo: '', interessado: true, priv: true, privCli: true, ...x });
+    const equipe = async motivo => { await guarda({ ficha: null }); return sai(PASSOU, { passar: true, motivo }); };
+    const passo = async (p, antes = '') => { await guarda({ ficha: { ...f, dados, passo: p, erros: 0 } }); return sai(antes + (p === 'confirma' ? `Confira os seus dados:\n\nNome: ${dados.nome}\nCPF: ${dados.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}\nNascimento: ${br(dados.nascimento)}\nE-mail: ${dados.email || 'não informado'}\nPlano: ${planos[f.args.plano]?.nome}\n\nEstá tudo certo? Responda *sim* ou diga o que precisa corrigir.` : PERGUNTA[p])); };
+    if (/^(cancela|cancelar|parar|para|desistir|desisto|sair|menu|deixa pra la|agora nao)\b/.test(n)) { await guarda({ ficha: null }); return n === 'menu' ? { ...sai(MENU), menu: true, priv: false } : sai('Tudo bem, parei por aqui. Quando quiser continuar, é só me chamar!'); }
+    if (/\b(atendente|humano|recepcao|recepcionista|falar com alguem|falar com uma pessoa)\b/.test(n)) return equipe('Pediu uma pessoa durante o cadastro');
+    if (f.passo === 'confirma') {
+      const qual = [['nascimento', /nasc|data/], ['email', /mail/], ['cpf', /cpf/], ['nome', /nome/]].find(([, r]) => r.test(n))?.[0];
+      if (qual) { dados[qual] = null; Object.assign(dados, colher(t, '')); return dados[qual] == null ? passo(qual) : passo('confirma'); }
+      if (/^nao\b|errad|corrig/.test(n)) return sai('Sem problema. O que precisa corrigir: nome, CPF, nascimento ou e-mail?');
+      if (/^(sim|s|isso|certo|ok|correto|corretos|confirmo|confirmado|pode|perfeito|tudo certo|ta certo|esta certo|esta)\b/.test(n)) {
+        try {
+          await usos.cadastrar(dados); await guarda({ ficha: null }); await usos.gerar_pagamento(f.args);
+          return sai(`Cadastro feito! Para ativar o plano ${est.ped.plano}, é só pagar por este link, no Pix ou no cartão:\n${est.ped.url}\n\nAssim que o pagamento for aprovado, eu aviso aqui e explico como usar o app.`, { priv: false });
+        } catch (e) { if (!e.publico) throw e; return equipe('Matrícula: ' + (e.equipe || e.message)); }
+      }
+      if (t.includes('?')) return null;
+      return sai('Responda *sim* se os dados estão certos, ou diga o que precisa corrigir.');
+    }
+    const c = colher(t, f.passo); if (c[f.passo] === undefined && t.includes('?')) return null;
+    if (f.para === 'experimental') {
+      if (c.nome) try {
+        const r = await usos.marcar_experimental({ ...f.args, nome: c.nome }); await guarda({ ficha: null }); return sai(r.replace('Marcada:', 'Tudo certo, sua aula experimental está marcada:') + ' Chegue 10 minutos antes. Até lá!', { priv: false });
+      } catch (e) { if (!e.publico) throw e; if (e.equipe) return equipe(e.equipe); await guarda({ ficha: null }); return sai('Esse horário não está mais disponível. Qual outro dia ou horário você prefere?', { priv: false }); }
+    } else {
+      for (const [k, v] of Object.entries(c)) if (dados[k] == null) dados[k] = v;
+      if (dados[f.passo] != null) return passo(['nome', 'cpf', 'nascimento', 'email'].find(k => dados[k] == null) || 'confirma');
+    }
+    if (f.erros >= 2) return equipe('Precisa de ajuda para completar o cadastro');
+    await guarda({ ficha: { ...f, dados, erros: f.erros + 1 } }); return sai(DENOVO[f.passo] + ' ' + PERGUNTA[f.passo]);
+  }
   async function pensar({ cfg, msgs, aluno, tel, est, conv, simula }) {
-    const [planos, mods, aulas] = await Promise.all(['planos', 'modalidades', 'aulas'].map(tudo));
-    const ctx = contexto({ cfg, planos, mods, aulas }), estado = await situacao(est, aluno);
-    const r = await ia({ ctx, agora: quando(), estado, msgs, usar: ferramentas({ cfg, planos, mods, aulas, tel, est, conv, simula }) });
+    const [planos, mods, aulas] = await Promise.all(['planos', 'modalidades', 'aulas'].map(tudo)), D = { cfg, planos, mods, aulas };
     const sai = (motivo, interessado = false) => ({ resposta: PASSOU, passar: true, motivo, interessado });
+    const t = msgs.slice(msgs.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula });
+    if (est.ficha) { const r = await preencher(t, est, planos, fer); if (r) return r; }
+    const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime()); if (q) return { passar: false, motivo: '', interessado: false, ...q };
+    const ctx = contexto(D), estado = await situacao(est, aluno); let r;
+    try { r = await ia({ ctx, agora: quando(), estado, msgs: paraIA(msgs), usar: fer.ia }); } catch (e) {
+      if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
+      const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
+      return ja ? sai('O limite grátis da IA acabou por hoje') : { resposta: `Já avisei a equipe, que vai te responder por aqui. Enquanto isso, posso ajudar por estas opções. É só mandar o número:\n\n${OPCOES}`, passar: false, menu: true, cota: true, motivo: 'O limite grátis da IA acabou por hoje', interessado: false };
+    }
     if (!r) return sai('A IA não conseguiu responder');
     const { fontes = [], ...z } = r;
     if (!precoOk(z.resposta, ctx + fontes.join(' '))) return sai('A IA ia citar um valor fora da tabela', z.interessado);
     if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return sai('A IA ia mandar um link errado', z.interessado);
+    if (est.ficha && !fontes.includes(z.resposta) && !z.passar) z.resposta += '\n\nVoltando ao cadastro: ' + (PERGUNTA[est.ficha.passo] || 'os dados estão certos?');
+    if (est.ficha && z.passar) await fer.guarda({ ficha: null });
     return z;
   }
   const pausada = d => d.st === 'equipe' && agora().getTime() < (d.ate || 0);
@@ -261,8 +362,10 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   /* o CPF so fica na conversa enquanto e preciso para o cadastro */
   const semCpf = l => l.map(m => ({ ...m, txt: m.txt.replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, x => cpfOk(x) ? '[CPF informado]' : x) }));
-  const registra = (conv, wid, texto, extra = () => ({})) => db.runTransaction(async t => {
-    const x = (await t.get(ref(conv))).data() || {}, em = agora().getTime(), msgs = junta(x, { id: wid || 'ia' + em, de: 'ia', txt: texto, em });
+  /* o que a pessoa respondeu na ficha: a equipe ve na tela, a IA nao recebe */
+  const marcaPriv = l => { const u = l.findLastIndex(m => m.de === 'ia'); return l.map((m, i) => i > u && m.de === 'cliente' ? { ...m, priv: true } : m); };
+  const registra = (conv, wid, texto, extra = () => ({}), { privCli, ...marca } = {}) => db.runTransaction(async t => {
+    const x = (await t.get(ref(conv))).data() || {}, em = agora().getTime(), base = privCli ? { ...x, msgs: marcaPriv(x.msgs) } : x, msgs = junta(base, { id: wid || 'ia' + em, de: 'ia', txt: texto, em, ...marca });
     t.set(ref(conv), { ...x, msgs: x.cad ? semCpf(msgs) : msgs, ult: em, ...extra(x, em) });
   });
   async function responder(conv, id) {
@@ -274,7 +377,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     try {
       if (d.msgs.filter(m => m.de === 'ia' && m.em > agora().getTime() - 24 * HORA).length >= MAX_DIA) { await passar(conv, 'Conversa muito longa'); return 'limite do dia'; }
       const tel = telBR(d.tel), aluno = tel.length >= 10 && (await achar('clientes', 'telefone', tel)).some(c => c.id !== d.cad?.cid);
-      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped }), r = await pensar({ cfg, msgs: d.msgs, aluno, tel, est, conv });
+      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha }), r = await pensar({ cfg, msgs: d.msgs, aluno, tel, est, conv });
       // reserva a resposta: nao envia duas vezes, nem se a equipe assumiu ou chegou outra mensagem enquanto a IA pensava
       const vai = await db.runTransaction(async t => {
         const x = (await t.get(ref(conv))).data();
@@ -283,7 +386,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       });
       if (!vai) return 'nao enviada';
       const wid = await zap(d, r.resposta);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: '', espera: false });
+      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}) });
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
     } catch (e) { await passar(conv, 'Falha ao responder'); throw e; }
@@ -301,11 +404,11 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   /* Conversa de teste da tela: usa os mesmos dados e regras, sem WhatsApp e sem gravar nada. */
   async function teste(b) {
-    const msgs = (Array.isArray(b?.msgs) ? b.msgs.slice(-GUARDA) : []).map(m => ({ de: m?.de === 'ia' ? 'ia' : 'cliente', txt: txt(m?.txt, 2000) })).filter(m => m.txt);
+    const msgs = (Array.isArray(b?.msgs) ? b.msgs.slice(-GUARDA) : []).map(m => ({ de: m?.de === 'ia' ? 'ia' : 'cliente', txt: txt(m?.txt, 2000), menu: m?.menu === true, priv: m?.priv === true, cota: m?.cota === true })).filter(m => m.txt);
     if (msgs.at(-1)?.de !== 'cliente') throw erro('Escreva uma mensagem.');
     const est = structuredClone(b.estado && typeof b.estado === 'object' ? b.estado : {});
     return { ...await pensar({ cfg: await config(), msgs, aluno: false, tel: '27900000000', est, conv: 'teste', simula: true }), estado: est };
   }
   return { guardar, responder, boasVindas, teste, config };
 }
-module.exports = { criar, criarIA, contexto, precoOk, linkOk, telBR, cpfOk, txt };
+module.exports = { criar, criarIA, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };

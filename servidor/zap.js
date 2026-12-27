@@ -128,16 +128,16 @@ function diario(arq) {
   console.log = console.error = console.warn = console.info = grava;
 }
 async function principal() {
-  const { ANTHROPIC_API_KEY, IA_MODELO, INFINITE_TAG, ZAP_PASTA, ZAP_DIARIO } = process.env;
+  const { ANTHROPIC_API_KEY, GEMINI_API_KEY, IA_MODELO, INFINITE_TAG, ZAP_PASTA, ZAP_DIARIO } = process.env;
   if (ZAP_DIARIO) diario(ZAP_DIARIO); const cai = e => { console.error('parou:', e?.stack || e); process.exit(1); }; process.on('uncaughtException', cai); process.on('unhandledRejection', cai); // o Windows liga de novo em 1 minuto
-  if (!ANTHROPIC_API_KEY || !ZAP_PASTA) throw new Error('faltam chaves');
+  if (!(GEMINI_API_KEY || ANTHROPIC_API_KEY) || !ZAP_PASTA) throw new Error('faltam chaves');
   // so um por computador: dois ao mesmo tempo estragam a sessao do WhatsApp
   await new Promise((ok, ruim) => require('node:net').createServer().once('error', ruim).listen(47831, '127.0.0.1', ok));
-  const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), Anthropic = require('@anthropic-ai/sdk'), b = await import('@whiskeysockets/baileys');
+  const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), b = await import('@whiskeysockets/baileys');
   initializeApp({ projectId: 'rex-fit-10f0d' }); const db = getFirestore(), pg = require('./pagamento'), atd = require('./atendimento');
   const matricula = INFINITE_TAG ? require('./matricula').criar({ db, api: pg.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' }) : null;
   let z; const linha = criarLinha({ b, pasta: ZAP_PASTA, ao: { muda: (...a) => z.mudou(...a), chega: m => z.chega(m), restrito: ate => { envio.parar(ate); return z.bater(); } } }), envio = criarEnvio({ linha });
-  const at = atd.criar({ db, matricula, zap: envio.zap, ia: atd.criarIA(new Anthropic({ timeout: 60000, maxRetries: 2 }), IA_MODELO || undefined) }); z = criar({ db, at, linha, envio });
+  const at = atd.criar({ db, matricula, zap: envio.zap, ia: GEMINI_API_KEY ? require('./gemini').criarGemini({ chave: GEMINI_API_KEY, modelo: IA_MODELO }) : atd.criarIA(new (require('@anthropic-ai/sdk'))({ timeout: 60000, maxRetries: 2 }), IA_MODELO || undefined) }); z = criar({ db, at, linha, envio });
   await z.mudou('desconectado'); console.log('atendimento no ar');
   db.doc('atendimento/pedido').onSnapshot(s => { if (s.exists) z.pedido(s.data(), s.updateTime.toMillis()); }, cai);
   db.collection('atendimentoTeste').onSnapshot(q => q.docChanges().forEach(c => { if (c.type === 'added') z.testar(c.doc.ref, c.doc.data(), c.doc.createTime.toMillis()); }), cai);

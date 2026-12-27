@@ -11,7 +11,7 @@ $sh = [IO.File]::ReadAllLines("$PSScriptRoot\atendimento.sh"); $a = [array]::Ind
 $cab = $cab | ForEach-Object { $_ -replace "Invoke-WebRequest -UseBasicParsing 'https://raw[^']+' -OutFile \`$p;& \`$p", "& '$PSScriptRoot\atendimento.ps1' -Fonte '$PSScriptRoot'" }
 if (-not ($cab -match 'Fonte')) { throw 'o cabecalho do arquivo mudou' }
 $conta = '{"type":"service_account","project_id":"rex-fit-10f0d","private_key_id":"x","private_key":"falsa","client_email":"a@b.c","client_id":"1"}'
-$dados = @{ env = @('ANTHROPIC_API_KEY=sk-ant-falsa', 'INFINITE_TAG=falsa', 'FIRESTORE_EMULATOR_HOST=127.0.0.1:8088'); conta = $conta } | ConvertTo-Json
+$dados = @{ env = @('GEMINI_API_KEY=AIzaFalsa', 'INFINITE_TAG=falsa', 'FIRESTORE_EMULATOR_HOST=127.0.0.1:8088'); conta = $conta } | ConvertTo-Json
 $dir = "$env:TEMP\pasta com espaco"; New-Item -ItemType Directory -Force $dir | Out-Null; $arq = "$dir\instalar-atendimento.cmd"
 [IO.File]::WriteAllLines($arq, [string[]]($cab + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dados), 'InsertLineBreaks').Split("`r`n", [StringSplitOptions]::RemoveEmptyEntries)))
 function Instala($f) { $ErrorActionPreference = 'Continue'; $s = cmd /c "`"$f`" < nul" 2>&1 | Out-String; Write-Host $s; if ($s -notmatch 'PRONTO' -or $s -match 'cannot be found') { throw 'a instalacao nao terminou' } }
