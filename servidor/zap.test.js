@@ -9,7 +9,7 @@ function monta({ ligado = true } = {}) {
   const at = { config: async () => ({ ligado }), guardar: async m => (x.g.push(m), m.de === 'cliente'), responder: async (...a) => (x.r.push(a), 'respondida'), teste: async b => { if (b.ruim) throw Object.assign(new Error('Escreva uma mensagem.'), { publico: true }); if (b.cai) throw new Error('chave secreta'); return { resposta: 'oi' }; } };
   const envio = { meu: id => id === 'MEU', parado: () => !!x.parado, chegou: (...a) => x.lidas.push(a) };
   const docs = [['a', { msgs: [{ id: '1', de: 'cliente' }] }], ['b', { msgs: [{ id: '2', de: 'ia' }] }], ['c', { resp: '3', msgs: [{ id: '3', de: 'cliente' }] }]].map(([id, d]) => ({ id, data: () => d }));
-  x.z = criar({ db: { doc: () => ({ set: async v => Object.assign(x.est, v) }), collection: () => ({ where: () => ({ get: async () => ({ docs }) }) }) }, at, linha, envio, agora: () => AGORA, log() {} }); return x;
+  x.z = criar({ db: { doc: () => ({ set: async v => Object.assign(x.est, v) }), collection: () => ({ where: () => ({ get: async () => ({ docs }) }) }) }, at, linha, envio, agora: () => AGORA, acaso: () => 0.5, espera: async ms => { x.esperou = ms; }, log() {} }); return x;
 }
 test('so conversas individuais; grupos, status e canais ficam de fora; texto e midias', () => {
   assert.equal(chatDe({ remoteJid: J }), J); assert.equal(chatDe({ remoteJid: T + ':12@s.whatsapp.net' }), J); assert.equal(chatDe({ remoteJid: '123@lid' }), '123@lid');
@@ -34,7 +34,7 @@ test('pedidos da tela: conectar, codigo, desconectar; antigo ou repetido nao val
 test('retoma so quem ficou sem resposta', async () => { const x = monta(); await x.z.retomar(); assert.deepEqual(x.r, [['a', '1']]); });
 test('conversa de teste devolve a resposta sem mostrar erro interno', async () => {
   const x = monta(), vai = async (b, em = AGORA) => { let r = null; await x.z.testar({ set: async v => { r = v; } }, b, em); return r; };
-  assert.deepEqual(await vai({}), { r: { resposta: 'oi' } }); assert.match((await vai({ ruim: 1 })).erro, /Escreva/); assert.doesNotMatch((await vai({ cai: 1 })).erro, /secreta/); assert.equal(await vai({}, AGORA - 200e3), null); assert.equal(await vai({ r: {} }), null);
+  assert.deepEqual(await vai({}), { r: { resposta: 'oi' } }); assert.equal(x.esperou, 7500); assert.match((await vai({ ruim: 1 })).erro, /Escreva/); assert.doesNotMatch((await vai({ cai: 1 })).erro, /secreta/); assert.equal(await vai({}, AGORA - 200e3), null); assert.equal(await vai({ r: {} }), null);
 });
 test('envio: um por vez, com digitando e pausa; restricao do WhatsApp para tudo', async () => {
   const l = []; let t = AGORA, cod = ''; const n = k => async (c, x) => { l.push([k, c, x]); }, linha = { visto: n('visto'), digitando: n('dig'), enviar: async (c, x, id) => { if (cod) throw Object.assign(new Error('recusou'), { cod }); l.push(['env', c, x, id]); } };

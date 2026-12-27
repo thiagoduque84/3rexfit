@@ -80,7 +80,7 @@ function criarEnvio({ linha, espera = ms => new Promise(f => setTimeout(f, ms)),
 }
 
 /* dep: { db, at, linha, envio, agora(), log } */
-function criar({ db, at, linha, envio, agora = Date.now, log = console.log }) {
+function criar({ db, at, linha, envio, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
   const est = db.doc('atendimento/estado'); let ultPedido = '';
   const RESTR = 'O WhatsApp restringiu o número. As respostas estão paradas.';
   const mudou = (st, { qr = '', erro = '' } = {}) => est.set({ st, qr, erro: erro || (envio.parado() ? RESTR : ''), em: agora(), ...(['qr', 'ligando'].includes(st) ? {} : { codigo: '' }) }, { merge: true });
@@ -116,7 +116,8 @@ function criar({ db, at, linha, envio, agora = Date.now, log = console.log }) {
   }
   async function testar(ref, x, em) {
     if (x.r || x.erro || agora() - em > 120e3) return;
-    try { await ref.set({ r: await at.teste(x) }, { merge: true }); } catch (e) { log('teste:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ erro: e.publico ? e.message : 'A IA não respondeu agora. Tente de novo.' }, { merge: true }); }
+    const t0 = agora(); // de 5 a 10 segundos, contando o tempo da IA: na tela, o mesmo ritmo do WhatsApp
+    try { const r = await at.teste(x); await espera(Math.max(0, 5000 + acaso() * 5000 - (agora() - t0))); await ref.set({ r }, { merge: true }); } catch (e) { log('teste:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ erro: e.publico ? e.message : 'A IA não respondeu agora. Tente de novo.' }, { merge: true }); }
   }
   return { mudou, bater, pedido, mensagem, chega, retomar, testar };
 }

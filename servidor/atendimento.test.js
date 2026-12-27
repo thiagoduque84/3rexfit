@@ -117,16 +117,19 @@ test('cadastro que precisa de gente vai para a equipe, sem contar dados de ningu
   const e = comUso(); await conversa(e, 'm1', ['iniciar_matricula', { plano: 'p1' }]); for (const i of [2, 3]) await diz(e, 'm' + i, 'xx'); assert.match(await diz(e, 'm4', '?!'), /Certo/); await diz(e, 'm5', '...'); assert.equal(e.conv().st, 'equipe');
 });
 test('ficha: pergunta no meio vai para a IA e o cadastro continua; desistir para', async () => {
-  const x = comUso(); await conversa(x, 'm1', ['iniciar_matricula', { plano: 'p1' }]); x.usa = async () => ({ ...OK, resposta: 'Abre cedo.' }); assert.match(await diz(x, 'm2', 'que horas abre?'), /Abre cedo\.\n\nVoltando ao cadastro: Qual é o seu nome/); assert.match(await diz(x, 'm3', 'Joana Lima'), /CPF/); assert.match(await diz(x, 'm4', 'cancelar'), /parei/); assert.equal(x.conv().ficha, null);
+  const x = comUso(); await conversa(x, 'm1', ['iniciar_matricula', { plano: 'p1' }]); x.usa = async () => ({ ...OK, resposta: 'Abre cedo.' }); assert.match(await diz(x, 'm2', 'que horas abre?'), /Abre cedo\.\n\nVoltando ao cadastro: Me passa o seu nome/); assert.match(await diz(x, 'm3', 'Joana Lima'), /CPF/); assert.match(await diz(x, 'm4', 'cancelar'), /parei/); assert.equal(x.conv().ficha, null);
 });
 test('colhe dados soltos e esconde dados pessoais da IA', () => {
   assert.deepEqual(colher('me chamo Ana Souza', 'nome'), { nome: 'Ana Souza' }); assert.deepEqual(colher('quero saber o preço', 'nome'), {}); assert.deepEqual(colher('31/02/1990', 'nascimento'), {}); assert.deepEqual(colher('05031990', 'nascimento'), { nascimento: '1990-03-05' }); assert.deepEqual(colher('não tenho', 'email'), { email: '' });
   assert.equal(esconde('sou 529.982.247-25, ana@x.com, 05/03/1990, (27) 99999-0000'), 'sou [número], [e-mail], [data], [número]'); assert.equal(esconde('R$ 189,90 às 18:30 dia 28/12'), 'R$ 189,90 às 18:30 dia 28/12');
 });
 test('menu de 1 a 6 responde sem a IA; numero solto fora do menu vai para a IA', async () => {
-  const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua A, 1', funciona: 'seg a sex, 5h às 22h' } } }); assert.match(await diz(x, 'm1', 'Oi, boa tarde!'), /assistente virtual[^]*\*6\*/);
+  const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua A, 1', funciona: 'seg a sex, 5h às 22h' } } }); assert.match(await diz(x, 'm1', 'Oi, boa tarde!'), /^Boa tarde! Tudo bem\? Eu sou Rexa, assistente virtual[^*]*$/); assert.match(await diz(x, 'm1b', 'menu'), /\*6\*/);
   assert.match(await diz(x, 'm2', '1'), /5h às 22h[^]*\*Cross\*\nseg, qua: 18:30-19:20/); const p = await diz(x, 'm3', '2'); assert.match(p, /Cross 3x\*: R\$ 1\.189,90/); assert.doesNotMatch(p, /secreto/); assert.match(await diz(x, 'm4', '5'), /Rua A, 1/); assert.match(await diz(x, 'm5', '4'), /HYROX.*R\$ 20,00/); assert.equal(x.ia.length, 0);
   await diz(x, 'm6', '3'); assert.equal(x.ia.length, 1); await diz(x, 'm7', 'oi'); assert.equal(x.ia.length, 2); await diz(x, 'm8', 'menu'); assert.match(await diz(x, 'm9', '6'), /equipe/); assert.equal(x.conv().st, 'equipe'); assert.equal(x.ia.length, 2);
+});
+test('nome da assistente vem da tela', async () => {
+  const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], nome: 'Bia' } } }); assert.match(await diz(x, 'm1', 'oi'), /Eu sou Bia,/); await diz(x, 'm2', 'quanto custa?'); assert.match(x.ia[0].ctx, /^Seu nome: Bia,/);
 });
 test('limite gratis acabou: menu segura a conversa e a equipe e avisada', async () => {
   const x = comUso(); x.usa = async () => { throw Object.assign(new Error('limite'), { cota: true, publico: true }); };
@@ -139,7 +142,7 @@ test('idade: pergunta antes da IA, e so o maior de 18 chega nela', async () => {
   for (const [t, r] of [['sim', 'adulto'], ['Sim, mas não sei o preço', 'adulto'], ['não', 'menor'], ['tenho 17', 'menor'], ['16', 'menor'], ['não, tenho 20', 'adulto'], ['sou menor', 'menor'], ['tenho não', 'menor'], ['tenho', 'adulto'], ['quanto custa', '']]) assert.equal(lerIdade(t), r, t); assert.equal(seDiz('tenho 10 anos de treino'), ''); assert.equal(seDiz('minha filha tem 12 anos'), '');
   const x = monta({ adulto: false }); assert.match(await diz(x, 'm1', 'Quanto custa o cross?'), /assistente virtual[^]*18 anos ou mais/); assert.equal(x.ia.length, 0); assert.match(await diz(x, 'm2', 'oxe'), /não entendi/); assert.match(await diz(x, 'm3', 'sim'), /1\.189,90/); assert.equal(x.ia.length, 1); assert.match(x.ia[0].estado, /acabou de confirmar/); assert.equal(x.conv().adulto, true);
   await diz(x, 'm4', 'e o horário?'); assert.doesNotMatch(x.ia[1].estado, /confirmar/); assert.match(await diz(x, 'm5', 'é que eu tenho 15 anos'), /equipe/); assert.equal(x.ia.length, 2); assert.equal(x.conv().menor, true); x.t += 20 * 3600e3; assert.equal(await diz(x, 'm6', 'oi?'), ''); assert.deepEqual([x.conv().st, x.conv().espera, x.ia.length], ['equipe', true, 2]);
-  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.match(await diz(y, 'm2', 'sim'), /Obrigado![^]*\*1\*/); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
+  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.match(await diz(y, 'm2', 'sim'), /como posso te ajudar/); await diz(y, 'm2b', 'menu'); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
   const z = monta({ adulto: false }); await diz(z, 'm1', 'oi'); assert.match(await diz(z, 'm2', 'não'), /avisar/); assert.equal(z.conv().motivo, 'Menor de 18 anos'); assert.equal(z.ia.length, 0); const w = monta({ adulto: false }); for (const i of [1, 2, 3]) await diz(w, 'm' + i, 'bla'); assert.equal(w.conv().st, 'equipe'); assert.equal(w.ia.length, 0);
 });
 test('idade pelo cadastro: aluno maior nao e perguntado; menor vai direto para a equipe', async () => {
