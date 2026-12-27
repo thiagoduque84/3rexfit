@@ -7,7 +7,8 @@ const { addP } = require('./mensalidade');
 const idOk = s => typeof s === 'string' && /^mt[a-f0-9]{32}$/.test(s);
 const refOk = s => typeof s === 'string' && /^[\w-]{1,80}$/.test(s);
 const VALE = 16; // vencido ha ate 16 dias ainda renova o plano antigo, igual ao sistema
-const emDia = (c, dia) => Object.values({ ...(c.contratos || {}), ...(c.contrato?.venda ? { _: c.contrato } : {}) }).some(k => !k.cancelado && dia <= soma(k.fim, VALE));
+// a diaria paga da experimental fica como contrato de um dia e nao conta como plano
+const emDia = (c, dia) => Object.values({ ...(c.contratos || {}), ...(c.contrato?.venda ? { _: c.contrato } : {}) }).some(k => !k.cancelado && !k.diaria && dia <= soma(k.fim, VALE));
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id);
   async function cobrar({ cid, planoId, conv }) {
@@ -50,7 +51,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       tr.set(vend, { lista: { [id]: { ...base, desc: s.plano, tipo: 'plano', planoId: s.planoId, inicio: t.dia, fim, log: [{ d: t.dia, h: t.hora, t: 'Matrícula pelo WhatsApp, paga online (' + metodo(m.metodo) + ').' }] } } }, { merge: true });
       tr.set(ped(id), { ...pg, fim }, { merge: true });
       if (lead) tr.set(db.doc('leads/' + lead.id), { cid: s.cid, matriculado: t.dia }, { merge: true });
-      if (aut && !Object.keys(c.contratos || {}).length) {
+      if (aut && !Object.values(c.contratos || {}).some(k => !k.diaria)) {
         const pn = String(c.nome).trim().split(' ')[0], f = x => String(x || '').replace(/\{nome\}/g, pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase()).replace(/\{plano\}/g, s.plano).replace(/\{vencimento\}/g, fim.split('-').reverse().join('/')).replace(/\{academia\}/g, '3REX Training Club');
         tr.set(db.doc('mensagens/' + id), { para: 'cli:' + s.cid, cpf: c.cpf || '', aid: aut.id, gat: 'venda', tit: f(aut.data().tit), txt: f(aut.data().txt), d: t.dia, h: t.hora });
       }

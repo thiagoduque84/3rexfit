@@ -36,3 +36,7 @@ test('o aviso da InfinitePay chega na matricula; pagamento de outro pedido nao v
   await P({ method: 'POST', query: { a: 'aviso' }, body: paga(x), get() {} }, { set() {}, status(n) { s = n; return this; }, json() {}, end() {} }); assert.equal(s, 200); assert.equal(db.D['pagamentos/' + x.id].st, 'pago');
   db.D['clientes/c'] = { nome: 'CAIO', telefone: '27988880000' }; const y = await mt.cobrar({ ...J, cid: 'c' }); await assert.rejects(mt.conferir(paga(y)), /já foi usado/); assert.equal(db.D['clientes/c'].contratos, undefined);
 });
+test('quem pagou so a diaria da experimental pode se matricular e recebe as boas-vindas', async () => {
+  const { db, mt } = monta(); db.D['clientes/a'].contratos = { d: { plano: 'Diária', inicio: '2026-12-24', fim: '2026-12-24', diaria: true } };
+  const x = await mt.cobrar(J); assert.equal((await mt.conferir(paga(x))).st, 'pago'); assert.deepEqual(Object.keys(db.D['clientes/a'].contratos).sort(), ['d', x.id].sort()); assert(!db.D['pagamentos/' + x.id].conferir); assert(db.D['mensagens/' + x.id]);
+});
