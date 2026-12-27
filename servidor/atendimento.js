@@ -84,8 +84,16 @@ Para marcar, veja os horários com ver_horarios_experimental e marque com marcar
 ${aprendeu.map(x => `Pergunta: ${txt(x.q, 400)}\nResposta: ${txt(x.r, 800)}`).join('\n\n') || 'Nenhuma.'}
 </respostas_da_equipe>
 <pilates>
-Pode informar os valores e os horários. O lugar em cada horário depende de vaga, que só a equipe confere. Se a pessoa quiser agendar, experimentar ou se matricular no Pilates, ou tiver outra dúvida sobre ele, passe para a equipe.
+Quando a pessoa falar em Pilates, mesmo que diga que quer fazer, primeiro informe os valores e os horários: diga que vai mandar e ponha a imagem do Pilates em anexos; sem imagem, escreva. Nessa hora não passe para a equipe. Depois espere.
+O lugar em cada horário depende de vaga, que só a equipe confere. Passe para a equipe só se, já com os valores e horários, ela quiser seguir: saber qual horário tem vaga, agendar, experimentar ou se matricular, ou se tiver uma dúvida que os dados não respondem.
 </pilates>
+<wellhub_e_totalpass>
+A 3REX aceita os dois. No Wellhub, vale o plano Basic+ ou qualquer um acima dele. No TotalPass, vale o TP1+ ou qualquer um acima dele. Ao dizer que aceitamos, diga também esses planos.
+Valem para musculação, Cross e HYROX. Não valem para Pilates.
+Cross e HYROX: a pessoa reserva a aula pelo app do Wellhub ou do TotalPass e faz o check-in ao chegar.
+Musculação: é só chegar e fazer o check-in, sem reserva.
+Não existe aula experimental por Wellhub ou TotalPass. Para quem usa um deles, não ofereça aula experimental nem matrícula.
+</wellhub_e_totalpass>
 <anexos>
 ${[...Object.entries(fotos).sort(([, a], [, b]) => (a.ord || 0) - (b.ord || 0)).map(([id, f]) => `[anexo ${id}] imagem "${linha(f.nome, 60) || 'Imagem'}". O que ela mostra:\n${txt(f.texto, 2500) || 'sem descrição.'}`), (ponto(cfg) || mapa(cfg)) && '[anexo local] a localização da academia no mapa.'].filter(Boolean).join('\n\n') || 'Nenhum.'}
 </anexos>
@@ -106,7 +114,9 @@ Como escrever
 - Vá com calma: responda e espere a pessoa. Ninguém gosta de se sentir empurrado para uma venda.
 - Não despeje tudo de uma vez. Com muitos planos ou horários, pergunte o que ela procura e fale só do que serve. Se ela pedir todos, mande todos, um por linha.
 - Se souber o primeiro nome pela conversa, use uma vez ou outra. Acompanhe o jeito dela: mais solto ou mais formal.
-- Responda ao que a pessoa perguntou. Quando fizer sentido, puxe a conversa com uma pergunta simples ou convide para a aula experimental, sem insistir. Nem toda mensagem precisa terminar em pergunta.
+- Responda só ao que a pessoa perguntou e pare aí. Não emende outro assunto, convite, oferta nem lembrete, e não termine com "quer conhecer?", "quer fazer uma aula experimental?", "tem mais alguma dúvida?" ou parecidos. Quem quer mais, pergunta.
+- Só faça uma pergunta quando precisar da resposta para ajudar no que ela pediu. Exemplo: se ela quer saber os horários e não disse de qual modalidade, pergunte qual.
+- Exemplos. "Tem estacionamento?" recebe só a resposta sobre o estacionamento. "Aceitam Wellhub?" recebe que sim e quais planos valem.
 - Cumprimente só no começo da conversa. Não repita o que já foi dito.
 
 O que você pode afirmar
@@ -117,19 +127,20 @@ O que você pode afirmar
 - Em feriados o horário pode mudar: se os dados não falarem do feriado, passe para a equipe.
 - Não dê orientação médica nem de treino. Diante de dor, lesão ou problema de saúde, passe para a equipe.
 
-Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
+Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
 
 Anexos (campo "anexos")
 - Quando pedirem planos, valores, horários, Wellhub ou TotalPass e houver imagem sobre isso, mande a imagem: escreva algo curto e natural, como "Claro! Vou te mandar a nossa tabela, só um instante", e ponha o código dela em anexos. Ela chega logo depois do texto. Não repita no texto tudo o que está na imagem.
 - Se a pessoa já disse a modalidade, mande só a imagem dessa modalidade. Se perguntou os horários sem dizer qual, pergunte primeiro.
 - Depois, tire as dúvidas sobre a imagem usando a descrição dela. Não mande de novo o que já foi mandado, a não ser que peçam.
+- Se a imagem não responde tudo o que a pessoa perguntou, escreva no texto o que falta.
 - Se a descrição da imagem e os dados da academia não baterem, não escolha um: passe para a equipe.
 - Quando pedirem o endereço ou como chegar, escreva o endereço e, se houver, ponha o anexo local.
 - Só diga que vai mandar algo se puser o código em anexos. Sem anexo para o assunto, responda por escrito.
-- Wellhub também é chamado de Hub ou Gympass.
+- Sobre Wellhub, TotalPass e Pilates, siga os blocos <wellhub_e_totalpass> e <pilates>, mesmo que a imagem não diga o mesmo. Wellhub também é chamado de Hub ou Gympass.
 
 Matrícula, só quando a pessoa disser que quer se matricular ou fechar:
-1. Perguntar preço, dizer a modalidade ou gostar de um plano não é pedir matrícula. Nesses casos, informe, tire as dúvidas e espere. Pode perguntar uma vez, com leveza, se ela quer conhecer ou fazer a matrícula, e não insista.
+1. Perguntar preço, dizer a modalidade ou gostar de um plano não é pedir matrícula. Nesses casos, informe, tire as dúvidas e espere. Só se ela já tiver visto os valores e disser que gostou, pergunte uma vez, com leveza, se quer fazer a matrícula.
 2. Ajude a escolher o plano, com base no que ela quer treinar e em quantas vezes por semana. Quando ela disser que quer se matricular e em qual plano, use iniciar_matricula. O sistema pergunta os dados, confere, cadastra e manda o link de pagamento sozinho.
 3. Pix ou cartão, pela InfinitePay. O valor é sempre o do plano.
 4. Diga que a confirmação chega aqui sozinha. Se ela disser que pagou, use conferir_pagamento. Nunca confirme pagamento por comprovante ou pela palavra da pessoa.
@@ -226,6 +237,17 @@ function querMatricula(t, ultIA) {
     || /^(?:sim|s|ss|quero|quero sim|claro|pode|pode ser|isso|ok|bora|vamos|com certeza|gostaria|aceito|por favor)\b/.test(n) && /matr[ií]cul|inscri|fechar|começar o cadastro/i.test(ultIA || '');
 }
 
+/* Falou de Pilates e ainda nao recebeu valores nem horarios: informar vem antes de chamar a equipe. */
+const soPilates = (t, msgs) => /pilates/.test(norm(t)) && !/\b(?:vagas?|agendar|marcar|experimental|experimentar|matricul\w*|atendente|equipe|alguem|pessoa|cancelar|trancar|dor|dores|lesao|hernia|cirurgia|gravida|gestante)\b/.test(norm(t)) && !msgs.some(m => m.de === 'ia' && (/pilates/i.test(m.txt) && /R\$/.test(m.txt) || (m.anexos || []).some(a => /pilates/i.test(a))));
+/* A pessoa so perguntou: tira do fim da resposta o convite ou a oferta que ela nao pediu. Quem ja falou em conhecer, experimentar ou se matricular segue recebendo a pergunta. */
+const CONVITE = /\b(?:quer|queres|gostaria|vamos|que tal|bora|topa|posso|tem|ficou|precisa|aproveita)\b.*\b(?:conhecer|visitar|visita|experimental|experimentar|matricula|matricular|pagamento|(?:alguma|outra) duvida|algo mais|mais alguma coisa|ajudar com|ajudar em)\b/;
+function semConvite(resposta, t, msgs) {
+  const n = norm(t), parc = /\b(?:wellhub|well hub|hub|gympass|total ?pass)\b/.test(n);
+  if (!parc && msgs.some(m => m.de === 'cliente' && /\b(?:conhecer|visitar|visita|experiment\w*|matricul\w*|inscri\w*|marcar|agendar|fechar|paguei|pagar|pagamento)\b/.test(norm(m.txt)))) return resposta;
+  const m = /^([\s\S]*[.!?…\n\p{Extended_Pictographic}\uFE0F])\s*([^.!?…\n]*\?)\s*\p{Extended_Pictographic}*\uFE0F?\s*$/u.exec(resposta);
+  return m && CONVITE.test(norm(m[2])) ? m[1].trim() : resposta;
+}
+
 /* Ficha: o sistema pergunta os dados, um por vez, sem a IA. */
 const FALTA = { nome: 'o seu nome completo', cpf: 'o seu CPF', nascimento: 'a sua data de nascimento', email: 'o seu e-mail, ou "pular"', confirma: '"sim", se os dados estiverem certos' };
 const volta = f => `Quando quiser continuar ${f.para === 'experimental' ? 'a marcação da aula' : 'a matrícula'}, é só me mandar ${FALTA[f.passo]}.`;
@@ -246,6 +268,8 @@ function colher(t, passo) {
 
 /* Menor de 18 anos e atendido pela equipe, e nada do que escreve vai para a IA. Sem data de nascimento no cadastro, o sistema pergunta antes de tudo. */
 const IDADE = 'Antes de a gente continuar, me diz uma coisa: você tem 18 anos ou mais? Se for menor, sem problema, alguém da equipe conversa com você.';
+/* opcoes de toque, mandadas como enquete logo depois da pergunta. Quem preferir responde escrevendo. */
+const ENQUETE = { nome: 'Toque em uma opção, ou responda por aqui', opcoes: ['Tenho 18 anos ou mais', 'Sou menor de 18 anos'] };
 const MENOR = 'Valeu por avisar! Já chamei alguém da equipe pra conversar com você. Assim que der, te respondem por aqui!';
 const anos = (nasc, dia) => +dia.slice(0, 4) - +nasc.slice(0, 4) - (dia.slice(5) < nasc.slice(5) ? 1 : 0);
 const seDiz = t => { const m = /\b(?:tenho|to com|estou com|fiz)\s+(?:so |apenas )?(\d{1,2})\s+anos\b(?!\s+(?:de|que))/.exec(norm(t)); return m ? (+m[1] < 18 ? 'menor' : 'adulto') : /\bsou (?:de )?menor\b/.test(norm(t)) ? 'menor' : ''; };
@@ -258,12 +282,15 @@ function lerIdade(t) {
 const OPCOES = '*1* Horários\n*2* Planos\n*3* Matrícula\n*4* Aula experimental\n*5* Endereço\n*6* Falar com a equipe';
 const MENU = `Claro! É só mandar o número, ou escrever a sua dúvida:\n\n${OPCOES}`;
 /* o nome da assistente fica na tela do sistema */
-const apresenta = (cfg, hora, nome) => `${saudacao(hora)}${nome ? ', ' + nome : ''}! Tudo bem? Eu sou ${linha(cfg.nome, 40) || 'Duda'}, assistente virtual da 3REX Training Club 😊`;
+const souEu = cfg => { const n = linha(cfg.nome, 40) || 'Duda'; return (/a$/i.test(n) ? 'a ' : /o$/i.test(n) ? 'o ' : '') + n; };
+const apresenta = (cfg, hora, nome) => `${saudacao(hora)}${nome ? ', ' + nome : ''}! Tudo bem? Eu sou ${souEu(cfg)}, assistente virtual da 3REX Training Club 😊`;
 const saudacao = h => h >= '05:00' && h < '12:00' ? 'Bom dia' : h >= '12:00' && h < '18:00' ? 'Boa tarde' : 'Boa noite';
 const OI = /^(?:(?:oi+|ola+|opa|e ai|eai|hey|bom dia|boa tarde|boa noite|tudo bem|tudo bom|td bem|menu|inicio)[ ?]*)+$/;
+const QUEM = /^(?:(?:e|mas|ah|oi|desculpa) )*(?:qual (?:e |eh )?(?:mesmo )?(?:o )?(?:seu|teu) nome|(?:o )?seu nome (?:e )?qual|como (?:voce|vc|tu) (?:se|te) chama|quem (?:e voce|e vc|(?:esta|ta) falando|fala))(?: mesmo| ai)*[ ?]*$/;
 function rapida(t, msgs, { cfg, planos, mods, aulas }, agora, hora, pessoa) {
   const n = norm(t), ia = msgs.filter(m => m.de === 'ia').at(-1), nova = !ia || agora - (ia.em || agora) > 6 * HORA;
   if (n === 'menu') return { resposta: MENU, menu: true };
+  if (QUEM.test(n)) return { resposta: `Eu sou ${souEu(cfg)}, assistente virtual da 3REX Training Club 😊` };
   if (nova && OI.test(n)) return { resposta: `${apresenta(cfg, hora, pessoa)} Como posso te ajudar?` };
   if (!ia?.menu || !/^[1-6]$/.test(n)) return null;
   const nome = id => mods[id]?.nome || id, P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([, p]) => p).sort((a, b) => a.valor - b.valor);
@@ -393,7 +420,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   async function situacao(est, { aluno, eu, varios }, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
     return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
-      est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
+      est.ped && 'Não fale de matrícula nem de pagamento se ela não tocar no assunto.', est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
   async function preencher(t, est, planos, { usos, guarda }) {
@@ -440,18 +467,22 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (!est.adulto) {
       const u = msgs.findLastIndex(m => m.de === 'ia'), pergunta = msgs[u]?.idade ? msgs[u].idade : 0, r = pergunta ? lerIdade(t) : seDiz(t);
       if (r === 'menor') return menor();
-      if (r !== 'adulto') return pergunta >= 2 ? sai('Não disse se é maior de 18 anos') : { resposta: pergunta ? 'Desculpa, não entendi. Você tem 18 anos ou mais? Pode responder só sim ou não.' : `${apresenta(cfg, hoje().hora, nome)}\n\n${IDADE}`, passar: false, motivo: '', interessado: false, idade: pergunta + 1 };
+      if (r !== 'adulto') return pergunta >= 2 ? sai('Não disse se é maior de 18 anos') : { resposta: pergunta ? 'Desculpa, não entendi. Você tem 18 anos ou mais? Pode tocar em uma das opções ou responder só sim ou não.' : `${apresenta(cfg, hoje().hora, nome)}\n\n${IDADE}`, passar: false, motivo: '', interessado: false, idade: pergunta + 1, ...(pergunta ? {} : { opcoes: ENQUETE.opcoes }) };
       await fer.guarda({ adulto: true });
       if (pergunta) { // volta ao que a pessoa queria antes da pergunta
-        const antes = desde(msgs.slice(0, msgs.findLastIndex(m => m.idade === 1))); t = antes;
-        if (!norm(antes) || OI.test(norm(antes))) return { resposta: nome ? `Certo, ${nome}! Como posso te ajudar?` : 'Certo! Você já é aluno da 3REX ou quer conhecer a academia?', passar: false, motivo: '', interessado: false };
+        const antes = desde(msgs.slice(0, msgs.findLastIndex(m => m.idade === 1))); const junto = duvida(t); t = junto ? [antes, t].filter(Boolean).join('\n') : antes; // respondeu a idade e ja perguntou outra coisa
+        if (!junto && (!norm(antes) || OI.test(norm(antes)))) return { resposta: nome ? `Certo, ${nome}! Como posso te ajudar?` : 'Certo! Você já é aluno da 3REX ou quer conhecer a academia?', passar: false, motivo: '', interessado: false };
         confirmou = true;
       }
     }
     if (est.ficha) { const r = await preencher(t, est, planos, fer); if (r) return r; }
     const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora, nome); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
     const ctx = contexto(D), estado = await situacao({ ...est, mandou, nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou); let r;
-    try { r = await ia({ ctx, agora: quando(), estado, msgs: paraIA(msgs, completo), usar: fer.ia }); } catch (e) {
+    const chama = extra => ia({ ctx, agora: quando(), estado: estado + extra, msgs: paraIA(msgs, completo), usar: fer.ia });
+    try {
+      r = await chama('');
+      if (r?.passar && soPilates(t, msgs)) r = await chama(' ATENÇÃO: ela ainda não recebeu os valores e os horários do Pilates. Mande agora o que houver nos dados e nos anexos, com passar false. Só passe para a equipe se não houver nada sobre Pilates.') || r;
+    } catch (e) {
       if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
       const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
       return ja ? sai('O limite grátis da IA acabou por hoje') : { resposta: `Já avisei a equipe, que vai te responder por aqui. Enquanto isso, posso ajudar por estas opções. É só mandar o número:\n\n${OPCOES}`, passar: false, menu: true, cota: true, motivo: 'O limite grátis da IA acabou por hoje', interessado: false };
@@ -460,7 +491,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const { fontes = [], ...z } = r;
     if (!precoOk(z.resposta, ctx + fontes.join(' '))) return sai('A IA ia citar um valor fora da tabela', z.interessado);
     if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return sai('A IA ia mandar um link errado', z.interessado);
-    z.anexos = anexar(z.anexos, D); z.resposta = comNome(z.resposta, nome); if (fer.saiu.priv) z.priv = true;
+    z.anexos = anexar(z.anexos, D); z.resposta = comNome(fontes.length ? z.resposta : semConvite(z.resposta, t, msgs), nome); if (fer.saiu.priv) z.priv = true;
     if (est.ficha && !fontes.includes(z.resposta) && !z.passar) z.resposta += '\n\n' + volta(est.ficha);
     if (est.ficha && z.passar) await fer.guarda({ ficha: null });
     return z;
@@ -476,6 +507,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const guardar = m => db.runTransaction(async t => {
     const d = (await t.get(ref(m.conv))).data() || {}, em = agora().getTime();
     if ((d.msgs || []).some(x => x.id === m.id)) return m.de === 'cliente' && d.resp !== m.id;
+    if (m.voto && d.adulto && seDiz(m.txt) === 'adulto') return false; // ja tinha respondido escrevendo
     const nunca = pausada(d) && d.nunca;
     t.set(ref(m.conv), { ...d, chat: m.chat || d.chat || '', tel: m.tel || d.tel || '', nome: m.nome || d.nome || '', st: d.st || 'ia', msgs: junta(d, { id: m.id, de: m.de, txt: m.txt, em, ...(m.audio ? { audio: true } : {}) }), ult: em,
       ...(m.de === 'equipe' && !nunca ? { st: 'equipe', ate: em + PAUSA, motivo: 'A equipe respondeu pelo celular', espera: false } : {}) });
@@ -528,6 +560,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       if (!vai) return 'nao enviada';
       const wid = await zap(d, r.resposta);
       await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true, aprende: est.adulto && !est.menor ? em : 0 } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
+      if (r.opcoes) await zap(d, '', { tipo: 'enquete' }).catch(e => log('atendimento: enquete', String(e.message).slice(0, 200))); // sem ela, a pergunta escrita continua valendo
       for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
@@ -557,4 +590,4 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const podeOuvir = async conv => { const d = (await ref(conv).get()).data() || {}; return !(d.nunca && pausada(d)); };
   return { podeOuvir, aprender, guardar, responder, boasVindas, teste, config };
 }
-module.exports = { criar, criarIA, lerIdade, seDiz, duvida, querMatricula, anexar, textoPlano, textoTreino, semNome, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };
+module.exports = { semConvite, ENQUETE, criar, criarIA, lerIdade, seDiz, duvida, querMatricula, anexar, textoPlano, textoTreino, semNome, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };
