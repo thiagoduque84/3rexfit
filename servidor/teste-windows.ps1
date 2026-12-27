@@ -28,4 +28,7 @@ $antes = (Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object
 Espera 'voltou sozinho depois de cair' 100 { $p = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'zap\.js' }; $p -and $p.ProcessId -ne $antes }
 # atualizar pelo atalho, que nao pode ter chave
 $atalho = "$env:PUBLIC\Desktop\Atualizar atendimento 3REX.cmd"; if ((Get-Content -Raw $atalho) -match 'DADOS') { throw 'o atalho leva dados' }
-Instala $atalho; if (-not (Test-Path $atalho)) { throw 'o atalho sumiu' }; Write-Host 'TUDO CERTO'
+Instala $atalho; if (-not (Test-Path $atalho)) { throw 'o atalho sumiu' }
+# remover, quando o atendimento muda de computador
+$tira = "$env:PUBLIC\Desktop\Remover atendimento 3REX.cmd"; $ErrorActionPreference = 'Continue'; $s = cmd /c "echo SIM| `"$tira`"" 2>&1 | Out-String; $ErrorActionPreference = 'Stop'; Write-Host $s
+if ($s -notmatch 'PRONTO' -or (Test-Path $D) -or (Test-Path $tira) -or (Test-Path $atalho) -or (Get-ScheduledTask -TaskName $T -ErrorAction SilentlyContinue)) { throw 'a remocao deixou coisa para tras' }; Write-Host 'TUDO CERTO'
