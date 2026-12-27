@@ -53,10 +53,11 @@ function acharAula(r, ocor, aulas, mods, esp = {}) {
   const k = [...ach][0]; return { dia: k.slice(0, 10), aid: k.slice(11) };
 }
 
-function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora = () => new Date() }) {
+/* conta = marca da chave da unidade: os codigos das aulas guardados com outra chave (ex.: a de teste) nao valem. */
+function criar({ db, api, APAGA, segredo, teste = false, conta = '', log = () => {}, agora = () => new Date() }) {
   const todos = async c => Object.fromEntries((await db.collection(c).get()).docs.map(d => [d.id, d.data()]));
   const ler = async p => { const s = await db.doc(p).get(); return s.exists ? s.data() : null; };
-  const ctx = async () => { const [aulas, mods, esp, o] = await Promise.all([todos('aulas'), todos('modalidades'), todos('diasEspeciais'), ler('integracoes/tpAulas')]); return { aulas, mods, esp, ocor: o?.ocor || {} }; };
+  const ctx = async () => { const [aulas, mods, esp, o] = await Promise.all([todos('aulas'), todos('modalidades'), todos('diasEspeciais'), ler('integracoes/tpAulas')]); const outra = !!o?.ocor && (o.conta ? o.conta !== conta : !!conta && !teste); return { aulas, mods, esp, outra, ocor: outra ? {} : o?.ocor || {} }; };
 
   async function cliente(r, dia) {
     if (r.cpf.length !== 11) return { cid: '', nome: r.nome };
@@ -95,7 +96,8 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
     t.set(ref, { lista: { [k]: APAGA } }, { merge: true }); return true;
   });
 
-  async function reserva(corpo, c) {
+  /* conferindo = veio da lista de reservas, nao de um aviso novo: ali nunca recusa por falta de aula, so mostra na Agenda que ha algo a ver. */
+  async function reserva(corpo, c, conferindo = false) {
     const r = lerReserva(corpo);
     if (!HEX.test(r.id)) return 'reserva sem codigo';
     c = c || await ctx();
@@ -112,7 +114,7 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
       log(`reserva sem aula correspondente: "${r.titulo.slice(0, 40)}" ${r.data.slice(0, 25)} status ${r.status.slice(0, 20)}`);
       // o portal testa com uma aula inventada e espera a confirmacao; com alunos de verdade, aula desconhecida e sempre recusada
       if (teste) { const x = await responder(r, { state: 'confirmed' }); return x.ok ? 'teste do portal confirmado (aula fora da grade)' : 'teste do portal nao confirmou'; }
-      return recusar(r, 'canceled_event');
+      return conferindo ? 'sem aula na grade' : recusar(r, 'canceled_event');
     }
     const cli = await cliente(r, t0.dia), v = +a.vagas || 0, novo = 'tp' + r.id;
     const z = await db.runTransaction(async t => {
@@ -144,8 +146,10 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
       }
       // 2. reservas: recupera o que tenha se perdido no caminho
       const c = await ctx();
+      if (c.outra) await db.doc('integracoes/tpAulas').set({ conta, ocor: {} });
+      else if (conta) await db.doc('integracoes/tpAulas').set({ conta }, { merge: true });
       const ls = await api('GET', `/partner/slot?slotDateFrom=${hoje}&slotDateTo=${soma(hoje, DIAS)}`);
-      if (ls.ok && Array.isArray(ls.j)) for (const s of ls.j) { try { if (/^(agendada|cancelada)/.test(await reserva(s, c))) n.reservas++; } catch (e) { n.erros++; erro = erro || 'ler reserva'; log('reserva ' + e.message); } }
+      if (ls.ok && Array.isArray(ls.j)) for (const s of ls.j) { try { const z = await reserva(s, c, true); if (/^(agendada|cancelada)/.test(z)) n.reservas++; else if (z === 'sem aula na grade') erro = erro || 'ha reserva na TotalPass sem aula igual na grade'; } catch (e) { n.erros++; erro = erro || 'ler reserva'; log('reserva ' + e.message); } }
       else if (ls.status === 404) falhas.add('ler reservas 404'); // pode ser so lista vazia
       else falhou('ler reservas', ls);
       // 3. grade: cria as aulas e ajusta as vagas que sobraram
@@ -197,7 +201,21 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
     const f = await api('PUT', '/partner/places/update-configs', { hasSlotConfirmation: true });
     return { aviso: p.ok ? 'ligado' : 'so pela conferencia', confirmacao: f.ok ? 'ligada' : 'nao aceita (' + f.status + ')', ...(await sincronizar()) };
   }
-  return { reserva, sincronizar, ligar };
+  /* Desfaz o ligar: ninguem mais reserva por la. Aula com reserva so some da vitrine; a reserva fica valendo. */
+  async function desligar() {
+    const w = await api('DELETE', '/partner/webhook'), f = await api('PUT', '/partner/places/update-configs', { hasSlotConfirmation: false });
+    const n = { removidas: 0, escondidas: 0, erros: (w.ok || w.status === 404 ? 0 : 1) + (f.ok ? 0 : 1) }, { dia: hoje } = agoraBR(agora()), c = await ctx();
+    for (const [k, o] of Object.entries(c.ocor)) {
+      const d = k.slice(0, 10), aid = k.slice(11); if (d < hoje) continue;
+      const com = Object.values((await ler('agenda/' + d))?.lista || {}).some(x => x.aula === aid && x.tp);
+      const x = com ? await api('POST', '/partner/event-occurrence/status', { occurrencesToUpdate: [{ occurrenceUuid: o.uuid, status: 'HIDDEN' }] }) : await api('DELETE', '/partner/event-occurrence/' + o.uuid);
+      if (!x.ok && x.status !== 404) { n.erros++; continue; }
+      n[com ? 'escondidas' : 'removidas']++; await db.doc('integracoes/tpAulas').set({ ocor: { [k]: APAGA } }, { merge: true });
+    }
+    await db.doc('integracoes/totalpass').set({ dia: '', erro: '' }, { merge: true }); // tira o aviso da Agenda
+    return { ok: !n.erros, r: 'desligado', ...n };
+  }
+  return { reserva, sincronizar, ligar, desligar };
 }
 
 /* Cliente da API. Chave de teste (tp_sbx_) so fala com o ambiente de testes. */

@@ -9,7 +9,7 @@ const db = getFirestore();
 const { WEBHOOK_KEY, TP_PARCEIRO, TP_UNIDADE } = process.env;
 const EU = 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpass', dormir = ms => new Promise(f => setTimeout(f, ms));
 /* Reservas so ligam depois do reservas.sh, que guarda as duas chaves no servidor. */
-const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ teste: TP_UNIDADE.startsWith('tp_sbx_'), db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
+const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ conta: require('crypto').createHash('sha256').update(TP_UNIDADE).digest('hex').slice(0, 12), teste: TP_UNIDADE.startsWith('tp_sbx_'), db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
 
 const banco = {
   jaTratado: async id => (await db.doc('integracoesLog/' + id).get()).exists,
@@ -49,9 +49,9 @@ functions.http('totalpass', async (req, resp) => {
   if (!chaveOk(req.get('x-chave') || req.query.k, WEBHOOK_KEY)) return resp.status(403).end();
   try {
     const acao = req.query.a;
-    if (acao === 'sync' || acao === 'ligar') {
+    if (acao === 'sync' || acao === 'ligar' || acao === 'desligar') {
       if (!res) return resp.status(200).json({ ok: false, r: 'reservas ainda nao ligadas' });
-      const z = acao === 'ligar' ? await res.ligar(EU + '?k=' + WEBHOOK_KEY) : await res.sincronizar();
+      const z = acao === 'ligar' ? await res.ligar(EU + '?k=' + WEBHOOK_KEY) : acao === 'desligar' ? await res.desligar() : await res.sincronizar();
       console.log('totalpass reservas:', JSON.stringify(z)); return resp.status(200).json(z);
     }
     const rs = [req.body, req.body?.data, req.body?.booking].find(x => x && typeof x === 'object' && x.slot);
