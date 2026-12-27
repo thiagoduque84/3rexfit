@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { EventEmitter } = require('node:events');
-const { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe } = require('./zap');
+const { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe, esperando } = require('./zap');
 const AGORA = Date.parse('2026-12-25T14:00:00-03:00'), T = '5527999990000', J = T + '@s.whatsapp.net';
 const msg = (key = {}, x = {}) => ({ key: { remoteJid: J, id: 'ABC', fromMe: false, ...key }, messageTimestamp: AGORA / 1000, pushName: 'Joana', message: { conversation: 'oi' }, ...x });
 function monta({ ligado = true } = {}) {
@@ -57,6 +57,9 @@ test('linha: QR, conectar, queda, recusa e aparelho removido', async t => {
   esperas.length = 0; await cai(428); await tique(); assert.equal(ss.length, 4); assert.deepEqual(esperas, [6000]); await assert.rejects(L.enviar(J, 'oi', 'x'), /desconectado/); ss[2].ev.emit('connection.update', { connection: 'open' }); await tique(); assert.equal(L.st(), 'ligando');
   await cai(403); await tique(); assert.equal(ss.length, 4); assert.match(est.at(-1)[1], /recusou/); assert(L.temSessao()); await L.abre(); await evento({ connection: 'open' }); await cai(401); assert.match(est.at(-1)[1], /desconectado pelo celular/); assert(!fs.existsSync(pasta));
   await L.abre(); await evento({ connection: 'open' }); await L.sair(); assert(ss.at(-1).saiu); assert.equal(L.st(), 'desconectado');
+  // falha ao abrir logo depois de desconectar: nao fica preso em ligando, e o Conectar seguinte funciona
+  const abreAuth = b.useMultiFileAuthState; b.useMultiFileAuthState = async () => { throw new Error('EPERM'); }; await L.abre(); assert.deepEqual([est.at(-2)[0], est.at(-1)[0]], ['ligando', 'desconectado']); assert.match(est.at(-1)[1], /Conectar de novo/);
+  b.useMultiFileAuthState = abreAuth; await L.abre(); await evento({ qr: 'Q2' }); assert.equal(L.st(), 'qr');
 });
 test('imagem e localizacao no formato do WhatsApp; leitura da imagem nova', async () => {
   const D = { 'atendimentoImagens/f': { img: 'data:image/jpeg;base64,QUJD', w: 10, h: 20, mini: 'QQ==' }, 'atendimentoFotos/f': { nome: '', ler: true } }, db = { doc: p => ({ get: async () => ({ data: () => D[p] }), set: async v => { D[p] = { ...D[p], ...v }; } }) }, c = criarConteudo(db);
@@ -76,4 +79,11 @@ test('toque na enquete da idade vira mensagem da pessoa', async () => {
   const g = [], z = criar({ db: { doc: () => ({}) }, linha: { telefone: async () => '' }, envio: { meu: () => false, chegou() {} }, agora: () => AGORA, log() {}, at: { config: async () => ({ ligado: true }), guardar: async m => (g.push(m), true) } });
   await z.mensagem(votoDe(u(['Tenho 18 anos ou mais']))); assert.deepEqual([g[0].txt, g[0].voto, g[0].de, g[0].conv], ['Tenho 18 anos ou mais', true, 'cliente', T]);
   assert.deepEqual((await criarConteudo({})({ tipo: 'enquete' })).poll.values, ['Tenho 18 anos ou mais', 'Sou menor de 18 anos']);
+});
+test('conversas que precisam da equipe, para o aviso no celular', () => {
+  const c = (id, d) => ({ id, data: () => d }), l = esperando([
+    c('a', { nome: 'Ana', tel: T, motivo: 'Quer falar com uma pessoa', msgs: [{ de: 'cliente', txt: 'segredo', em: 5 }, { de: 'ia', txt: 'ja aviso', em: 9 }], ult: 9 }),
+    c('b', { nome: '', tel: 'x', motivo: 'A equipe respondeu pelo celular', msgs: [{ de: 'cliente', txt: 'oi', em: 7 }], ult: 7 })]);
+  assert.deepEqual(l, [{ id: 'b', nome: '', tel: '', motivo: 'Mandou mensagem e espera a equipe', em: 7 }, { id: 'a', nome: 'Ana', tel: T, motivo: 'Quer falar com uma pessoa', em: 5 }]); assert.doesNotMatch(JSON.stringify(l), /segredo/);
+  assert.equal(esperando(Array.from({ length: 40 }, (_, i) => c('c' + i, {}))).length, 30);
 });

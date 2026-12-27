@@ -8,7 +8,9 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,18 +30,21 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Mantem a Duda ligada: aviso fixo, processador acordado e Wi-Fi ativo. Se o programa cair, abre de novo. */
 public class Servico extends Service {
-  static final String ESTADO = "estado.json", DIARIO = "diario.log";
+  static final String ESTADO = "estado.json", DIARIO = "diario.log", ESPERANDO = "esperando.json", SISTEMA = "https://thiagoduque84.github.io/3rexfit/";
   static volatile String fase = "", tarefa = "";
   private static final String[][] VOZ = {
     { "small-encoder.int8.onnx", "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9" },
@@ -78,7 +83,7 @@ public class Servico extends Service {
       vivo = true;
       acordado = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "duda:ligada"); acordado.acquire();
       wifi = getApplicationContext().getSystemService(WifiManager.class).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "duda:wifi"); wifi.acquire();
-      t = new Thread(this::roda, "duda"); t.start(); vigia.postDelayed(this::olha, 60_000);
+      t = new Thread(this::roda, "duda"); t.start(); vigia.postDelayed(this::olha, 60_000); vigia.post(this::conversas);
     }
     return START_STICKY;
   }
@@ -88,6 +93,7 @@ public class Servico extends Service {
     NotificationManager nm = c.getSystemService(NotificationManager.class);
     nm.createNotificationChannel(new NotificationChannel("duda", "Duda ligada", NotificationManager.IMPORTANCE_LOW));
     nm.createNotificationChannel(new NotificationChannel("aviso", "Duda parou", NotificationManager.IMPORTANCE_HIGH));
+    nm.createNotificationChannel(new NotificationChannel("conversa", "Conversa precisa de você", NotificationManager.IMPORTANCE_HIGH));
   }
   private static PendingIntent tela(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, Tela.class), PendingIntent.FLAG_IMMUTABLE); }
   private Notification fixo(String t) { return new Notification.Builder(this, "duda").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setContentTitle(valer(this).exists() ? "Duda ligada" : "Duda em teste").setContentText(t).setContentIntent(tela(this)).setOngoing(true).setOnlyAlertOnce(true).build(); }
@@ -105,6 +111,33 @@ public class Servico extends Service {
     long t = SystemClock.elapsedRealtime(); if (ruim == 0) ruim = t;
     if (e != null && e.optBoolean("conectou") && t - ruim >= 5 * 60_000L && !x.equals(avisado)) { avisado = x; avisa(this, "A Duda não está atendendo", x.replace("\n", ". ")); }
   }
+  /* A cada 5 segundos: conversa nova em "Precisa de voce" toca no celular. Quando a equipe responde, o aviso some.
+     Se a pessoa escreve de novo, toca outra vez, mas no maximo a cada 10 minutos. O que ja tocou fica anotado, para nao repetir depois de reiniciar. */
+  private long lido = -1;
+  private void conversas() {
+    if (!vivo) return; vigia.postDelayed(this::conversas, 5_000);
+    File f = new File(getFilesDir(), ESPERANDO); long m = valer(this).exists() ? f.lastModified() : 0; if (m == lido) return;
+    JSONArray l = m == 0 ? new JSONArray() : esperando(this); if (l == null) return; lido = m;
+    NotificationManager nm = getSystemService(NotificationManager.class); SharedPreferences ja = getSharedPreferences("avisadas", MODE_PRIVATE); SharedPreferences.Editor ed = ja.edit(); Set<String> agora = new HashSet<>(); long t = System.currentTimeMillis();
+    for (int i = l.length() - 1; i >= 0; i--) {
+      JSONObject o = l.optJSONObject(i); if (o == null || o.optString("id").isEmpty()) continue;
+      String id = o.optString("id"); agora.add(id); String[] a = ja.getString(id, "0 0").split(" "); long em = o.optLong("em"), tocou = Long.parseLong(a[1]);
+      if (tocou != 0 && (em <= Long.parseLong(a[0]) || Math.abs(t - tocou) < 10 * 60_000L)) continue;
+      nm.notify(id, 3, conversa(o, id)); ed.putString(id, em + " " + t);
+    }
+    for (String id : ja.getAll().keySet()) if (!agora.contains(id)) { nm.cancel(id, 3); ed.remove(id); }
+    ed.apply();
+  }
+  static JSONArray esperando(Context c) { try { return new JSONArray(new String(Files.readAllBytes(new File(c.getFilesDir(), ESPERANDO).toPath()), StandardCharsets.UTF_8)); } catch (Exception e) { return null; } }
+  /* Tocar abre a conversa no WhatsApp. O botao abre o sistema, para ver o motivo e devolver para a Duda. */
+  private Notification conversa(JSONObject o, String id) {
+    String nome = o.optString("nome"), tel = o.optString("tel"), x = o.optString("motivo"); PendingIntent sis = link(SISTEMA + "#atendimento");
+    Notification.Builder b = new Notification.Builder(this, "conversa").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setCategory(Notification.CATEGORY_MESSAGE).setContentTitle((nome.isEmpty() ? "Uma pessoa" : nome) + " precisa de você").setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true)
+      .setContentIntent(tel.matches("\\d{10,15}") ? link("https://wa.me/" + tel) : sis).addAction(new Notification.Action.Builder(null, "Ver no sistema", sis).build());
+    if (o.optLong("em") > 0) b.setWhen(o.optLong("em")).setShowWhen(true);
+    return b.build();
+  }
+  private PendingIntent link(String u) { return PendingIntent.getActivity(this, 0, new Intent(Intent.ACTION_VIEW, Uri.parse(u)), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
   static JSONObject estado(Context c) { try { return new JSONObject(new String(Files.readAllBytes(new File(c.getFilesDir(), ESTADO).toPath()), StandardCharsets.UTF_8)); } catch (Exception e) { return null; } }
   /* Vazio quando esta atendendo. Senao, titulo curto e o que fazer, separados por uma quebra de linha. */
   static String problema(JSONObject e) {

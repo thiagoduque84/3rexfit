@@ -3,6 +3,7 @@ package br.com.trexfit.duda;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -38,10 +39,9 @@ import org.json.JSONObject;
 /** Tela unica: em cima, como a Duda esta; no meio, o proximo passo; embaixo, o que se usa de vez em quando. */
 public class Tela extends Activity {
   private static final int FUNDO = 0xFF0B0D12, CARTAO = 0xFF161A22, LINHA = 0xFF262C38, TEXTO = 0xFFF4F6FA, APOIO = 0xFFA6AFBF, VERDE = 0xFF2BD071, AMBAR = 0xFFFFC24B, ROSA = 0xFFFF5C8A;
-  private static final String SISTEMA = "https://thiagoduque84.github.io/3rexfit/";
   private final Handler relogio = new Handler(Looper.getMainLooper());
   private TextView titulo, frase, selo, recado; private LinearLayout linhas, cartao;
-  private TextView chaves, bateria, valer, sistema, voz, atualizar, copiar, parar, apagar; private String jaLinhas = "";
+  private TextView chaves, bateria, avisos, valer, sistema, voz, atualizar, copiar, parar, apagar; private String jaLinhas = "";
   private final Runnable passo = new Runnable() { @Override public void run() { mostra(); relogio.postDelayed(this, 2000); } };
 
   @Override protected void onCreate(Bundle b) {
@@ -58,8 +58,9 @@ public class Tela extends Activity {
     chaves = principal(acoes, "Escolher o arquivo das chaves", v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
       .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), 1));
     bateria = principal(acoes, "Deixar ligada o tempo todo", v -> libera());
+    avisos = principal(acoes, "Liberar os avisos", v -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
     valer = principal(acoes, "Começar a atender por aqui", v -> pergunta("Atender por este celular?", "A Duda vai responder o WhatsApp por aqui. Ela só começa quando o notebook estiver desconectado.", "Começar", () -> { try { Servico.valer(this).createNewFile(); } catch (Exception e) { aviso("Sem espaço no celular."); } Servico.recomeca(); }));
-    sistema = principal(acoes, "Abrir o sistema da academia", v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SISTEMA))); } catch (RuntimeException e) { aviso("Abra o sistema no navegador."); } });
+    sistema = principal(acoes, "Abrir o sistema da academia", v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Servico.SISTEMA))); } catch (RuntimeException e) { aviso("Abra o sistema no navegador."); } });
 
     cartao = coluna(); cartao.setBackground(caixa(CARTAO, 20, 0)); cartao.setPadding(px(18), px(8), px(18), px(8)); l.addView(cartao, em(-1, 20)); linhas = cartao;
     recado = texto("", 15, TEXTO, false); recado.setBackground(caixa(CARTAO, 16, LINHA)); recado.setPadding(px(18), px(14), px(18), px(14)); l.addView(recado, em(-1, 12));
@@ -85,7 +86,7 @@ public class Tela extends Activity {
     else if (!v) topo("Em teste", AMBAR, "Pronta para atender", "A Duda está ligada neste celular, mas ainda não responde o WhatsApp por aqui.");
     else if (x.isEmpty()) { bem = true; topo("Atendendo", VERDE, "Duda no WhatsApp", "Pode fechar o aplicativo. Ela continua atendendo."); }
     else { String[] p = x.split("\n", 2); conecta = e != null && ("desconectado".equals(e.optString("st")) || "espera".equals(e.optString("st")) || "qr".equals(e.optString("st"))); topo("Atenção", AMBAR, p[0], p.length > 1 ? p[1] : ""); }
-    ve(chaves, !tem); ve(bateria, tem && !semLimite()); ve(valer, tem && !v && Servico.fase.isEmpty()); ve(sistema, conecta); ve(voz, tem && !temVoz && Servico.fase.isEmpty()); ve(atualizar, tem && Servico.fase.isEmpty()); ve(copiar, tem); ve(parar, tem && v); ve(apagar, tem && !v);
+    ve(chaves, !tem); ve(bateria, tem && !semLimite()); ve(avisos, tem && semLimite() && !avisa()); ve(valer, tem && !v && Servico.fase.isEmpty()); ve(sistema, conecta); ve(voz, tem && !temVoz && Servico.fase.isEmpty()); ve(atualizar, tem && Servico.fase.isEmpty()); ve(copiar, tem); ve(parar, tem && v); ve(apagar, tem && !v);
     for (TextView b : new TextView[] { voz, atualizar }) { b.setEnabled(livre); b.setAlpha(livre ? 1f : .45f); }
     ve(recado, !Servico.tarefa.isEmpty()); recado.setText(Servico.tarefa);
     lista(tem && Servico.fase.isEmpty() ? e : null, v, temVoz);
@@ -94,9 +95,11 @@ public class Tela extends Activity {
   private void lista(JSONObject e, boolean v, boolean temVoz) {
     ve(cartao, e != null); if (e == null) return;
     JSONArray l = new JSONArray(); int n = e.optInt("paradas");
+    if (v) { JSONArray c = Servico.esperando(this); int q = c == null ? 0 : c.length(); if (c != null) item(l, "Conversas", q == 0 ? "Nenhuma espera você" : q == 1 ? "1 espera você" : q + " esperam você", q == 0 ? VERDE : AMBAR); }
     if (v) { item(l, "Áudio", temVoz ? "Entende" : "Pede para escrever", temVoz ? VERDE : AMBAR); if (e.has("matricula")) item(l, "Matrícula", e.optBoolean("matricula") ? "Faz sozinha" : "Passa para a equipe", e.optBoolean("matricula") ? VERDE : AMBAR); }
     else { JSONArray p = e.optJSONArray("provas"); if (p != null) for (int i = 0; i < p.length(); i++) { JSONObject o = p.optJSONObject(i); item(l, o.optString("nome"), o.optBoolean("ok") ? "Funciona" : "Falhou", o.optBoolean("ok") ? VERDE : ROSA); } }
     item(l, "Bateria", semLimite() ? "Liberada" : "Falta liberar", semLimite() ? VERDE : AMBAR);
+    item(l, "Avisos no celular", avisa() ? "Liberados" : "Falta liberar", avisa() ? VERDE : AMBAR);
     item(l, "Ligada há", tempo(System.currentTimeMillis() - e.optLong("desde")), APOIO); item(l, "Paradas", n == 0 ? "Nenhuma" : n + ", a maior de " + tempo(e.optLong("maior")), APOIO);
     if (l.toString().equals(jaLinhas)) return; jaLinhas = l.toString(); linhas.removeAllViews();
     for (int i = 0; i < l.length(); i++) {
@@ -110,6 +113,7 @@ public class Tela extends Activity {
 
   /* ---------- chaves e permissoes ---------- */
   private boolean semLimite() { return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()); }
+  private boolean avisa() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
   private void libera() {
     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 2); return; }
     pedeBateria();
