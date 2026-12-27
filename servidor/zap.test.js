@@ -6,7 +6,7 @@ const msg = (key = {}, x = {}) => ({ key: { remoteJid: J, id: 'ABC', fromMe: fal
 function monta({ ligado = true } = {}) {
   const x = { est: {}, cham: [], g: [], r: [], lidas: [], st: 'desconectado' }, c = (n, r) => async (...a) => { x.cham.push([n, ...a]); if (x.falha) throw new Error('fora'); return r; };
   const linha = { st: () => x.st, abre: c('abre'), sair: c('sair'), codigo: c('codigo', 'ABCD-1234'), telefone: async l => l.startsWith('77') ? T : '' };
-  const at = { config: async () => ({ ligado }), guardar: async m => (x.g.push(m), m.de === 'cliente'), responder: async (...a) => (x.r.push(a), 'respondida'), teste: async b => { if (b.ruim) throw Object.assign(new Error('Escreva uma mensagem.'), { publico: true }); if (b.cai) throw new Error('chave secreta'); return { resposta: 'oi' }; } };
+  const at = { aprender: async () => false, config: async () => ({ ligado }), guardar: async m => (x.g.push(m), m.de === 'cliente'), responder: async (...a) => (x.r.push(a), 'respondida'), teste: async b => { if (b.ruim) throw Object.assign(new Error('Escreva uma mensagem.'), { publico: true }); if (b.cai) throw new Error('chave secreta'); return { resposta: 'oi' }; } };
   const envio = { meu: id => id === 'MEU', parado: () => !!x.parado, chegou: (...a) => x.lidas.push(a) };
   const docs = [['a', { msgs: [{ id: '1', de: 'cliente' }] }], ['b', { msgs: [{ id: '2', de: 'ia' }] }], ['c', { resp: '3', msgs: [{ id: '3', de: 'cliente' }] }]].map(([id, d]) => ({ id, data: () => d }));
   x.z = criar({ db: { doc: () => ({ set: async v => Object.assign(x.est, v) }), collection: () => ({ where: () => ({ get: async () => ({ docs }) }) }) }, at, linha, envio, agora: () => AGORA, acaso: () => 0.5, espera: async ms => { x.esperou = ms; }, log() {} }); return x;

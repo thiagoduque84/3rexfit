@@ -64,7 +64,7 @@ const mapa = cfg => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google
 function anexar(ids, { cfg, fotos = {} }) {
   return [...new Set((Array.isArray(ids) ? ids : []).map(i => String(i).replace(/^.*\b(?:imagem|anexo)\s+|[[\]\s]/g, '')))].map(id => id === 'local' ? (ponto(cfg) || mapa(cfg)) && { tipo: 'local', nome: 'Localização', ...(ponto(cfg) || { link: mapa(cfg) }), endereco: txt(cfg.endereco, 500) } : Object.hasOwn(fotos, id) && { tipo: 'foto', id, nome: linha(fotos[id].nome, 60) || 'Imagem' }).filter(Boolean).slice(0, 5);
 }
-function contexto({ cfg, planos, mods, aulas, fotos = {} }) {
+function contexto({ cfg, planos, mods, aulas, fotos = {}, aprendeu = [] }) {
   const nome = id => mods[id]?.nome || id, ord = (a, b) => a.localeCompare(b, 'pt-BR');
   const P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([id, p]) => ({ ...p, _id: id })).map(p =>
     `- ${p.nome} [plano ${p._id}]: ${brl(p.valor)} (${p.periodo || 'Mensal'}). Inclui: ${(p.mods || []).map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') || 'não informado'}.`).sort(ord);
@@ -80,6 +80,9 @@ function contexto({ cfg, planos, mods, aulas, fotos = {} }) {
 Para marcar, veja os horários com ver_horarios_experimental e marque com marcar_experimental. Quem preferir pode marcar sozinho no link acima. Chegar 10 minutos antes.
 </aula_experimental>
 <informacoes_da_academia>\n${[txt(cfg.endereco, 500) && 'Endereço: ' + txt(cfg.endereco, 500), txt(cfg.funciona, 500) && 'Funcionamento: ' + txt(cfg.funciona, 500), txt(cfg.info, 8000)].filter(Boolean).join('\n') || 'Nada informado.'}\n</informacoes_da_academia>
+<respostas_da_equipe>
+${aprendeu.map(x => `Pergunta: ${txt(x.q, 400)}\nResposta: ${txt(x.r, 800)}`).join('\n\n') || 'Nenhuma.'}
+</respostas_da_equipe>
 <pilates>
 Pode informar os valores e os horários. O lugar em cada horário depende de vaga, que só a equipe confere. Se a pessoa quiser agendar, experimentar ou se matricular no Pilates, ou tiver outra dúvida sobre ele, passe para a equipe.
 </pilates>
@@ -109,6 +112,7 @@ Como escrever
 O que você pode afirmar
 - Use somente os dados abaixo. Nunca invente preço, desconto, horário, vaga, endereço ou regra, e não faça contas com valores.
 - Só diga que marcou ou gerou link depois que a ferramenta confirmar. Copie os links exatamente como vieram.
+- <respostas_da_equipe> são respostas aprovadas pela equipe. Use quando a dúvida for a mesma, com as suas palavras. Se uma delas não bater com os planos ou horários, passe para a equipe.
 - Se a informação não estiver nos dados, diga que vai confirmar com a equipe e passe a conversa.
 - Em feriados o horário pode mudar: se os dados não falarem do feriado, passe para a equipe.
 - Não dê orientação médica nem de treino. Diante de dor, lesão ou problema de saúde, passe para a equipe.
@@ -426,7 +430,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   async function pensar({ cfg, msgs, quem, tel, est, conv, simula }) {
     const { eu, nome, completo } = quem;
-    const [planos, mods, aulas, fotos] = await Promise.all(['planos', 'modalidades', 'aulas', 'atendimentoFotos'].map(tudo)), D = { cfg, planos, mods, aulas, fotos };
+    const [planos, mods, aulas, fotos] = await Promise.all(['planos', 'modalidades', 'aulas', 'atendimentoFotos'].map(tudo)), aprendeu = (await db.collection('atendimentoAprender').where('st', '==', 'ok').limit(80).get()).docs.map(d => d.data()), D = { cfg, planos, mods, aulas, fotos, aprendeu };
     const mandou = [...new Set(msgs.flatMap(m => m.anexos || []))];
     const sai = (motivo, interessado = false) => ({ resposta: PASSOU, passar: true, motivo, interessado });
     const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula, eu, quer: () => querMatricula(t, msgs.filter(m => m.de === 'ia').at(-1)?.txt) });
@@ -477,6 +481,19 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       ...(m.de === 'equipe' && !nunca ? { st: 'equipe', ate: em + PAUSA, motivo: 'A equipe respondeu pelo celular', espera: false } : {}) });
     return m.de === 'cliente';
   });
+  /* A equipe respondeu o que a IA nao sabia: vira sugestao na tela, sem nome nem dados pessoais. So vale depois de aprovada. Nada de menor de idade. */
+  async function aprender(m) {
+    const d = (await ref(m.conv).get()).data(), em = agora().getTime(); if (!d?.aprende || em - d.aprende > 24 * HORA || d.menor || d.nunca) return false;
+    const l = d.msgs || [], i = l.findIndex(x => x.id === m.id); if (i < 0 || m.de !== 'equipe') return false;
+    if (l.some(x => x.de === 'cliente' && seDiz(x.txt) === 'menor')) { await ref(m.conv).set({ aprende: 0 }, { merge: true }); return false; }
+    const quem = await identifica(telBR(d.tel), d); if (quem.so) return false; const limpo = (t, n) => esconde(semNome(semNome(t, quem.completo), d.nome || '')).trim().slice(0, n), r = limpo(/^\[enviou /.test(m.txt) ? '' : m.txt, 800); if (!r) return false;
+    if (l[i - 1]?.de === 'equipe' && d.aprendeId) { // continuou a mesma resposta em outra mensagem
+      const s = db.doc('atendimentoAprender/' + d.aprendeId), x = (await s.get()).data(); if (x?.st !== 'novo') return false; await s.set({ r: (x.r + '\n' + r).slice(0, 800) }, { merge: true }); return true;
+    }
+    let j = i - 1; while (j >= 0 && l[j].de !== 'cliente') j--; const q = []; for (; j >= 0 && l[j].de === 'cliente'; j--) if (!l[j].priv && !/^\[enviou /.test(l[j].txt)) q.unshift(l[j].txt);
+    const p = limpo(q.join(' '), 400); if (p.length < 6 || r.length < 12 || OI.test(norm(p))) return false;
+    const id = 'ap' + hash(m.conv + m.id, 18); await db.doc('atendimentoAprender/' + id).set({ q: p, r, st: 'novo', em }); await ref(m.conv).set({ aprendeId: id }, { merge: true }); return true;
+  }
   const passar = (conv, motivo) => ref(conv).set({ st: 'equipe', ate: agora().getTime() + PAUSA, motivo, espera: true }, { merge: true });
   async function oportunidade(d) {
     const tel = telBR(d.tel); if (tel.length < 10 || (await achar('leads', 'tel', tel)).length) return;
@@ -510,7 +527,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       });
       if (!vai) return 'nao enviada';
       const wid = await zap(d, r.resposta);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
+      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true, aprende: est.adulto && !est.menor ? em : 0 } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
       for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
@@ -538,6 +555,6 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   /* contato que a equipe marcou para nao responder tambem nao tem o audio ouvido */
   const podeOuvir = async conv => { const d = (await ref(conv).get()).data() || {}; return !(d.nunca && pausada(d)); };
-  return { podeOuvir, guardar, responder, boasVindas, teste, config };
+  return { podeOuvir, aprender, guardar, responder, boasVindas, teste, config };
 }
 module.exports = { criar, criarIA, lerIdade, seDiz, duvida, querMatricula, anexar, textoPlano, textoTreino, semNome, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };

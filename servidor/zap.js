@@ -119,7 +119,8 @@ function criar({ db, at, linha, envio, ler = null, ouve = null, agora = Date.now
     if (som && ouve && Number(som.seconds || 0) <= 180 && await at.podeOuvir(conv)) try { const f = await ouve(await linha.baixa(m)); if (f) { t = txt(f, 2000); audio = true; } } catch (e) { log('audio:', String(e.message).slice(0, 200)); }
     const x = { conv, chat, tel, id: k.id, txt: t, ...(audio ? { audio } : {}), nome: k.fromMe ? '' : txt(m.pushName, 80), de: k.fromMe ? 'equipe' : 'cliente' };
     if (!k.fromMe) envio.chegou(chat, k);
-    return await at.guardar(x) ? x : null;
+    const responde = await at.guardar(x); if (k.fromMe) await at.aprender(x).catch(e => log('aprender:', String(e.message).slice(0, 200)));
+    return responde ? x : null;
   }
   const responde = (conv, id, q = '') => at.responder(conv, id).then(z => log('atendimento' + q + ':', z), e => log('atendimento erro:', e.status || '', String(e.message).slice(0, 200)));
   const chega = async m => { const x = await mensagem(m); if (x) responde(x.conv, x.id); return x; };
