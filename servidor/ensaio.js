@@ -24,7 +24,7 @@ function criarRegistro({ arq, agora = Date.now }) {
 async function provar(reg, testes, prazo = 60e3) {
   for (const [nome, f] of Object.entries(testes)) {
     let t; try { await Promise.race([f(), new Promise((_, ruim) => { t = setTimeout(() => ruim(new Error('demorou demais')), prazo); })]); reg.prova(nome); }
-    catch (e) { console.error(nome, e.stack || e); reg.prova(nome, String(e.message).slice(0, 120)); } finally { clearTimeout(t); }
+    catch (e) { console.error(nome, e.stack || e); reg.prova(nome, String(e.cause?.code || e.message).slice(0, 120)); } finally { clearTimeout(t); }
   }
 }
 module.exports = { criarRegistro, provar };
