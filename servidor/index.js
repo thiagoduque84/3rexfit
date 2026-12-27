@@ -80,7 +80,7 @@ functions.http('totalpass', async (req, resp) => {
   } catch (e) { console.error('totalpass: erro', e.code || e.message); resp.status(500).end(); }
 });
 /* Pagamentos online (InfinitePay): funcao separada, instalada pelo pagamento.sh */
-const pagamento = require('./pagamento'), mensalidade = require('./mensalidade');
+const pagamento = require('./pagamento'), mensalidade = require('./mensalidade'), matricula = require('./matricula');
 const { getAuth } = require('firebase-admin/auth');
 const { INFINITE_TAG } = process.env;
 /* Mesma regra do firestore.rules: dono, equipe cadastrada ou aluno (CPF no login do app). */
@@ -94,7 +94,7 @@ async function quemE(cracha) {
   return null;
 }
 const depPg = INFINITE_TAG ? { db, api: pagamento.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' } : null;
-functions.http('pagamento', depPg ? pagamento.porta(pagamento.criar(depPg), mensalidade.criar(depPg), quemE) : pagamento.porta(null));
+functions.http('pagamento', depPg ? pagamento.porta(pagamento.criar(depPg), mensalidade.criar(depPg), quemE, console.log, matricula.criar(depPg)) : pagamento.porta(null));
 /* Primeiro acesso do aluno: funcao separada, instalada pelo acesso.sh */
 const acesso = require('./acesso');
 functions.http('acesso', (req, resp) => acesso.porta(acesso.criar({ db, auth: getAuth() }), async () => { await getAuth().listUsers(1); await db.doc('config/checkin').get(); })(req, resp));
