@@ -573,7 +573,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (p.conferir) { await passar(p.conv, 'Pagou, mas o plano precisa ser conferido'); return 'equipe confere'; }
     const nome = linha(d.cad?.nome || d.nome, 80).split(' ')[0].toLowerCase().replace(/^./, x => x.toUpperCase());
     const l = [`Pagamento aprovado${nome ? ', ' + nome : ''}! Seu plano ${p.plano} já está ativo até ${br(p.fim)}. Seja bem-vindo(a) à 3REX!`,
-      `Agora é só entrar no app do aluno: ${APP}\n\n1. Entre com o seu CPF. A senha são os 6 números da sua data de nascimento (dia, mês e ano). Exemplo: 05/03/1990 vira 050390.\n2. Aceite o convite para instalar na tela do celular.\n3. No Perfil, cadastre o seu rosto para entrar na academia só olhando para a câmera. Se preferir, use o QR Code.\n4. Agende sempre as aulas antes de vir. Cada aula abre no dia anterior, quando termina aquele mesmo horário. A musculação não precisa agendar.\n\nQualquer dúvida, é só chamar aqui!`];
+      `Agora vem o app do aluno, onde fica tudo seu aqui na 3REX. É só abrir este link no celular:\n${APP}\n\n*Login:* o seu CPF\n*Senha:* os 6 números da sua data de nascimento (dia, mês e ano). Exemplo: 05/03/1990 vira 050390.\n\nQuando aparecer o convite, aceite instalar na tela do celular.`,
+      `Lá dentro você consegue:\n\n• *Rosto:* no Perfil, cadastre a sua facial para entrar na academia só olhando para a câmera. Se preferir, use o QR Code.\n• *Aulas:* agende sempre antes de vir. Cada aula abre no dia anterior, quando termina aquele mesmo horário. A musculação não precisa agendar.\n• *Treinos:* na aba Treinos, veja o seu treino ou peça um, se o seu plano tem musculação.\n• *Plano:* veja o vencimento e renove por lá.\n\nSe travar em alguma parte, me chama aqui!`];
     try { for (const x of l) await registra(p.conv, await zap(d, x), x); } catch (e) { await passar(p.conv, 'Pagou, mas o aviso não foi enviado'); throw e; }
     return 'avisado';
   }
