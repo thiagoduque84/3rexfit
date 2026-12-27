@@ -36,8 +36,17 @@ try {
   foreach ($x in 'zap.js', 'atendimento.js', 'gemini.js', 'package.json') { if (-not (Test-Path "$novo\$x")) { throw "faltou o arquivo $x." } }
   Remove-Item -Recurse -Force "$D\baixado", "$D\app.zip"
   $env:Path = "$D\$NODE;$env:Path"
-  Push-Location $novo; try { Roda 'baixar partes' { & "$D\$NODE\node.exe" "$D\$NODE\node_modules\npm\bin\npm-cli.js" install --omit=dev --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --loglevel=error "@whiskeysockets/baileys@$BAILEYS" } } finally { Pop-Location }
+  Push-Location $novo; try { Roda 'baixar partes' { & "$D\$NODE\node.exe" "$D\$NODE\node_modules\npm\bin\npm-cli.js" install --omit=dev --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --loglevel=error "@whiskeysockets/baileys@$BAILEYS" "sherpa-onnx-node@2.0.4" "ogg-opus-decoder@1.7.5" } } finally { Pop-Location }
   if (Test-Path "$D\app") { Remove-Item -Recurse -Force "$D\app" }; Rename-Item $novo 'app'
+  # modelo que transforma audio em texto aqui mesmo. Fica fora da pasta do programa para baixar uma vez so. Sem ele, o atendimento funciona e pede para escrever.
+  $ouv = "$D\ouvido"; New-Item -ItemType Directory -Force $ouv | Out-Null
+  $partes = @(@('small-encoder.int8.onnx', '4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9'), @('small-decoder.int8.onnx', 'acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee'), @('small-tokens.txt', 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126'))
+  if ($partes | Where-Object { -not (Test-Path "$ouv\$($_[0])") }) {
+    Write-Host '    Baixando a parte que entende audio (380 MB, so na primeira vez)...'
+    foreach ($q in $partes) { $f = "$ouv\$($q[0])"; if (Test-Path $f) { continue }
+      try { Invoke-WebRequest -UseBasicParsing "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/$($q[0])" -OutFile "$f.tmp"; if ((Get-FileHash "$f.tmp" -Algorithm SHA256).Hash -ne $q[1]) { throw 'arquivo alterado' }; Move-Item -Force "$f.tmp" $f }
+      catch { Remove-Item -Force -ErrorAction SilentlyContinue "$f.tmp"; Write-Host "    Nao consegui agora ($($_.Exception.Message)). O atendimento funciona sem isso. Para tentar de novo, use o atalho de atualizar."; break } }
+  }
   Write-Host '4/5 Deixando ligado sempre...'
   # a tarefa confere de minuto em minuto: se o computador religar ou o programa cair, ele volta sozinho, sem ninguem entrar no Windows
   $gatilhos = (New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(-1) -RepetitionInterval (New-TimeSpan -Minutes 1))

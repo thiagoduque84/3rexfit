@@ -1,12 +1,12 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http');
-const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, colher, esconde, duvida, querMatricula } = require('./atendimento');
+const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, colher, esconde, duvida, querMatricula, textoPlano, textoTreino, semNome } = require('./atendimento');
 function banco(ini) {
   const D = structuredClone(ini); const mg = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? mg(a[k] || {}, b[k]) : b[k]; return a; };
   const semU = o => { if (o && typeof o === 'object') for (const k in o) { assert.notStrictEqual(o[k], undefined, 'campo vazio: ' + k); semU(o[k]); } }, snap = p => ({ id: p.split('/').pop(), exists: !!D[p], data: () => D[p] && structuredClone(D[p]) });
   const set = (p, v, o) => { semU(v); D[p] = o?.merge ? mg(D[p] || {}, structuredClone(v)) : structuredClone(v); };
   const doc = p => ({ p, get: async () => snap(p), set: async (v, o) => set(p, v, o) });
-  const sob = c => Object.keys(D).filter(p => p.startsWith(c + '/'));
+  const sob = c => Object.keys(D).filter(p => p.startsWith(c + '/') && !p.slice(c.length + 1).includes('/'));
   return { D, doc, collection: c => ({ get: async () => ({ docs: sob(c).map(snap) }), where: (k, _, v) => ({ limit: () => ({ get: async () => ({ docs: sob(c).filter(p => D[p][k] === v).map(snap) }) }) }) }),
     runTransaction: async f => { const w = []; const r = await f({ get: async x => { assert(!w.length); return snap(x.p); }, set: (x, v, o) => w.push([x.p, v, o]) }); w.forEach(a => set(...a)); return r; } };
 }
@@ -72,7 +72,7 @@ test('interessado vira oportunidade uma vez; aluno nao vira', async () => {
   const r = { ...OK, interessado: true }, x = monta({ r }); await x.at.guardar(msg('m1')); await x.at.responder(T, 'm1'); await x.at.guardar(msg('m2')); await x.at.responder(T, 'm2');
   const l = Object.entries(x.db.D).filter(([k]) => k.startsWith('leads/')); assert.equal(l.length, 1); assert.equal(l[0][1].tel, '27999990000'); assert.equal(l[0][1].origem, 'WhatsApp');
   const y = monta({ r, extra: { 'clientes/c1': { telefone: '27999990000' } } }); await y.at.guardar(msg('m1')); await y.at.responder(T, 'm1');
-  assert.match(y.ia[0].estado, /está no cadastro/); assert(!Object.keys(y.db.D).some(k => k.startsWith('leads/')));
+  assert.match(y.ia[0].estado, /número reconhecido/); assert(!Object.keys(y.db.D).some(k => k.startsWith('leads/')));
 });
 const CPF = '52998224725', DADOS = { nome: 'joana  lima', cpf: '529.982.247-25', nascimento: '1990-03-05', email: '' };
 /* roda as ferramentas pela conversa, como a IA faria; devolve o que cada uma respondeu */
@@ -136,6 +136,25 @@ test('anexos: imagem e localizacao saem depois do texto; codigo inventado e igno
   const y = monta({ extra: { 'atendimento/config': { ...extra['atendimento/config'], ponto: '', mapa: 'https://maps.app.goo.gl/abc' } }, r: { ...OK, anexos: ['local'] } }); y.anxFalha = true; await diz(y, 'm1', 'endereço'); assert.equal(y.conv().st, 'equipe'); assert.match(y.conv().motivo, /mandar: Localização/);
   const s = monta({ extra }), t = await s.at.teste({ msgs: [{ de: 'cliente', txt: 'menu' }], estado: { adulto: true } }); assert.deepEqual((await s.at.teste({ msgs: [{ de: 'cliente', txt: 'menu' }, { de: 'ia', txt: t.resposta, menu: true }, { de: 'cliente', txt: '5' }], estado: { adulto: true } })).anexos.map(a => a.tipo), ['local']);
 });
+test('aluno reconhecido pelo telefone: nome na saudacao, sem ir para a IA', async () => {
+  const extra = { 'clientes/c1': { nome: 'JOANA DE SOUZA LIMA', telefone: '27999990000', nascimento: '1990-01-01', contratos: { k: { planoId: 'p1', plano: 'Premium', inicio: '2026-12-01', fim: '2027-01-04' } } }, 'clientes/c1/treinos/auto': { nome: 'Treino A', auto: true, lib: true, criado: '2026-12-01', validade: '2026-12-31' }, 'agenda/2026-12-28': { lista: { a: { aula: 'a1', cid: 'c1' }, b: { aula: 'a1', cid: 'outro' } } } };
+  const x = comUso({ adulto: false, extra }); assert.match(await diz(x, 'm1', 'Boa tarde'), /^Boa tarde, Joana! Tudo bem\? Eu sou Duda/); assert.equal(x.ia.length, 0);
+  x.usa = async () => ({ ...OK, resposta: 'Claro, [nome]! O Cross custa R$ 1.189,90.' }); assert.match(await diz(x, 'm2', 'aqui é a Joana Lima, quanto custa?'), /^Claro, Joana! O Cross/); await diz(x, 'm3', 'e o horário?'); assert.doesNotMatch(JSON.stringify([x.ia.at(-1).msgs, x.ia.at(-1).estado]), /joana|lima|souza/i); assert.match(x.ia.at(-1).estado, /reconhecido/);
+  const pede = async (id, assunto) => { x.usa = async u => { const t = await u('meus_dados', { assunto }); return { ...OK, resposta: t.fim, fontes: [t.fim] }; }; return diz(x, id, 'e o meu?'); };
+  assert.match(await pede('m4', 'plano'), /Premium está ativo e vence em 04\/01\/2027 \(faltam 10 dias\)/); assert.match(await pede('m5', 'treino'), /vale até 31\/12\/2026 \(faltam 6 dias\)/); const a = await pede('m6', 'aulas'); assert.match(a, /segunda 28\/12\/2026, 18:30: Cross/); assert.equal(a.match(/28\/12/g).length, 1);
+  x.usa = null; x.usa = async () => OK; await diz(x, 'm7', 'obrigada'); assert.doesNotMatch(JSON.stringify(x.ia.at(-1).msgs), /Premium|04\/01|Treino A/);
+});
+test('dados do cadastro so com um cadastro, de maior de idade', async () => {
+  const c = (nome, n) => ({ nome, telefone: '27999990000', nascimento: n }), tenta = async extra => { const x = comUso({ extra }); return [(await conversa(x, 'm1', ['meus_dados', { assunto: 'plano' }]))[0], x]; };
+  const [a, x] = await tenta({ 'clientes/a': c('Ana Lima', '1980-01-01'), 'clientes/b': c('Bia Lima', '2012-01-01') }); assert.match(a, /^ERRO/); assert.match(x.ia[0].estado, /mais de um cadastro/); assert.match((await tenta({}))[0], /^ERRO/); assert.match((await tenta({ 'clientes/b': c('Bia Lima', '2012-01-01') }))[0], /^ERRO/);
+  const s = monta({ extra: { 'clientes/a': c('Ana Lima', '1980-01-01') } }); assert.match((await s.at.teste({ tel: '(27) 99999-0000', msgs: [{ de: 'cliente', txt: 'oi' }] })).resposta, /, Ana!/);
+});
+test('textos do plano e do treino', () => {
+  const D = '2026-12-25', k = x => ({ contratos: { a: { planoId: 'p', plano: 'Lite', fim: '2026-12-27', ...x } } });
+  assert.match(textoPlano(k(), D), /faltam 2 dias[^]*renovar pelo app/); assert.match(textoPlano(k({ fim: '2026-12-20' }), D), /venceu em 20\/12\/2026 \(faz 5 dias\)/); assert.match(textoPlano(k({ fim: '2026-11-01' }), D), /Não achei/); assert.match(textoPlano(k({ susp: [{ ini: '2026-12-01', fim: '2026-12-26' }] }), D), /suspenso até 26/); assert.match(textoPlano(k({ cancelado: { data: '2026-12-20' } }), D), /Não achei/); assert.match(textoPlano({ origem: 'Wellhub' }, D), /Wellhub/);
+  const r = textoPlano({ contratos: { a: { planoId: 'p', plano: 'Lite', fim: '2026-12-27' }, b: { planoId: 'p', plano: 'Lite', inicio: '2026-12-27', fim: '2027-01-27' } } }, D); assert.match(r, /27\/01\/2027/); assert.doesNotMatch(r, /27\/12/);
+  assert.match(textoTreino([['x', { nome: 'B', validade: '2026-12-20', auto: true, lib: true }]], D, D), /Já dá pra trocar: peça a troca no app/); assert.match(textoTreino([['x', { nome: 'B', auto: true, lib: false, conf: true }]], D, D), /sendo preparado/); assert.match(textoTreino([], D, D), /Não achei/); assert.equal(semNome('Oi, sou a JOANA lima, da Limeira', 'Joana de Lima'), 'Oi, sou a [nome], da Limeira');
+});
 test('colhe dados soltos e esconde dados pessoais da IA', () => {
   assert.deepEqual(colher('me chamo Ana Souza', 'nome'), { nome: 'Ana Souza' }); assert.deepEqual(colher('quero saber o preço', 'nome'), {}); assert.deepEqual(colher('31/02/1990', 'nascimento'), {}); assert.deepEqual(colher('05031990', 'nascimento'), { nascimento: '1990-03-05' }); assert.deepEqual(colher('não tenho', 'email'), { email: '' });
   assert.equal(esconde('sou 529.982.247-25, ana@x.com, 05/03/1990, (27) 99999-0000'), 'sou [número], [e-mail], [data], [número]'); assert.equal(esconde('R$ 189,90 às 18:30 dia 28/12'), 'R$ 189,90 às 18:30 dia 28/12');
@@ -159,7 +178,7 @@ test('idade: pergunta antes da IA, e so o maior de 18 chega nela', async () => {
   for (const [t, r] of [['sim', 'adulto'], ['Sim, mas não sei o preço', 'adulto'], ['não', 'menor'], ['tenho 17', 'menor'], ['16', 'menor'], ['não, tenho 20', 'adulto'], ['sou menor', 'menor'], ['tenho não', 'menor'], ['tenho', 'adulto'], ['quanto custa', '']]) assert.equal(lerIdade(t), r, t); assert.equal(seDiz('tenho 10 anos de treino'), ''); assert.equal(seDiz('minha filha tem 12 anos'), '');
   const x = monta({ adulto: false }); assert.match(await diz(x, 'm1', 'Quanto custa o cross?'), /assistente virtual[^]*18 anos ou mais/); assert.equal(x.ia.length, 0); assert.match(await diz(x, 'm2', 'oxe'), /não entendi/); assert.match(await diz(x, 'm3', 'sim'), /1\.189,90/); assert.equal(x.ia.length, 1); assert.match(x.ia[0].estado, /acabou de confirmar/); assert.equal(x.conv().adulto, true);
   await diz(x, 'm4', 'e o horário?'); assert.doesNotMatch(x.ia[1].estado, /confirmar/); assert.match(await diz(x, 'm5', 'é que eu tenho 15 anos'), /equipe/); assert.equal(x.ia.length, 2); assert.equal(x.conv().menor, true); x.t += 20 * 3600e3; assert.equal(await diz(x, 'm6', 'oi?'), ''); assert.deepEqual([x.conv().st, x.conv().espera, x.ia.length], ['equipe', true, 2]);
-  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.match(await diz(y, 'm2', 'sim'), /como posso te ajudar/); await diz(y, 'm2b', 'menu'); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
+  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.match(await diz(y, 'm2', 'sim'), /já é aluno da 3REX ou quer conhecer/); await diz(y, 'm2b', 'menu'); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
   const z = monta({ adulto: false }); await diz(z, 'm1', 'oi'); assert.match(await diz(z, 'm2', 'não'), /avisar/); assert.equal(z.conv().motivo, 'Menor de 18 anos'); assert.equal(z.ia.length, 0); const w = monta({ adulto: false }); for (const i of [1, 2, 3]) await diz(w, 'm' + i, 'bla'); assert.equal(w.conv().st, 'equipe'); assert.equal(w.ia.length, 0);
 });
 test('idade pelo cadastro: aluno maior nao e perguntado; menor vai direto para a equipe', async () => {
@@ -179,7 +198,7 @@ test('pedido real do SDK a um servidor de mentira', async t => {
   const s = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => { ped = { url: q.url, beta: q.headers['anthropic-beta'], ...JSON.parse(b) }; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: fila[0] ? 'tool_use' : fim, content: [{ type: 'thinking', thinking: '', signature: 'x' }, fila.shift() || { type: 'text', text: texto }], usage: { input_tokens: 1, output_tokens: 1 } })); }); });
   await new Promise(f => s.listen(0, f)); t.after(() => s.close());
   const usos = [], ia = criarIA(new Anthropic({ apiKey: 'teste', baseURL: 'http://127.0.0.1:' + s.address().port, maxRetries: 0 })), a = { ctx: 'CTX', agora: 'sexta', estado: 'novo', usar: async (n, d) => { usos.push([n, d]); if (n === 'iniciar_matricula') throw Object.assign(new Error('CPF inválido'), { publico: true }); return 'ok'; }, msgs: [{ de: 'ia', txt: 'solta' }, { de: 'cliente', txt: 'oi' }, { de: 'equipe', txt: 'olá' }, { de: 'cliente', txt: 'preço?' }] };
-  assert.deepEqual(await ia(a), { ...OK, anexos: [], fontes: [] }); assert.equal(ped.tools.length, 4); assert(ped.tools.every(x => x.strict)); assert.deepEqual(ped.messages.map(m => m.role), ['user', 'assistant', 'user']); assert.match(ped.beta, /server-side-fallback/); assert.equal(ped.output_config.format.type, 'json_schema'); assert.match(ped.system[0].text, /CTX$/);
+  assert.deepEqual(await ia(a), { ...OK, anexos: [], fontes: [] }); assert.equal(ped.tools.length, 5); assert(ped.tools.every(x => x.strict)); assert.deepEqual(ped.messages.map(m => m.role), ['user', 'assistant', 'user']); assert.match(ped.beta, /server-side-fallback/); assert.equal(ped.output_config.format.type, 'json_schema'); assert.match(ped.system[0].text, /CTX$/);
   fim = 'refusal'; assert.equal(await ia(a), null); fim = 'end_turn'; texto = '{"resposta":'; assert.equal(await ia(a), null);
   fila = [{ type: 'tool_use', id: 't1', name: 'iniciar_matricula', input: { plano: '1' } }, { type: 'tool_use', id: 't2', name: 'conferir_pagamento', input: {} }]; texto = JSON.stringify(OK);
   assert.deepEqual((await ia(a)).fontes, ['CPF inválido', 'ok']); assert.deepEqual(usos.map(u => u[0]), ['iniciar_matricula', 'conferir_pagamento']); assert.equal(ped.messages.at(-3).content[0].is_error, true); assert.equal(ped.messages.at(-1).content[0].tool_use_id, 't2'); assert.equal(ped.messages.at(-2).content[0].type, 'thinking');

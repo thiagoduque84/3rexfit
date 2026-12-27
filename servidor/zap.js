@@ -9,8 +9,10 @@ const CAIXAS = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'vie
 /* Conversa individual. Grupos, status e canais ficam de fora. */
 const chatDe = k => { const m = /^(\d+)(?::\d+)?@(s\.whatsapp\.net|lid)$/.exec(k?.remoteJid || ''); return m && m[1] !== '0' ? m[1] + '@' + m[2] : ''; };
 const soTel = j => /^(\d+)(?::\d+)?@s\.whatsapp\.net$/.exec(j || '')?.[1] || '';
+const abreCaixa = c => { for (let i = 0; i < 5 && c; i++) { const k = CAIXAS.find(x => c[x]?.message); if (!k) break; c = c[k].message; } return c; };
+const somDe = c => abreCaixa(c)?.audioMessage || null;
 function textoDe(c) {
-  for (let i = 0; i < 5 && c; i++) { const k = CAIXAS.find(x => c[x]?.message); if (!k) break; c = c[k].message; }
+  c = abreCaixa(c);
   if (!c) return '';
   const t = txt(c.conversation || c.extendedTextMessage?.text, 2000); if (t) return t;
   const k = Object.keys(MIDIA).find(x => c[x]); if (!k) return '';
@@ -52,6 +54,7 @@ function criarLinha({ b, pasta, ao, dorme = ms => new Promise(f => setTimeout(f,
     abre: async () => { if (['conectado', 'qr'].includes(st) && s) return; await muda('ligando'); await abre(); },
     async sair() { const x = s; if (x && creds?.account) await x.logout().catch(() => {}); fecha(); limpa(); await muda('desconectado'); },
     codigo: async tel => { if (st !== 'qr') throw new Error('sem conexao aberta'); return (await s.requestPairingCode(tel)).replace(/^(.{4})(.{4})$/, '$1-$2'); },
+    baixa: async m => b.downloadMediaMessage(m, 'buffer', {}, { logger: mudo, reuploadRequest: viva().updateMediaMessage }),
     telefone: async lid => soTel(await s?.signalRepository.lidMapping.getPNForLID(lid)),
     visto: async chaves => { if (chaves.length) await viva().readMessages(chaves); },
     digitando: (chat, sim) => viva().sendPresenceUpdate(sim ? 'composing' : 'paused', chat),
@@ -89,7 +92,7 @@ const criarConteudo = db => async a => {
 };
 
 /* dep: { db, at, linha, envio, ler(mime, base64), agora(), log } */
-function criar({ db, at, linha, envio, ler = null, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
+function criar({ db, at, linha, envio, ler = null, ouve = null, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
   const est = db.doc('atendimento/estado'); let ultPedido = '';
   const RESTR = 'O WhatsApp restringiu o número. As respostas estão paradas.';
   const mudou = (st, { qr = '', erro = '' } = {}) => est.set({ st, qr, erro: erro || (envio.parado() ? RESTR : ''), em: agora(), ...(['qr', 'ligando'].includes(st) ? {} : { codigo: '' }) }, { merge: true });
@@ -107,11 +110,14 @@ function criar({ db, at, linha, envio, ler = null, agora = Date.now, espera = ms
     } catch (e) { log('zap: pedido', p.acao, e.message); await est.set({ erro: 'Não deu certo agora. Tente de novo em 1 minuto.', em: agora() }, { merge: true }); }
   }
   async function mensagem(m) {
-    const k = m?.key, chat = chatDe(k), t = textoDe(m?.message), quando = Number(m?.messageTimestamp || 0) * 1000;
+    const k = m?.key, chat = chatDe(k);
+    let t = textoDe(m?.message), audio = false; const quando = Number(m?.messageTimestamp || 0) * 1000;
     if (!chat || !t || !k.id || agora() - quando > VELHA || (k.fromMe && envio.meu(k.id))) return null;
     if ((await at.config()).ligado !== true) return null;
     const tel = soTel(chat) || soTel(k.remoteJidAlt) || await linha.telefone(chat).catch(() => '');
-    const x = { conv: tel || chat.replace('@', '_'), chat, tel, id: k.id, txt: t, nome: k.fromMe ? '' : txt(m.pushName, 80), de: k.fromMe ? 'equipe' : 'cliente' };
+    const conv = tel || chat.replace('@', '_'), som = somDe(m.message);
+    if (som && ouve && Number(som.seconds || 0) <= 180 && await at.podeOuvir(conv)) try { const f = await ouve(await linha.baixa(m)); if (f) { t = txt(f, 2000); audio = true; } } catch (e) { log('audio:', String(e.message).slice(0, 200)); }
+    const x = { conv, chat, tel, id: k.id, txt: t, ...(audio ? { audio } : {}), nome: k.fromMe ? '' : txt(m.pushName, 80), de: k.fromMe ? 'equipe' : 'cliente' };
     if (!k.fromMe) envio.chegou(chat, k);
     return await at.guardar(x) ? x : null;
   }
@@ -156,9 +162,10 @@ async function principal() {
   initializeApp({ projectId: 'rex-fit-10f0d' }); const db = getFirestore(), pg = require('./pagamento'), atd = require('./atendimento');
   const matricula = INFINITE_TAG ? require('./matricula').criar({ db, api: pg.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' }) : null;
   let z; const linha = criarLinha({ b, pasta: ZAP_PASTA, ao: { muda: (...a) => z.mudou(...a), chega: m => z.chega(m), restrito: ate => { envio.parar(ate); return z.bater(); } } }), envio = criarEnvio({ linha, conteudo: criarConteudo(db) });
+  const ouvido = require('./ouvido').criarOuvido({ pasta: path.join(path.dirname(ZAP_PASTA), 'ouvido') }); // o instalador deixa o modelo de audio ali
   const ia = GEMINI_API_KEY ? require('./gemini').criarGemini({ chave: GEMINI_API_KEY, modelo: IA_MODELO }) : atd.criarIA(new (require('@anthropic-ai/sdk'))({ timeout: 60000, maxRetries: 2 }), IA_MODELO || undefined);
-  const at = atd.criar({ db, matricula, zap: envio.zap, ia }); z = criar({ db, at, linha, envio, ler: ia.ler });
-  await z.mudou('desconectado'); console.log('atendimento no ar');
+  const at = atd.criar({ db, matricula, zap: envio.zap, ia }); z = criar({ db, at, linha, envio, ler: ia.ler, ouve: ouvido.pronto() ? ouvido.ouve : null });
+  await z.mudou('desconectado'); console.log('atendimento no ar'); console.log('audio:', ouvido.pronto() ? 'pronto' : 'sem o modelo');
   db.doc('atendimento/pedido').onSnapshot(s => { if (s.exists) z.pedido(s.data(), s.updateTime.toMillis()); }, cai);
   db.collection('atendimentoTeste').onSnapshot(q => q.docChanges().forEach(c => { if (c.type === 'added') z.testar(c.doc.ref, c.doc.data(), c.doc.createTime.toMillis()); }), cai);
   db.collection('atendimentoFotos').onSnapshot(q => q.docChanges().forEach(c => { if (c.type !== 'removed') z.lerFoto(c.doc.id, c.doc.data()); }), cai);
