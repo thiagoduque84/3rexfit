@@ -168,6 +168,16 @@ function colher(t, passo) {
   return r;
 }
 
+/* Menor de 18 anos e atendido pela equipe, e nada do que escreve vai para a IA. Sem data de nascimento no cadastro, o sistema pergunta antes de tudo. */
+const IDADE = 'Antes de começar: você tem 18 anos ou mais? Responda *sim* ou *não*. Se for menor, quem te atende é alguém da equipe.';
+const MENOR = 'Obrigado por avisar! Quem vai te atender é alguém da equipe. Assim que possível, te respondem por aqui!';
+const anos = (nasc, dia) => +dia.slice(0, 4) - +nasc.slice(0, 4) - (dia.slice(5) < nasc.slice(5) ? 1 : 0);
+const seDiz = t => { const m = /\b(?:tenho|to com|estou com|fiz)\s+(?:so |apenas )?(\d{1,2})\s+anos\b(?!\s+(?:de|que))/.exec(norm(t)); return m ? (+m[1] < 18 ? 'menor' : 'adulto') : /\bsou (?:de )?menor\b/.test(norm(t)) ? 'menor' : ''; };
+function lerIdade(t) {
+  const n = norm(t), d = seDiz(t), num = /^(\d{1,2})(?: anos)?$/.exec(n) || /\btenho (?:so |apenas )?(\d{1,2})\b/.exec(n); if (d) return d; if (num) return +num[1] < 18 ? 'menor' : 'adulto';
+  return /^(sim|s|ss|claro|isso|yes|com certeza|tenho sim|sou sim|sou maior|maior)\b/.test(n) ? 'adulto' : /\b(nao|menor|n)\b/.test(n) ? 'menor' : /^(tenho|sou)\b|\bmaior\b/.test(n) ? 'adulto' : '';
+}
+
 /* Menu rapido de 1 a 6: respostas prontas, com os dados do sistema. Funciona mesmo quando o limite gratis da IA acaba. */
 const OPCOES = '*1* Horários\n*2* Planos\n*3* Matrícula\n*4* Aula experimental\n*5* Endereço\n*6* Falar com a equipe';
 const MENU = `Olá! Bem-vindo(a) à *3REX Training Club* 💪\nSou o assistente virtual da academia. Pode escrever a sua dúvida ou mandar o número:\n\n${OPCOES}`;
@@ -246,7 +256,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         const t = hoje(); nome = linha(nome, 80); cpf = dig(cpf); email = linha(email, 120);
         if (nome.split(' ').length < 2) throw erro('Falta o nome completo.'); if (!cpfOk(cpf)) throw erro('CPF inválido. Peça para a pessoa conferir os números.');
         if (!/^\d{4}-\d\d-\d\d$/.test(nascimento) || isNaN(new Date(nascimento)) || new Date(nascimento).toISOString().slice(0, 10) !== nascimento || nascimento < '1920-01-01' || nascimento > t.dia) throw erro('Data de nascimento inválida. Confirme com a pessoa.');
-        if (+t.dia.slice(0, 4) - +nascimento.slice(0, 4) - (t.dia.slice(5) < nascimento.slice(5) ? 1 : 0) < 18) throw erro(EQ + 'menor de 18 anos, precisa do responsável.');
+        if (anos(nascimento, t.dia) < 18) throw erro(EQ + 'menor de 18 anos, precisa do responsável.');
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw erro('E-mail inválido. Confirme ou siga sem e-mail.');
         if (tel.length < 10) throw erro(EQ + 'o número da pessoa está oculto.');
         const [tem] = await achar('clientes', 'cpf', cpf);
@@ -288,9 +298,9 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     };
     return { usos, guarda, ia: async (nome, x) => { if (!Object.hasOwn(ia, nome)) throw erro('Ferramenta desconhecida.'); const z = await ia[nome](x); log('atendimento: usou', nome); return z; } };
   }
-  async function situacao(est, aluno) {
+  async function situacao(est, aluno, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
-    return [aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
+    return [aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
       est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
@@ -308,7 +318,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         try {
           await usos.cadastrar(dados); await guarda({ ficha: null }); await usos.gerar_pagamento(f.args);
           return sai(`Cadastro feito! Para ativar o plano ${est.ped.plano}, é só pagar por este link, no Pix ou no cartão:\n${est.ped.url}\n\nAssim que o pagamento for aprovado, eu aviso aqui e explico como usar o app.`, { priv: false });
-        } catch (e) { if (!e.publico) throw e; return equipe('Matrícula: ' + (e.equipe || e.message)); }
+        } catch (e) { if (!e.publico) throw e; if (/^menor de 18/.test(e.equipe)) await guarda({ menor: true, adulto: false }); return equipe('Matrícula: ' + (e.equipe || e.message)); }
       }
       if (t.includes('?')) return null;
       return sai('Responda *sim* se os dados estão certos, ou diga o que precisa corrigir.');
@@ -328,10 +338,24 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   async function pensar({ cfg, msgs, aluno, tel, est, conv, simula }) {
     const [planos, mods, aulas] = await Promise.all(['planos', 'modalidades', 'aulas'].map(tudo)), D = { cfg, planos, mods, aulas };
     const sai = (motivo, interessado = false) => ({ resposta: PASSOU, passar: true, motivo, interessado });
-    const t = msgs.slice(msgs.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula });
+    const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula });
+    let t = desde(msgs), confirmou = false;
+    const menor = async () => { await fer.guarda({ menor: true, adulto: false, ficha: null }); return { resposta: MENOR, passar: true, motivo: 'Menor de 18 anos', interessado: false }; };
+    if (est.adulto && seDiz(t) === 'menor') return menor();
+    if (!est.adulto) {
+      const u = msgs.findLastIndex(m => m.de === 'ia'), pergunta = msgs[u]?.idade ? msgs[u].idade : 0, r = pergunta ? lerIdade(t) : seDiz(t);
+      if (r === 'menor') return menor();
+      if (r !== 'adulto') return pergunta >= 2 ? sai('Não disse se é maior de 18 anos') : { resposta: pergunta ? 'Desculpe, não entendi. ' + IDADE.replace('Antes de começar: você', 'Você') : 'Olá! Bem-vindo(a) à *3REX Training Club* 💪 Sou o assistente virtual da academia.\n\n' + IDADE, passar: false, motivo: '', interessado: false, idade: pergunta + 1 };
+      await fer.guarda({ adulto: true });
+      if (pergunta) { // volta ao que a pessoa queria antes da pergunta
+        const antes = desde(msgs.slice(0, msgs.findLastIndex(m => m.idade === 1))); t = antes;
+        if (!norm(antes) || OI.test(norm(antes))) return { resposta: `Obrigado! Pode escrever a sua dúvida ou mandar o número:\n\n${OPCOES}`, menu: true, passar: false, motivo: '', interessado: false };
+        confirmou = true;
+      }
+    }
     if (est.ficha) { const r = await preencher(t, est, planos, fer); if (r) return r; }
     const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime()); if (q) return { passar: false, motivo: '', interessado: false, ...q };
-    const ctx = contexto(D), estado = await situacao(est, aluno); let r;
+    const ctx = contexto(D), estado = await situacao(est, aluno, confirmou); let r;
     try { r = await ia({ ctx, agora: quando(), estado, msgs: paraIA(msgs), usar: fer.ia }); } catch (e) {
       if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
       const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
@@ -377,17 +401,19 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const cfg = await config(); if (cfg.ligado !== true) return 'desligado';
     try {
       if (d.msgs.filter(m => m.de === 'ia' && m.em > agora().getTime() - 24 * HORA).length >= MAX_DIA) { await passar(conv, 'Conversa muito longa'); return 'limite do dia'; }
-      const tel = telBR(d.tel), aluno = tel.length >= 10 && (await achar('clientes', 'telefone', tel)).some(c => c.id !== d.cad?.cid);
-      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha }), r = await pensar({ cfg, msgs: d.msgs, aluno, tel, est, conv });
+      const tel = telBR(d.tel), donos = tel.length >= 10 ? await achar('clientes', 'telefone', tel) : [], aluno = donos.some(c => c.id !== d.cad?.cid);
+      const idades = donos.map(c => c.data().nascimento).filter(n => /^\d{4}-\d\d-\d\d$/.test(n || '')).map(n => anos(n, hoje().dia)), so = idades.length > 0 && idades.every(n => n < 18) && !d.adulto; // so menores nesse telefone
+      if (d.menor || so) { await ref(conv).set({ st: 'equipe', ate: agora().getTime() + PAUSA, motivo: 'Menor de 18 anos', espera: true, menor: true }, { merge: true }); if (d.menor) return 'menor: com a equipe'; }
+      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha, adulto: d.adulto || idades.length > 0 && idades.every(n => n >= 18) }), r = so ? { resposta: 'Olá! Já avisei a equipe da 3REX. Assim que possível, te respondem por aqui!', passar: true, motivo: 'Menor de 18 anos', interessado: false } : await pensar({ cfg, msgs: d.msgs, aluno, tel, est, conv });
       // reserva a resposta: nao envia duas vezes, nem se a equipe assumiu ou chegou outra mensagem enquanto a IA pensava
       const vai = await db.runTransaction(async t => {
         const x = (await t.get(ref(conv))).data();
-        if (!x || !ultima(x) || x.resp === id || pausada(x)) return false;
+        if (!x || !ultima(x) || x.resp === id || (pausada(x) && !so)) return false;
         t.set(ref(conv), { resp: id }, { merge: true }); return true;
       });
       if (!vai) return 'nao enviada';
       const wid = await zap(d, r.resposta);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}) });
+      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}) });
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
     } catch (e) { await passar(conv, 'Falha ao responder'); throw e; }
@@ -405,11 +431,11 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   /* Conversa de teste da tela: usa os mesmos dados e regras, sem WhatsApp e sem gravar nada. */
   async function teste(b) {
-    const msgs = (Array.isArray(b?.msgs) ? b.msgs.slice(-GUARDA) : []).map(m => ({ de: m?.de === 'ia' ? 'ia' : 'cliente', txt: txt(m?.txt, 2000), menu: m?.menu === true, priv: m?.priv === true, cota: m?.cota === true })).filter(m => m.txt);
+    const msgs = (Array.isArray(b?.msgs) ? b.msgs.slice(-GUARDA) : []).map(m => ({ de: m?.de === 'ia' ? 'ia' : 'cliente', txt: txt(m?.txt, 2000), menu: m?.menu === true, priv: m?.priv === true, cota: m?.cota === true, idade: Number(m?.idade) || 0 })).filter(m => m.txt);
     if (msgs.at(-1)?.de !== 'cliente') throw erro('Escreva uma mensagem.');
     const est = structuredClone(b.estado && typeof b.estado === 'object' ? b.estado : {});
     return { ...await pensar({ cfg: await config(), msgs, aluno: false, tel: '27900000000', est, conv: 'teste', simula: true }), estado: est };
   }
   return { guardar, responder, boasVindas, teste, config };
 }
-module.exports = { criar, criarIA, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };
+module.exports = { criar, criarIA, lerIdade, seDiz, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };

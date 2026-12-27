@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http');
-const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, colher, esconde } = require('./atendimento');
+const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, colher, esconde } = require('./atendimento');
 function banco(ini) {
   const D = structuredClone(ini); const mg = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? mg(a[k] || {}, b[k]) : b[k]; return a; };
   const semU = o => { if (o && typeof o === 'object') for (const k in o) { assert.notStrictEqual(o[k], undefined, 'campo vazio: ' + k); semU(o[k]); } }, snap = p => ({ id: p.split('/').pop(), exists: !!D[p], data: () => D[p] && structuredClone(D[p]) });
@@ -14,10 +14,11 @@ const ini = { 'atendimento/config': { ligado: true, info: 'Rua Teste, 10', plano
   'planos/p1': { nome: 'Cross 3x', valor: 1189.9, periodo: 'Mensal', mods: ['cross'], lim: { cross: 3 } }, 'planos/p2': { nome: 'Plano secreto', valor: 50, mods: [] },
   'modalidades/cross': { nome: 'Cross' }, 'modalidades/musc': { nome: 'Musculação' }, 'modalidades/hyrox': { nome: 'HYROX' }, 'aulas/a1': { mod: 'cross', dias: [1, 3], hora: '18:30', fim: '19:20', prof: 'Ana', vagas: 1 }, 'aulas/m1': { mod: 'musc', dias: [5, 6], hora: '13:00', fim: '16:00' } };
 const T = '5527999990000', OK = { resposta: 'Oi! O Cross 3x custa R$ 1.189,90.', passar: false, motivo: '', interessado: false };
-function monta({ r = OK, falhaZap = false, extra = {}, usa = null } = {}) {
+function monta({ r = OK, falhaZap = false, extra = {}, usa = null, adulto = true } = {}) {
   const x = { t: Date.parse('2026-12-25T14:00:00-03:00'), env: [], ia: [] }, db = banco({ ...ini, ...extra });
   x.at = criar({ db, matricula: x.mt = { pg: 'aguardando', cobrar: async p => (x.cob = p, { id: 'mt1', url: 'https://checkout.infinitepay.io/abc', valor: 1189.9 }), estado: async () => ({ st: x.mt.pg }) }, agora: () => new Date(x.t), espera: async () => {}, log() {}, ia: async a => { x.ia.push(a); await x.durante?.(); return usa ? usa(a.usar, a) : r; },
     zap: async (d, t) => { if (falhaZap) throw new Error('fora'); x.env.push([d.chat, t]); return 'w' + x.env.length; } });
+  if (adulto) db.D['conversas/' + T] = { adulto: true, msgs: [] };
   return Object.assign(x, { db, conv: () => db.D['conversas/' + T] });
 }
 const msg = (id, txt = 'Quanto custa?', de = 'cliente') => ({ de, conv: T, chat: T + '@c.us', tel: T, id, txt, nome: 'Joana' });
@@ -63,7 +64,7 @@ test('passa para a equipe quando a IA pede, inventa preco ou nao responde', asyn
 });
 test('falha no envio avisa a equipe; limite diario; desligado', async () => {
   const x = monta({ falhaZap: true }); await x.at.guardar(msg('m1')); await assert.rejects(x.at.responder(T, 'm1')); assert.equal(x.conv().motivo, 'Falha ao responder');
-  const y = monta(); y.db.D['conversas/' + T] = { st: 'ia', msgs: Array.from({ length: 40 }, (_, i) => ({ id: 'i' + i, de: 'ia', txt: 'a', em: y.t })) }; await y.at.guardar(msg('m1'));
+  const y = monta(); y.db.D['conversas/' + T] = { adulto: true, st: 'ia', msgs: Array.from({ length: 40 }, (_, i) => ({ id: 'i' + i, de: 'ia', txt: 'a', em: y.t })) }; await y.at.guardar(msg('m1'));
   assert.equal(await y.at.responder(T, 'm1'), 'limite do dia'); assert.equal(y.env.length, 0);
   const z = monta({ extra: { 'atendimento/config': {} } }); await z.at.guardar(msg('m1')); assert.equal(await z.at.responder(T, 'm1'), 'desligado');
 });
@@ -132,11 +133,23 @@ test('limite gratis acabou: menu segura a conversa e a equipe e avisada', async 
   assert.match(await diz(x, 'm1', 'vocês têm bicicleta?'), /avisei a equipe[^]*\*1\*/); assert.deepEqual([x.conv().st, x.conv().espera], ['ia', true]); assert.match(x.conv().motivo, /limite grátis/); assert.match(await diz(x, 'm2', '2'), /planos/); await diz(x, 'm3', 'e esteira?'); await diz(x, 'm4', 'e bola?'); assert.equal(x.conv().st, 'equipe');
 });
 test('contato marcado para nunca responder', async () => {
-  const x = monta(); x.db.D['conversas/' + T] = { st: 'equipe', nunca: true, ate: x.t + 3e12, msgs: [] }; await x.at.guardar(msg('e', 'oi', 'equipe')); await x.at.guardar(msg('m1')); assert.equal(await x.at.responder(T, 'm1'), 'com a equipe'); assert(!x.conv().espera); assert(x.conv().ate > x.t + 2e12);
+  const x = monta(); x.db.D['conversas/' + T] = { adulto: true, st: 'equipe', nunca: true, ate: x.t + 3e12, msgs: [] }; await x.at.guardar(msg('e', 'oi', 'equipe')); await x.at.guardar(msg('m1')); assert.equal(await x.at.responder(T, 'm1'), 'com a equipe'); assert(!x.conv().espera); assert(x.conv().ate > x.t + 2e12);
+});
+test('idade: pergunta antes da IA, e so o maior de 18 chega nela', async () => {
+  for (const [t, r] of [['sim', 'adulto'], ['Sim, mas não sei o preço', 'adulto'], ['não', 'menor'], ['tenho 17', 'menor'], ['16', 'menor'], ['não, tenho 20', 'adulto'], ['sou menor', 'menor'], ['tenho não', 'menor'], ['tenho', 'adulto'], ['quanto custa', '']]) assert.equal(lerIdade(t), r, t); assert.equal(seDiz('tenho 10 anos de treino'), ''); assert.equal(seDiz('minha filha tem 12 anos'), '');
+  const x = monta({ adulto: false }); assert.match(await diz(x, 'm1', 'Quanto custa o cross?'), /assistente virtual[^]*18 anos ou mais/); assert.equal(x.ia.length, 0); assert.match(await diz(x, 'm2', 'oxe'), /não entendi/); assert.match(await diz(x, 'm3', 'sim'), /1\.189,90/); assert.equal(x.ia.length, 1); assert.match(x.ia[0].estado, /acabou de confirmar/); assert.equal(x.conv().adulto, true);
+  await diz(x, 'm4', 'e o horário?'); assert.doesNotMatch(x.ia[1].estado, /confirmar/); assert.match(await diz(x, 'm5', 'é que eu tenho 15 anos'), /equipe/); assert.equal(x.ia.length, 2); assert.equal(x.conv().menor, true); x.t += 20 * 3600e3; assert.equal(await diz(x, 'm6', 'oi?'), ''); assert.deepEqual([x.conv().st, x.conv().espera, x.ia.length], ['equipe', true, 2]);
+  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); assert.match(await diz(y, 'm2', 'sim'), /Obrigado![^]*\*1\*/); assert.match(await diz(y, 'm3', '2'), /Cross 3x/); assert.equal(y.ia.length, 0);
+  const z = monta({ adulto: false }); await diz(z, 'm1', 'oi'); assert.match(await diz(z, 'm2', 'não'), /avisar/); assert.equal(z.conv().motivo, 'Menor de 18 anos'); assert.equal(z.ia.length, 0); const w = monta({ adulto: false }); for (const i of [1, 2, 3]) await diz(w, 'm' + i, 'bla'); assert.equal(w.conv().st, 'equipe'); assert.equal(w.ia.length, 0);
+});
+test('idade pelo cadastro: aluno maior nao e perguntado; menor vai direto para a equipe', async () => {
+  const c = n => ({ telefone: '27999990000', nascimento: n }), a = monta({ adulto: false, extra: { 'clientes/a': c('1990-01-01') } }); assert.match(await diz(a, 'm1', 'preço?'), /1\.189/);
+  const b = monta({ adulto: false, extra: { 'clientes/a': c('2012-01-01') } }); assert.match(await diz(b, 'm1', 'preço?'), /avisei a equipe/); assert.deepEqual([b.conv().st, b.conv().menor, b.conv().espera, b.ia.length], ['equipe', true, true, 0]); assert.equal(await diz(b, 'm2', 'alô'), '');
+  Object.assign(b.db.D['conversas/' + T], { st: 'ia', ate: 0, menor: false, adulto: true }); assert.match(await diz(b, 'm3', 'preço?'), /1\.189/); const d = monta({ adulto: false, extra: { 'clientes/a': c('2012-01-01'), 'clientes/b': c('1980-01-01') } }); assert.match(await diz(d, 'm1', 'preço?'), /18 anos/);
 });
 test('teste da tela nao grava nada e guarda o andamento', async () => {
   const x = comUso(), antes = JSON.stringify(x.db.D); let out;
-  x.usa = async u => { const t = await u('iniciar_matricula', { plano: 'p1' }); return { ...OK, resposta: t.fim, fontes: [t.fim] }; }; let r, estado = {}; const msgs = [];
+  x.usa = async u => { const t = await u('iniciar_matricula', { plano: 'p1' }); return { ...OK, resposta: t.fim, fontes: [t.fim] }; }; let r, estado = { adulto: true }; const msgs = [];
   for (const t of ['quero', 'Joana Lima', CPF, '05/03/1990', 'pular', 'sim']) { msgs.push({ de: 'cliente', txt: t }); r = await x.at.teste({ msgs, estado }); estado = r.estado; msgs.push({ de: 'ia', txt: r.resposta, menu: r.menu, priv: r.priv }); }
   assert.match(r.resposta, /link-de-teste/); assert.equal(estado.ficha, null); assert.equal(JSON.stringify(x.db.D), antes); assert.equal(x.env.length, 0); assert.equal(estado.cad.nome, 'Joana Lima'); assert.equal(r.fontes, undefined); await assert.rejects(x.at.teste({ msgs: [] }), /Escreva/);
 });
