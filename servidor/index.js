@@ -2,7 +2,7 @@
 const functions = require('@google-cloud/functions-framework');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { tratarAviso, chaveOk, formato } = require('./nucleo');
+const { tratarAviso, criarValidador, chaveOk, formato } = require('./nucleo');
 const reservas = require('./reservas');
 initializeApp({ projectId: 'rex-fit-10f0d' });
 const db = getFirestore();
@@ -17,15 +17,17 @@ const banco = {
     const q = await db.collection('clientes').where('cpf', '==', cpf).limit(1).get();
     return q.empty ? null : { id: q.docs[0].id, nome: q.docs[0].data().nome };
   },
+  falhou: async r => { await db.doc('negados/' + r.dia).set({ lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, msg: r.msg } } }, { merge: true }); },
   gravar: r => db.runTransaction(async t => {
-    const log = db.doc('integracoesLog/' + r.id), ck = db.doc('checkins/' + r.dia), ag = db.doc('agenda/' + r.dia);
-    const [l, c, g] = await Promise.all([t.get(log), t.get(ck), t.get(ag)]);
-    if (l.exists) return;
+    const log = db.doc('integracoesLog/' + r.id), ck = db.doc('checkins/' + r.dia), ag = db.doc('agenda/' + r.dia), ng = db.doc('negados/' + r.dia);
+    const [l, c, g, n] = await Promise.all([t.get(log), t.get(ck), t.get(ag), t.get(ng)]);
+    if (l.exists && (l.data().ok || !r.ok)) return; // um 'validado' corrige um 'recusado' de aviso repetido, nunca o contrario
     // no Firestore, todas as leituras vem antes da primeira gravacao
     const meus = r.ok && r.cid ? Object.entries(g.data()?.lista || {}).filter(([, x]) => x.cid === r.cid && !x.pres) : [];
     const l2 = await Promise.all(meus.map(async ([aid, x]) => [aid, x.aula ? (await t.get(db.doc('aulas/' + x.aula))).data() : null]));
     t.set(log, { origem: 'TotalPass', dia: r.dia, hora: r.hora, ok: r.ok, status: r.status, cid: r.cid, plano: r.plano });
-    if (!r.ok) { t.set(db.doc('negados/' + r.dia), { lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, msg: r.msg } } }, { merge: true }); return; }
+    if (!r.ok) { t.set(ng, { lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, msg: r.msg } } }, { merge: true }); return; }
+    if (n.data()?.lista?.[r.id]) t.set(ng, { lista: { [r.id]: FieldValue.delete() } }, { merge: true });
     // aula agendada hoje: marca a presenca
     let mod = '';
     if (meus.length) {
@@ -40,12 +42,7 @@ const banco = {
     if (!ja) t.set(ck, { lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, origem: 'TotalPass', via: 'totalpass', ...(mod ? { mod } : {}) } } }, { merge: true });
   })
 };
-async function validar(link) {
-  try {
-    const r = await fetch(link, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(15000) });
-    return { status: r.status, texto: (await r.text()).slice(0, 2000) };
-  } catch (e) { return { status: 0, texto: '' }; }
-}
+const validar = criarValidador();
 functions.http('totalpass', async (req, resp) => {
   if (req.method === 'GET') return resp.status(200).send('3REX FIT: servidor no ar');
   if (req.method !== 'POST') return resp.status(405).end();
