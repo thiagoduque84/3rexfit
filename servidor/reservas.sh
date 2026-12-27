@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Liga as reservas da TotalPass (Booking) no servidor do 3REX FIT. Rodar no Google Cloud Shell.
+# Liga as reservas da TotalPass (Booking) no ambiente de TESTES deles. As de verdade sao no producao.sh. Rodar no Google Cloud Shell.
 set -euo pipefail
 PROJ=rex-fit-10f0d; REG=southamerica-east1; URL="https://$REG-$PROJ.cloudfunctions.net/totalpass"
 echo "== 3REX FIT: reservas da TotalPass =="
 K="$(gcloud functions describe totalpass --gen2 --project "$PROJ" --region "$REG" --format='value(serviceConfig.environmentVariables.WEBHOOK_KEY)' </dev/null)" || K=""
 [[ -n "$K" ]] || { echo "Nao achei o servidor instalado. Mande esta tela para o Claude."; exit 1; }
 V() { gcloud functions describe totalpass --gen2 --project "$PROJ" --region "$REG" --format="value(serviceConfig.environmentVariables.$1)" </dev/null 2>/dev/null || true; }
-P=""; U=""; if [[ "${1:-}" != "--trocar" && "${1:-}" != "--producao" ]]; then P="$(V TP_PARCEIRO)"; U="$(V TP_UNIDADE)"; fi
+P=""; U=""; if [[ "${1:-}" != "--trocar" ]]; then P="$(V TP_PARCEIRO)"; U="$(V TP_UNIDADE)"; fi
 if [[ -n "$P" && -n "$U" ]]; then echo "Usando as chaves de teste que ja estao guardadas no servidor."; else
 read -rsp "Cole a Partner_api_key de TESTE e aperte Enter (nao aparece na tela): " P </dev/tty; echo
 read -rsp "Cole a Place_api_key de TESTE e aperte Enter (nao aparece na tela): " U </dev/tty; echo
 fi
 P="$(tr -d '[:space:]' <<<"$P")"; U="$(tr -d '[:space:]' <<<"$U")"
 [[ -n "$P" && -n "$U" ]] || { echo "Faltou uma das chaves. Rode de novo."; exit 1; }
-if [[ "$U" != tp_sbx_* && "${1:-}" != "--producao" ]]; then
-  echo "Esta nao e a chave de TESTE (que comeca com tp_sbx_). Parei para nao mexer na integracao atual do Next Fit."; exit 1
+if [[ "$U" != tp_sbx_* ]]; then
+  echo "Esta nao e a chave de TESTE (que comeca com tp_sbx_). Nada foi alterado. Para as reservas de verdade, use o producao.sh."; exit 1
 fi
 D="$(mktemp -d)"; git clone -q --depth 1 https://github.com/thiagoduque84/3rexfit.git "$D" </dev/null
 echo "1/3 Atualizando o servidor (uns 3 minutos, nao feche)..."

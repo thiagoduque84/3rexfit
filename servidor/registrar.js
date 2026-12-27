@@ -1,10 +1,11 @@
 'use strict';
 /* Endereco para onde a TotalPass manda os check-ins. Le tudo de variaveis de ambiente e nunca mostra chaves nem enderecos inteiros.
-   Uso: node registrar.js ver | ligar | voltar. GUARDA = arquivo onde fica o endereco que estava la antes. */
+   Uso: node registrar.js ver | reservas | ligar | voltar. GUARDA = arquivo onde fica o endereco que estava la antes. */
 const fs = require('fs');
+const { agoraBR } = require('./nucleo');
 const GYM = 'https://gym-service-api.totalpass.com', BOOK = 'https://booking-api.totalpass.com';
 
-function criar({ parceiro, unidade, nosso, guarda, fetch: f = fetch, diz = console.log, arq = fs }) {
+function criar({ parceiro, unidade, nosso, guarda, fetch: f = fetch, diz = console.log, arq = fs, hoje = () => new Date() }) {
   const chama = async (url, metodo, corpo, token) => {
     try {
       const r = await f(url, { method: metodo, redirect: 'error', headers: { ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) }, ...(corpo ? { body: JSON.stringify(corpo) } : {}), signal: AbortSignal.timeout(20000) });
@@ -28,12 +29,24 @@ function criar({ parceiro, unidade, nosso, guarda, fetch: f = fetch, diz = conso
   async function ver() {
     const c = await comeca(); if (!c) return 2;
     diz('- chaves aceitas pela TotalPass: sim'); diz('- check-ins vao hoje para: ' + quem(c.url));
-    const b = await entrar(BOOK);
-    if (!b.token) { diz(`- reservas de aulas: nao consegui consultar (${b.status})`); return 0; }
-    const w = await chama(BOOK + '/partner/webhook', 'GET', null, b.token), s = await chama(BOOK + '/partner/slot', 'GET', null, b.token);
-    diz('- reservas de aulas vao hoje para: ' + (w.ok ? quem(w.j?.placeWebhookUrl) : `nao consegui consultar (${w.status})`));
-    diz('- reservas de hoje ate daqui a 7 dias: ' + (s.ok && Array.isArray(s.j) ? s.j.length : s.status === 404 ? 0 : `nao consegui consultar (${s.status})`));
     return 0;
+  }
+  /* So olha se da para ligar as reservas de aulas. 0 = livre, 3 = ja e nosso, 4 = ha aulas de outro sistema, 1 = nao deu para saber. */
+  async function reservas() {
+    const b = await entrar(BOOK); if (!b.token) { diz(`- reservas de aulas: nao consegui consultar (${b.status})`); return 1; }
+    const w = await chama(BOOK + '/partner/webhook', 'GET', null, b.token);
+    if (!w.ok) { diz(`- reservas de aulas: nao consegui consultar (${w.status})`); return 1; }
+    const dono = quem(w.j?.placeWebhookUrl); diz('- reservas de aulas vao hoje para: ' + dono);
+    if (dono === '3REX FIT') return 3;
+    let n = 0;
+    for (let i = 0; i < 8; i++) {
+      const d = agoraBR(new Date(hoje().getTime() + i * 864e5)).dia, e = await chama(BOOK + '/partner/events?eventDate=' + d, 'GET', null, b.token);
+      if (e.status === 404) continue; // nenhuma aula no dia
+      if (!e.ok || !Array.isArray(e.j)) { diz(`- aulas publicadas: nao consegui consultar (${e.status})`); return 1; }
+      n += e.j.flatMap(x => x.EventOccurrences || []).filter(o => !o.deletedAt && !/inactive|cancel/i.test(o.status || '') && !String(o.externalReference || '').startsWith('3rex-')).length;
+    }
+    diz('- aulas que outro sistema publicou no app da TotalPass, ate daqui a 7 dias: ' + n);
+    return n ? 4 : 0;
   }
   const poe = async (tk, url, tem) => chama(GYM + (tem ? '/partner/webhook/update' : '/partner/webhook/create'), tem ? 'PUT' : 'POST', { webhook_url: url, webhook_type: 'CHECKIN' }, tk);
   async function ligar() {
@@ -55,11 +68,11 @@ function criar({ parceiro, unidade, nosso, guarda, fetch: f = fetch, diz = conso
     if (!r.ok || await atual(c.tk) !== g.url) { diz(`- a TotalPass nao confirmou a volta (${r.status})`); return 1; }
     diz('- check-ins voltaram para: ' + quem(g.url)); return 0;
   }
-  return { ver, ligar, voltar };
+  return { ver, reservas, ligar, voltar };
 }
 module.exports = { criar };
 if (require.main === module) {
   const e = process.env, acao = process.argv[2];
-  if (!['ver', 'ligar', 'voltar'].includes(acao)) { console.error('uso: ver, ligar ou voltar'); process.exit(1); }
+  if (!['ver', 'reservas', 'ligar', 'voltar'].includes(acao)) { console.error('uso: ver, reservas, ligar ou voltar'); process.exit(1); }
   criar({ parceiro: e.PARTNER_KEY, unidade: e.PLACE_KEY, nosso: e.WEBHOOK_URL, guarda: e.GUARDA })[acao]().then(c => process.exit(c), () => { console.log('- erro inesperado'); process.exit(1); });
 }

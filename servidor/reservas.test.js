@@ -8,7 +8,7 @@ function banco(d) { // imita o Firestore: merge profundo e leituras antes de gra
   return { doc, collection: c => col(c), runTransaction: async f => { let g = false; const w = []; const r = await f({ get: x => { assert.ok(!g, 'leitura depois de gravacao'); return x.get(); }, set: (x, v, o) => { g = true; w.push([x, v, o]); } }); for (const [x, v, o] of w) await x.set(v, o); return r; } };
 }
 const S1 = 'a'.repeat(24), S2 = 'b'.repeat(24), S3 = 'c'.repeat(24);
-function cena({ vagas = 3, agora = '2026-12-22T12:00:00-03:00', conf = 'confirmed', teste = false } = {}) {
+function cena({ conta = '', vagas = 3, agora = '2026-12-22T12:00:00-03:00', conf = 'confirmed', teste = false } = {}) {
   const d = { 'modalidades/cr': { nome: 'CrossTraining' }, 'modalidades/hy': { nome: 'HYROX' }, 'modalidades/mu': { nome: 'Musculação' }, 'modalidades/pi': { nome: 'Pilates' },
     'aulas/A1': { mod: 'cr', hora: '05:20', fim: '06:10', dias: [1, 2, 4], vagas, prof: 'Leo' }, 'aulas/A2': { mod: 'cr', hora: '18:30', fim: '19:20', dias: [1, 2, 4], vagas },
     'aulas/H1': { mod: 'hy', hora: '05:20', fim: '06:10', dias: [3, 5], vagas }, 'aulas/M1': { mod: 'mu', hora: '05:00', fim: '11:00', dias: [1, 2, 3, 4, 5], vagas: 0 }, 'aulas/P1': { mod: 'pi', hora: '08:00', fim: '09:00', dias: [3], vagas: 5 },
@@ -24,7 +24,7 @@ function cena({ vagas = 3, agora = '2026-12-22T12:00:00-03:00', conf = 'confirme
     return { ok: true, status: 200, j: {} };
   };
   let t = new Date(agora);
-  return { d, lá, hora: x => { t = new Date(x); }, s: criar({ db: banco(d), api, APAGA, segredo: 's', teste, agora: () => t }), ag: (x = '2026-12-23') => d['agenda/' + x].lista, fez: r => lá.ch.filter(c => c[0] !== 'GET' && c[1].includes(r)) };
+  return { d, lá, hora: x => { t = new Date(x); }, s: criar({ db: banco(d), api, APAGA, segredo: 's', teste, conta, agora: () => t }), ag: (x = '2026-12-23') => d['agenda/' + x].lista, fez: r => lá.ch.filter(c => c[0] !== 'GET' && c[1].includes(r)) };
 }
 const av = (id = S1, cpf = '111.222.333-44', x = {}) => ({ event: { id: 'u1', title: 'HYROX' }, place: {}, user: { name: 'Ana', document_number: cpf, phone: '5527999990000', email: 'a@a.com' }, slot: { id, status: 'active', date: '2026-12-23T05:20:00.000Z' }, ...x });
 
@@ -78,3 +78,11 @@ test('feriado: a aula nao vai para a TotalPass e a reserva e recusada; horario e
   await c.s.sincronizar(); assert.deepEqual(Object.keys(c.lá.ev).sort(), ['3rex-A2-2026-12-22', '3rex-e20261224-hy-0730-2026-12-24']);
   await c.s.reserva(av()); assert.deepEqual(Object.keys(c.ag()), ['x1']);
 });
+test('saindo do ambiente de testes: esquece os codigos de teste e cria as aulas de verdade', async () => {
+  const velho = { ocor: { '2026-12-23_H1': { uuid: 'de-teste', slots: 2 } } };
+  let c = cena({ conta: 'real' }); c.d['integracoes/tpAulas'] = structuredClone(velho); let r = await c.s.sincronizar(); assert.equal(r.criadas, 4); assert.equal(c.d['integracoes/tpAulas'].conta, 'real'); assert.notEqual(c.d['integracoes/tpAulas'].ocor['2026-12-23_H1'].uuid, 'de-teste'); assert.ok(!c.lá.ch.some(x => x[1].includes('de-teste')));
+  r = await c.s.sincronizar(); assert.equal(r.criadas, 0);
+  c = cena({ conta: 'tst', teste: true }); c.d['integracoes/tpAulas'] = structuredClone(velho); await c.s.sincronizar(); assert.equal(c.d['integracoes/tpAulas'].ocor['2026-12-23_H1'].uuid, 'de-teste');
+});
+test('conferencia nao cancela reserva de aula desconhecida, so mostra o problema', async () => { const c = cena(); c.lá.slots = [{ _id: S3, status: 'active', startTime: '09:15', slotDate: '2026-12-23T00:00:00.000Z', user: av().user, event: { title: 'Yoga' } }]; const r = await c.s.sincronizar(); assert.match(r.erro, /sem aula igual/); assert.equal(c.fez('confirmSlot').length, 0); assert.ok(!c.lá.ch.some(x => x[0] === 'DELETE')); });
+test('desligar: tira as aulas do app deles e preserva quem ja reservou', async () => { const c = cena(); await c.s.sincronizar(); const u = c.d['integracoes/tpAulas'].ocor['2026-12-23_H1'].uuid; await c.s.reserva(av(S1, undefined, { event: { id: u } })); const r = await c.s.desligar(); assert.deepEqual(r, { ok: true, r: 'desligado', removidas: 3, escondidas: 1, erros: 0 }); assert.ok(c.ag()['tp' + S1]); assert.equal(c.fez('/status')[0][2].occurrencesToUpdate[0].occurrenceUuid, u); assert.deepEqual(c.fez('/partner/webhook')[0].slice(0, 2), ['DELETE', '/partner/webhook']); });
