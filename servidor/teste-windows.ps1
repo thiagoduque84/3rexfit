@@ -22,9 +22,11 @@ if (Test-Path $arq) { throw 'o arquivo com as chaves ficou no computador' }
 Espera 'banco recebeu a situacao' 30 { (Le).st.stringValue -eq 'desconectado' }
 $dono = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'zap\.js' } | ForEach-Object { (Invoke-CimMethod $_ -MethodName GetOwnerSid).Sid }; if ($dono -ne 'S-1-5-19') { throw "rodando como $dono" }
 if ((Get-Acl "$D\chaves.env").Access | Where-Object { $_.IdentityReference -match 'Users|Everyone' }) { throw 'chaves abertas para qualquer usuario' }
+# o audio de teste e uma voz sintetica. A verificacao roda com a conta do atendimento, entao a copia fica onde ela le
+Copy-Item "$PSScriptRoot\teste-audio.ogg" "$D\diario\t.ogg"; $env:VER_AUDIO = "$D\diario\t.ogg"
 # verificacao que o Thiago cola no PowerShell quando a instalacao nao liga
 $v = powershell -NoProfile -Command "Get-Content -Raw '$PSScriptRoot\atendimento-ver.ps1' | iex" 2>&1 | Out-String; Write-Host $v
-if ($v -notmatch 'ok partes' -or $v -notmatch 'ok whatsapp' -or $v -notmatch 'FIM\.' -or (Get-ScheduledTask -TaskName '3REX Verificar' -ErrorAction SilentlyContinue)) { throw 'a verificacao falhou' }
+if ($v -notmatch 'ok partes' -or $v -notmatch 'ok whatsapp' -or $v -notmatch 'ouviu .*quanto custa o plano' -or $v -notmatch 'FIM\.' -or (Get-ScheduledTask -TaskName '3REX Verificar' -ErrorAction SilentlyContinue)) { throw 'a verificacao falhou' }
 # QR de verdade, do WhatsApp; ninguem conecta
 Invoke-RestMethod -Method Patch "$BANCO/atendimento/pedido" -Headers $H -ContentType 'application/json' -Body '{"fields":{"acao":{"stringValue":"conectar"},"id":{"stringValue":"t1"}}}' | Out-Null
 Espera 'WhatsApp mandou o QR Code' 60 { $e = Le; $e.st.stringValue -eq 'qr' -and $e.qr.stringValue.Length -gt 50 }

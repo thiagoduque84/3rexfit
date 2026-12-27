@@ -2,7 +2,7 @@
 name: Atendimento no Windows
 on:
   pull_request:
-    paths: ['servidor/zap.js', 'servidor/gemini.js', 'servidor/atendimento.*', 'servidor/package.json', 'servidor/teste-windows.ps1', '.github/workflows/atendimento-windows.yml']
+    paths: ['servidor/zap.js', 'servidor/gemini.js', 'servidor/ouvido.js', 'servidor/atendimento.*', 'servidor/package.json', 'servidor/teste-windows.ps1', '.github/workflows/atendimento-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read

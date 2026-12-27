@@ -23,6 +23,7 @@ const passo = async (n, f) => { let t; try { await Promise.race([f(), new Promis
   await passo('whatsapp', () => import('@whiskeysockets/baileys'));
   await passo('gravar', async () => { const a = E.ZAP_PASTA + '/ver.txt'; require('fs').writeFileSync(a, 'x'); require('fs').unlinkSync(a); });
   await passo('porta', () => new Promise((ok, ruim) => { const s = require('net').createServer().once('error', ruim).listen(47831, '127.0.0.1', () => s.close(ok)); }));
+  await passo('audio', async () => { const o = require('./ouvido').criarOuvido({ pasta: require('path').join(require('path').dirname(E.ZAP_PASTA), 'ouvido'), log: m => { throw new Error(m); } }); if (!o.pronto()) throw new Error('sem o modelo'); const a = process.argv[2]; if (a) diz('ouviu', await o.ouve(require('fs').readFileSync(a))); o.fecha(); });
   const { initializeApp, cert } = require('firebase-admin/app'), { getFirestore, initializeFirestore } = require('firebase-admin/firestore'), c = cert(E.GOOGLE_APPLICATION_CREDENTIALS);
   await passo('conta', () => c.getAccessToken());
   await passo('banco', () => getFirestore(initializeApp({ projectId: 'rex-fit-10f0d' })).doc('atendimento/config').get());
@@ -32,7 +33,7 @@ const passo = async (n, f) => { let t; try { await Promise.race([f(), new Promis
 '@, $u)
   if (Test-Path $S) { Remove-Item -Force $S }
   $node = (Get-ChildItem $D -Directory -Filter 'node-v*' | Select-Object -First 1).FullName + '\node.exe'
-  $a = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"`"$node`" --env-file=`"$D\chaves.env`" ver.js > `"$S`" 2>&1`"" -WorkingDirectory "$D\app"
+  $a = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"`"$node`" --env-file=`"$D\chaves.env`" ver.js $env:VER_AUDIO > `"$S`" 2>&1`"" -WorkingDirectory "$D\app"
   try {
     Register-ScheduledTask -Force -TaskName $P -Action $a -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount) -ErrorAction Stop | Out-Null
     Start-ScheduledTask -TaskName $P -ErrorAction Stop; foreach ($n in 1..80) { Start-Sleep 2; if ((Get-ScheduledTask -TaskName $P).State -ne 'Running') { break } }
