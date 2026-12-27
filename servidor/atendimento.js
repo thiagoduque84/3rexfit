@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
 const { soma } = require('./pagamento');
-const saude = require('./saude'), treino = require('./treino');
+const saude = require('./saude'), treino = require('./treino'), fatos = require('./fatos'), { citadas, grade } = fatos;
 const MODELO = 'claude-opus-5-6', SITE = 'https://thiagoduque84.github.io/3rexfit/', AGENDAR = SITE + 'agendar/', APP = SITE + 'aluno/';
 const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_6H = 40, JUNTA = 2500, PASSOS = 6;
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -95,10 +95,12 @@ function contexto({ cfg, planos, mods, aulas, dias = {}, fotos = {}, aprendeu = 
 <horarios>\n${A.join('\n') || 'Horários não informados.'}\n</horarios>
 <dias_especiais>\n${E.map(x => '- ' + x).join('\n') || 'Nenhum cadastrado.'}\n</dias_especiais>
 <aula_experimental>
-- HYROX: ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
+Vale só o que está aqui, mesmo que outro texto diga diferente. A regra muda conforme a modalidade: nunca junte duas modalidades na mesma frase sobre preço.
+${Object.values(mods).filter(m => fatos.regra(fatos.chave(m.nome)) === 'gratis').map(m => `- ${m.nome}: GRATUITA.`).join('\n')}
+- HYROX: NÃO é gratuita. Custa ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
 - Musculação: gratuita para quem traz o próprio treino (série); se precisar que a 3REX monte a série, ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
 - Pilates: não tem experimental marcada por aqui; quem cuida é a equipe.
-- Demais modalidades: gratuita.
+- Diária, para treinar um dia sem plano: ${brl(DIARIA)}.
 Para marcar, veja os horários com ver_horarios_experimental e marque com marcar_experimental. Quem preferir pode marcar sozinho no link acima. Chegar 10 minutos antes.
 </aula_experimental>
 <informacoes_da_academia>\n${[txt(cfg.endereco, 500) && 'Endereço: ' + txt(cfg.endereco, 500), txt(cfg.funciona, 500) && 'Funcionamento: ' + txt(cfg.funciona, 500), txt(cfg.info, 8000)].filter(Boolean).join('\n') || 'Nada informado.'}\n</informacoes_da_academia>
@@ -286,8 +288,6 @@ function pediuAnexo(a, t, msgs, mandou) {
   if (a.tipo === 'local') return LUGAR.test(n) || falta || PEDE.test(n) && /localiza|endere|mapa/i.test(ult || '');
   return !mandou.includes(a.nome) || falta || PEDE.test(n) || ASSUNTO.test(n);
 }
-/* Modalidades citadas num texto, pela primeira palavra do nome delas. */
-const citadas = (t, mods) => [...new Set(Object.values(mods).map(m => norm(m.nome).split(' ')[0]).filter(p => p.length > 3 && new RegExp('\\b' + p.replace(/[^a-z0-9]/g, '.')).test(norm(t))))];
 /* A imagem de uma modalidade so serve para quem perguntou dela: troca pela certa ou tira. Vale o que a imagem mostra; sem descricao, o nome dela. */
 function modalidadeCerta(l, t, { mods, fotos }) {
   const q = citadas(t, mods), de = f => { const a = citadas(f.texto || '', mods); return a.length ? a : citadas(f.nome || '', mods); }, hora = f => /horario/.test(norm(f.nome + ' ' + f.texto));
@@ -298,15 +298,10 @@ function modalidadeCerta(l, t, { mods, fotos }) {
   });
   return r.filter((a, i) => r.findIndex(b => (b.id || b.tipo) === (a.id || a.tipo)) === i);
 }
-/* Horarios das aulas da semana, por modalidade. */
-function grade(aulas, nome, quer = () => true) {
-  const g = {}; for (const a of Object.values(aulas).filter(a => !a.data && quer(nome(a.mod)))) ((g[nome(a.mod)] ||= {})[(a.dias || []).map(Number).sort().map(d => DIAS[d].slice(0, 3)).join(', ')] ||= []).push(a.hora + (a.fim ? '-' + a.fim : ''));
-  return Object.entries(g).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([m, x]) => `*${m}*\n` + Object.entries(x).map(([d, h]) => `${d}: ${[...new Set(h)].sort().join(', ')}`).join('\n')).join('\n\n');
-}
 /* Perguntou o horario de uma modalidade e a resposta nao traz nenhum: o sistema escreve. */
 function faltaHorario(resposta, t, { mods, aulas }) {
   const n = norm(t), q = citadas(t, mods); if (!q.length || !/\b(?:horarios?|que horas?|quais horas)\b/.test(n) || /\b(?:vagas?|experiment\w*|marcar|agendar|reservar|minha|meu)\b/.test(n) || /\b\d{1,2}\s*(?::\s*\d{2}|h\b)/i.test(resposta)) return '';
-  return grade(aulas, id => mods[id]?.nome || id, x => q.includes(norm(x).split(' ')[0]));
+  return grade(aulas, id => mods[id]?.nome || id, x => q.includes(fatos.chave(x)));
 }
 /* Texto que promete mandar algo que nao vai sair: tira so essa frase. */
 const PROMETE = /\b(?:(?:vou|ja) (?:te |lhe )?(?:mandar|enviar|mando|envio)|te (?:mando|envio)|(?:estou|to) (?:te )?(?:mandando|enviando)|segue)\b/;
@@ -419,8 +414,7 @@ function rapida(t, msgs, { cfg, planos, mods, aulas, dias }, agora, hora, pessoa
   if (nova && OI.test(n)) return { resposta: `${apresenta(cfg, hora, pessoa)} Como posso te ajudar?` };
   if (ia && OI.test(n) && /^(?:oi|ola|opa|e ai|eai|hey|bom dia|boa)/.test(n)) return { resposta: `Oi${pessoa ? ', ' + pessoa : ''}! Tudo bem? Como posso te ajudar?` };
   if (!ia?.menu || !/^[1-6]$/.test(n)) return null;
-  const nome = id => mods[id]?.nome || id, P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([, p]) => p).sort((a, b) => a.valor - b.valor);
-  const lp = P.map(p => `• *${p.nome}*: ${brl(p.valor)} (${p.periodo || 'Mensal'})${p.mods?.length ? '\n  ' + p.mods.map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') : ''}`).join('\n');
+  const nome = id => mods[id]?.nome || id, lp = fatos.planosDe({ cfg, planos }).map(p => fatos.linhaPlano(p, mods)).join('\n');
   const equipe = motivo => ({ resposta: PASSOU, passar: true, motivo });
   if (n === '1') {
     const l = grade(aulas, nome), f = txt(cfg.funciona, 500), e = diasEspeciais({ dias, aulas, mods }, agoraBR(new Date(agora)).dia).slice(0, 8);
@@ -648,6 +642,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     }
     if (est.ficha && est.ficha.para !== 'treino' && !sd) { const r = await preencher(t, est, planos, fer); if (r) return r; }
     if (eu && !est.ficha && !sd && treino.querTroca(t)) { const z = await fer.abrirTroca(false); return { resposta: z.diz, passar: !!z.passar, motivo: z.motivo || '', interessado: false, priv: true }; }
+    const conversa = msgs.slice(0, -1).slice(-4).map(m => m.txt).join('\n'), exp = est.ficha || antes || est.exp ? '' : fatos.perguntaExperimental(t, conversa, { mods, diaria: DIARIA, link: AGENDAR });
+    if (exp) return { resposta: exp, passar: false, motivo: '', interessado: true };
     const q = est.ficha || antes ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora, nome); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
     const ctx = contexto(D, hoje().dia), estado = await situacao({ ...est, mandou, horas: Math.floor((agora().getTime() - (msgs.filter(m => m.de === 'ia').at(-1)?.em || agora().getTime())) / HORA), nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou) + (antes ? ' O sistema já respondeu a parte de saúde da última mensagem: responda só ao resto, sem cumprimentar e sem falar de saúde.' : ''); let r;
     /* falha passageira da IA: tenta mais uma vez antes de chamar a equipe, desde que nada tenha sido feito no sistema */
@@ -675,6 +671,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     }
     if (!r) return comSaude(sai('A IA não conseguiu responder'));
     const { fontes = [], ...z } = r;
+    /* o que a IA disse de experimental, diaria, planos e horarios tem de bater com o cadastro */
+    if (!fontes.includes(z.resposta)) { const c = fatos.confere(z.resposta, { t, antes: conversa, D, fontes, diaria: DIARIA, link: AGENDAR }); if (c.trocou.length) { log('atendimento: corrigido pelo sistema:', c.trocou.join(', ')); if (c.vazio) return comSaude(sai('A IA ia dar uma informação que não bate com o sistema', z.interessado)); z.resposta = c.resposta; } }
     if (!precoOk(z.resposta, ctx + fontes.join(' '))) return comSaude(sai('A IA ia citar um valor fora da tabela', z.interessado));
     if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return comSaude(sai('A IA ia mandar um link errado', z.interessado));
     z.anexos = anexar(z.anexos, D); z.resposta = comNome(fontes.length ? z.resposta : semConvite(z.resposta, t, msgs), nome); if (fer.saiu.priv) z.priv = true; if (fer.saiu.passar) Object.assign(z, { passar: true, motivo: fer.saiu.passar });

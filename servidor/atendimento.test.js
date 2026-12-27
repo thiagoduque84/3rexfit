@@ -69,7 +69,7 @@ test('falha no envio avisa a equipe; limite diario; desligado', async () => {
   const z = monta({ extra: { 'atendimento/config': {} } }); await z.at.guardar(msg('m1')); assert.equal(await z.at.responder(T, 'm1'), 'desligado');
 });
 test('chamou a equipe e ninguem respondeu: segue respondendo o que sabe, com o pedido marcado', async () => {
-  const P = { ...OK, resposta: 'Vou chamar a equipe.', passar: true, motivo: 'Pergunta sobre bicicletário' }; let r = P; const x = monta({ usa: () => r });
+  const P = { ...OK, resposta: 'Vou chamar a equipe.', passar: true, motivo: 'Pergunta sobre bicicletário' }; let r = P; const x = monta({ usa: () => r, extra: { 'atendimento/config': { ...ini['atendimento/config'], funciona: 'Segunda a sexta, das 5h às 11h' } } });
   assert.match(await diz(x, 'm1', 'tem bicicletário?'), /chamar a equipe/); const c1 = x.conv().chamou; assert(c1);
   x.t += 60e3; assert.match(await diz(x, 'm2', 'oi'), /Como posso te ajudar/); r = { ...OK, resposta: 'De segunda a sexta, das 5h às 11h.' }; assert.match(await diz(x, 'm3', 'quais os horários da musculação?'), /5h às 11h/); assert.match(x.ia.at(-1).estado, /equipe já foi chamada/);
   let c = x.conv(); assert.deepEqual([c.st, c.espera, c.motivo, c.chamou], ['equipe', true, 'Pergunta sobre bicicletário', c1]);
@@ -292,6 +292,13 @@ test('oi horas depois: so cumprimento, sem repetir a localizacao', async () => {
   for (const [i, t] of ['Pq me mandou a localização?', 'por quê?', 'obrigado', 'qual o valor?', 'não pedi a localização', 'por que a localização?'].entries()) assert.deepEqual(await manda('n' + i, t), ['Rua B, 2.', 0], t);
   for (const [i, t] of ['me manda a localização de novo', 'onde fica mesmo?', 'vc não mandou a localização', 'como chego aí?'].entries()) assert.equal((await manda('s' + i, t))[1], 1, t);
 });
+test('informacao errada da IA nao sai: experimental, preco e horario vem do sistema', async () => {
+  const extra = { 'modalidades/cross': { nome: 'CrossTraining' }, 'aulas/h1': { mod: 'hyrox', dias: [3, 5], hora: '07:00' } }, e = r => monta({ extra, r: { ...OK, resposta: r } });
+  const a = e('Pode sim! A aula experimental de CrossTraining e de HYROX é gratuita.'), t1 = await diz(a, 'm1', 'Posso fazer uma aula experimental de cross e hyrox?'); assert.equal(a.ia.length, 0); assert.match(t1, /CrossTraining é gratuita\.\nA de HYROX é paga: R\$ 20,00/);
+  const t2 = await diz(a, 'm2', 'tem estacionamento e a experimental dos dois é grátis hoje?'); assert.equal(a.ia.length, 1); assert.match(t2, /HYROX é paga: R\$ 20,00/); assert.doesNotMatch(t2, /HYROX é gratuita/); assert.match(a.ia[0].ctx, /HYROX: NÃO é gratuita/);
+  assert.match(await diz(e('O Cross 3x custa R$ 20,00.'), 'm1', 'quanto é?'), /Cross 3x\*: R\$ 1\.189,90/); assert.match(await diz(e('O HYROX é segunda às 9h.'), 'm1', 'que dia tem?'), /\*HYROX\*\nqua, sex: 07:00/);
+  const b = monta({ extra: { ...extra, 'atendimentoFotos/fc': { nome: 'a', texto: 'HORÁRIOS CROSS 5:20' }, 'atendimentoFotos/fh': { nome: 'b', texto: 'HORÁRIOS HYROX 7:00' } }, r: { ...OK, resposta: 'Vou te mandar.', anexos: ['fc'] } }); await diz(b, 'm1', 'horários do hyrox?'); assert.deepEqual(b.anx.map(z => z.id), ['fh']);
+});
 test('horarios: imagem da modalidade certa e horas no texto', async () => {
   const foto = m => ({ nome: 'Horários', texto: `HORÁRIOS ${m} MANHÃ 5:20` }), extra = { 'modalidades/cx': { nome: 'Cross' }, 'modalidades/hx': { nome: 'HYROX' }, 'aulas/h1': { mod: 'hx', dias: [3, 5], hora: '05:20' }, 'aulas/h2': { mod: 'hx', dias: [3, 5], hora: '18:30' }, 'atendimentoFotos/fc': foto('CROSS'), 'atendimentoFotos/fh': foto('HYROX') };
   const r = { ...OK, resposta: 'As aulas de HYROX rodam de quarta e sexta. Vou te mandar os horários detalhados.', anexos: ['fc'] }, x = monta({ r, extra }), t = await diz(x, 'm1', 'Quais os horários do HYROX?');
@@ -322,6 +329,6 @@ test('feriados: a IA recebe os dias de hoje em diante, sempre atualizados', asyn
 test('feriados: experimental so nos horarios que vao acontecer', async () => {
   let v, m; const x = monta({ extra: especiais, usa: async u => { v = await u('ver_horarios_experimental', { modalidade: 'Cross' }); m = await u('ver_horarios_experimental', { modalidade: 'Musculação' });
     await assert.rejects(u('marcar_experimental', { data: '2026-12-28', aula: 'a1', hora: '18:30', serie: 'nao_se_aplica' }), /não existe/); await assert.rejects(u('marcar_experimental', { data: '2027-01-01', aula: 'm1', hora: '13:00', serie: 'propria' }), /não existe/); return OK; } });
-  await x.at.guardar(msg('m1', 'Quero experimentar')); await x.at.responder(T, 'm1');
+  await x.at.guardar(msg('m1', 'Quero marcar uma experimental')); await x.at.responder(T, 'm1');
   assert.doesNotMatch(v.split('Dias especiais')[0], /2026-12-28/); assert.match(v, /2026-12-30/); assert.match(m, /data 2026-12-31 \| turma e20261231-musc-0730 \| chegada das 07:30 às 10:30/); assert.doesNotMatch(m, /data 2027-01-01/);
 });
