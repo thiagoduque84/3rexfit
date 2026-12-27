@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { EventEmitter } = require('node:events');
-const { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe } = require('./zap');
+const { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe, esperando } = require('./zap');
 const AGORA = Date.parse('2026-12-25T14:00:00-03:00'), T = '5527999990000', J = T + '@s.whatsapp.net';
 const msg = (key = {}, x = {}) => ({ key: { remoteJid: J, id: 'ABC', fromMe: false, ...key }, messageTimestamp: AGORA / 1000, pushName: 'Joana', message: { conversation: 'oi' }, ...x });
 function monta({ ligado = true } = {}) {
@@ -79,4 +79,11 @@ test('toque na enquete da idade vira mensagem da pessoa', async () => {
   const g = [], z = criar({ db: { doc: () => ({}) }, linha: { telefone: async () => '' }, envio: { meu: () => false, chegou() {} }, agora: () => AGORA, log() {}, at: { config: async () => ({ ligado: true }), guardar: async m => (g.push(m), true) } });
   await z.mensagem(votoDe(u(['Tenho 18 anos ou mais']))); assert.deepEqual([g[0].txt, g[0].voto, g[0].de, g[0].conv], ['Tenho 18 anos ou mais', true, 'cliente', T]);
   assert.deepEqual((await criarConteudo({})({ tipo: 'enquete' })).poll.values, ['Tenho 18 anos ou mais', 'Sou menor de 18 anos']);
+});
+test('conversas que precisam da equipe, para o aviso no celular', () => {
+  const c = (id, d) => ({ id, data: () => d }), l = esperando([
+    c('a', { nome: 'Ana', tel: T, motivo: 'Quer falar com uma pessoa', msgs: [{ de: 'cliente', txt: 'segredo', em: 5 }, { de: 'ia', txt: 'ja aviso', em: 9 }], ult: 9 }),
+    c('b', { nome: '', tel: 'x', motivo: 'A equipe respondeu pelo celular', msgs: [{ de: 'cliente', txt: 'oi', em: 7 }], ult: 7 })]);
+  assert.deepEqual(l, [{ id: 'b', nome: '', tel: '', motivo: 'Mandou mensagem e espera a equipe', em: 7 }, { id: 'a', nome: 'Ana', tel: T, motivo: 'Quer falar com uma pessoa', em: 5 }]); assert.doesNotMatch(JSON.stringify(l), /segredo/);
+  assert.equal(esperando(Array.from({ length: 40 }, (_, i) => c('c' + i, {}))).length, 30);
 });

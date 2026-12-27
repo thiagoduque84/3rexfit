@@ -160,7 +160,11 @@ function criar({ db, at, linha, envio, vez = null, ler = null, ouve = null, agor
   }
   return { mudou, bater, pedido, mensagem, chega, retomar, testar, lerFoto };
 }
-module.exports = { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe };
+/* Conversas marcadas como "Precisa de voce", para o aplicativo do celular avisar. em: a ultima mensagem da pessoa. O texto dela nao vai junto. */
+const JA_ASSUMIDA = /^(A equipe respondeu pelo celular|Assumida pela tela)/;
+const esperando = docs => docs.map(c => { const d = c.data(); return { id: c.id, nome: txt(d.nome, 80), tel: /^\d{10,15}$/.test(d.tel || '') ? d.tel : '', motivo: !d.motivo || JA_ASSUMIDA.test(d.motivo) ? 'Mandou mensagem e espera a equipe' : txt(d.motivo, 160), em: (d.msgs || []).findLast(m => m.de === 'cliente')?.em || d.ult || 0 }; }).sort((a, b) => b.em - a.em).slice(0, 30);
+const gravaJson = (arq, x) => { fs.writeFileSync(arq + '.novo', JSON.stringify(x)); fs.renameSync(arq + '.novo', arq); };
+module.exports = { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe, esperando };
 
 /* Diario em arquivo, com no maximo 2 MB, sem o conteudo das conversas. */
 function diario(arq) {
@@ -191,6 +195,7 @@ async function principal() {
   db.collection('atendimentoFotos').onSnapshot(q => q.docChanges().forEach(c => { if (c.type !== 'removed') z.lerFoto(c.doc.id, c.doc.data()); }), cai);
   setInterval(() => z.bater().catch(e => console.error('estado:', e.message)), 60000);
   if (reg) { const conta = () => { const st = linha.st(); reg.bate({ modo: 'valer', st, erro: '', audio: ouvido.pronto(), matricula: !!matricula, ...(st === 'conectado' ? { conectou: true } : {}) }); }; conta(); setInterval(conta, 15000); }
+  if (reg) db.collection('conversas').where('espera', '==', true).onSnapshot(q => { try { gravaJson(path.join(path.dirname(DUDA_ESTADO), 'esperando.json'), esperando(q.docs)); } catch (e) { console.error('aviso:', e.message); } }, cai); // o aplicativo avisa no celular
   if (linha.temSessao()) await linha.abre().catch(cai);
   // quem pagou ou escreveu enquanto o computador estava desligado: so depois que o WhatsApp voltar
   let ouvindo = false; setInterval(() => {
