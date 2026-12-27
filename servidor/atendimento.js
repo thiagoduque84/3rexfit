@@ -49,7 +49,7 @@ function contexto({ cfg, planos, mods, aulas }) {
 <horarios>\n${A.join('\n') || 'Horários não informados.'}\n</horarios>
 <aula_experimental>
 - HYROX: ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
-- Musculação: gratuita para quem traz o próprio treino (série); se precisar que a 3REX monte a série, ${brl(DIARIA)}, pagos na recepção.
+- Musculação: gratuita para quem traz o próprio treino (série); se precisar que a 3REX monte a série, ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
 - Pilates: não tem experimental marcada por aqui; passe para a equipe.
 - Demais modalidades: gratuita.
 Para marcar, veja os horários com ver_horarios_experimental e marque com marcar_experimental. Quem preferir pode marcar sozinho no link acima. Chegar 10 minutos antes.
@@ -186,7 +186,7 @@ function rapida(t, msgs, { cfg, planos, mods, aulas }, agora) {
   }
   if (n === '2') return lp ? { resposta: `Nossos planos:\n\n${lp}\n\nPara se matricular, mande *3*. Se quiser ajuda para escolher, me conte o que você quer treinar.`, menu: true, interessado: true } : equipe('Perguntou os planos');
   if (n === '3') return lp ? { resposta: `Que bom! Qual plano você quer?\n\n${lp}\n\nSe estiver em dúvida, me conte o que quer treinar e quantas vezes por semana.`, interessado: true } : equipe('Quer se matricular');
-  if (n === '4') return { resposta: `Qual modalidade você quer experimentar? ${Object.values(mods).map(m => m.nome).sort().join(', ')}.\n\nNo HYROX a aula experimental custa ${brl(DIARIA)} e é marcada pelo link. Nas outras, posso marcar por aqui ou você marca sozinho: ${AGENDAR}`, interessado: true };
+  if (n === '4') return { resposta: `Qual modalidade você quer experimentar? ${Object.values(mods).map(m => m.nome).sort().join(', ')}.\n\nNo HYROX, e na musculação com treino montado pela 3REX, a experimental custa ${brl(DIARIA)}: você paga e marca pelo link. Nas outras, posso marcar por aqui ou você marca pelo mesmo link: ${AGENDAR}`, interessado: true };
   if (n === '5') return txt(cfg.endereco, 500) ? { resposta: `Estamos aqui: ${txt(cfg.endereco, 500)}`, menu: true } : equipe('Perguntou o endereço');
   return equipe('Pediu para falar com a equipe');
 }
@@ -228,10 +228,11 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         if (!a || hyrox(a.mod, mods) || pilates(a.mod, mods) || !/^\d{4}-\d\d-\d\d$/.test(data) || data < t.dia || data > soma(t.dia, 7) || !(a.dias || []).map(Number).includes(semana(data))) throw erro('Esse dia ou turma não existe. Veja os horários de novo.');
         const m = musc(a.mod, mods); if (!chegadas(a, m, data, t).includes(hora)) throw erro('Esse horário não está disponível. Veja os horários de novo.');
         if (m && !['propria', 'nossa'].includes(serie)) throw erro('Pergunte se a pessoa traz o próprio treino ou se a 3REX monta.');
+        if (m && serie === 'nossa') throw erro(`Com a série montada pela 3REX, a pessoa paga a diária de ${brl(DIARIA)} e marca sozinha no link ${AGENDAR}`);
         const ld = await dono(), fut = Object.values(ld?.data().aulas || {}).concat(est.exp ? [est.exp] : []).find(x => !x.cancel && !x.pres && x.data >= t.dia);
         if (fut) throw erro(`Já existe uma experimental marcada para ${br(fut.data)}. Se quiser trocar, passe para a equipe.`);
         if (soVer) return '';
-        const ag = 'wz' + hash(conv + data + aula, 14), lid = ld?.id || 'wa' + hash(tel, 16), s = m ? serie : '', valor = s === 'nossa' ? DIARIA : 0, exp = { data, aula, mod: a.mod, hora, serie: s, valor };
+        const ag = 'wz' + hash(conv + data + aula, 14), lid = ld?.id || 'wa' + hash(tel, 16), s = m ? serie : '', valor = 0, exp = { data, aula, mod: a.mod, hora, serie: s, valor };
         if (!simula) await db.runTransaction(async tr => {
           const ra = db.doc('agenda/' + data), rl = db.doc('leads/' + lid), [g, l0] = await Promise.all([tr.get(ra), tr.get(rl)]);
           const v = +a.vagas || 0; if (v && Object.values(g.data()?.lista || {}).filter(x => x.aula === aula).length >= v) throw erro('Essa turma acabou de lotar. Ofereça outro horário.');
@@ -239,7 +240,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
           tr.set(rl, { ...(l0.exists ? {} : { tel, email: '', obj: '', origem: 'WhatsApp', criado: t.dia, hora: t.hora, contato: true }), nome, perdido: false, aulas: { [ag]: exp } }, { merge: true });
         });
         await guarda({ exp: { data, hora, aula } });
-        return `Marcada: ${mods[a.mod]?.nome || 'aula'}, ${DIAS[semana(data)]} ${br(data)} às ${hora}. ${valor ? brl(valor) + ' na recepção.' : 'Gratuita.'}`;
+        return `Marcada: ${mods[a.mod]?.nome || 'aula'}, ${DIAS[semana(data)]} ${br(data)} às ${hora}. Gratuita.`;
       },
       async cadastrar({ nome, cpf, nascimento, email }) {
         const t = hoje(); nome = linha(nome, 80); cpf = dig(cpf); email = linha(email, 120);
