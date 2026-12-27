@@ -141,3 +141,16 @@ test('conta que o servidor nao conferiu nao le nem grava nada', async () => {
   await nao(por(db, 'agenda/' + A, { n: R('ana', 'Ana') })); await nao(setDoc(doc(db, 'acessos/u4'), { cid: 'ana' })); await nao(getDoc(doc(db, 'acessos/u1')));
 });
 test('aluno nao mexe no proprio registro de acesso', async () => { await nao(setDoc(doc(ana, 'acessos/u1'), { cid: 'bia' })); await nao(deleteDoc(doc(ana, 'acessos/u1'))); });
+test('feriado e horario especial: so entram as aulas da lista do dia', async () => {
+  const Q = 'e' + A.replace(/-/g, '') + '-hyrox-0730', q = { aula: Q };
+  await por(dono, 'agenda/' + H, {}); await setDoc(doc(dono, 'aulas/' + Q), { mod: 'cross', hora: '07:30', dias: [], data: A });
+  await nao(por(ana, 'agenda/' + A, { n: R('ana', 'Ana', q) })); // ainda nao esta na lista de nenhum dia
+  await setDoc(doc(dono, 'diasEspeciais/' + A), { nome: 'Vespera', fechado: false, aulas: [Q] }); await setDoc(doc(dono, 'diasEspeciais/' + dia(3)), { nome: 'Feriado', fechado: true, aulas: [] });
+  for (const db of [ana, visita]) { await ok(getDoc(doc(db, 'diasEspeciais/' + A))); await ok(getDocs(collection(db, 'diasEspeciais'))); await nao(setDoc(doc(db, 'diasEspeciais/' + A), { aulas: ['cross6'] })); }
+  await nao(getDoc(doc(naoConferida, 'diasEspeciais/' + A)));
+  await nao(por(ana, 'agenda/' + A, { n: R('ana', 'Ana') })); await ok(por(ana, 'agenda/' + A, { n: R('ana', 'Ana', q) }));
+  await nao(por(visita, 'agenda/' + A, { v: X() })); await ok(por(visita, 'agenda/' + A, { v: X(q) }));
+  await nao(setDoc(doc(ana, 'agenda/' + dia(3)), { lista: { n: R('ana', 'Ana') } })); await nao(por(visita, 'agenda/' + dia(3), { v: X() }));
+  await nao(por(ana, 'agenda/' + dia(2), { n: R('ana', 'Ana', q) })); await ok(tira(ana, 'agenda/' + A, 'a1')); // cancelar continua valendo
+  await ok(por(prof, 'agenda/' + dia(3), { n: R('ana', 'Ana') }));
+});

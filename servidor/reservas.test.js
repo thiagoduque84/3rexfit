@@ -72,3 +72,9 @@ test('link de confirmacao: usa o da TotalPass e ignora outros', async () => {
 });
 test('portal: link que so aceita POST; em producao so PUT', async () => {
   const L = 'https://admin.totalpass.com/webhook_confirmations/abc123'; for (const teste of [true, false]) { const c = cena({ teste }); c.lá.queda = (m, r) => r === L && m !== 'POST'; await c.s.reserva({ ...av(), confirmation_url: L }); assert.equal(c.lá.ch.some(x => x[0] === 'POST' && x[1] === L), teste); assert.ok(c.ag()['tp' + S1].tpOk); } });
+test('feriado: a aula nao vai para a TotalPass e a reserva e recusada; horario especial vai', async () => {
+  const c = cena(); c.d['diasEspeciais/2026-12-23'] = { nome: 'Feriado', fechado: true, aulas: [] }; c.d['diasEspeciais/2026-12-24'] = { nome: 'Véspera', fechado: false, aulas: ['e20261224-hy-0730'] };
+  c.d['aulas/e20261224-hy-0730'] = { mod: 'hy', hora: '07:30', fim: '08:20', dias: [], data: '2026-12-24', vagas: 3 };
+  await c.s.sincronizar(); assert.deepEqual(Object.keys(c.lá.ev).sort(), ['3rex-A2-2026-12-22', '3rex-e20261224-hy-0730-2026-12-24']);
+  await c.s.reserva(av()); assert.deepEqual(Object.keys(c.ag()), ['x1']);
+});
