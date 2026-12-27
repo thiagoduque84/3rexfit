@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
 const { soma } = require('./pagamento');
 const MODELO = 'claude-opus-5-6', SITE = 'https://thiagoduque84.github.io/3rexfit/', AGENDAR = SITE + 'agendar/', APP = SITE + 'aluno/';
-const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_DIA = 40, JUNTA = 8000, PASSOS = 6;
+const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_DIA = 40, JUNTA = 2500, PASSOS = 6;
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const PASSOU = 'Vou chamar alguém da equipe pra te ajudar com isso, tá? Assim que der, te respondem por aqui!';
 const dig = s => String(s ?? '').replace(/\D/g, '');
@@ -569,7 +569,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         t.set(ref(conv), { resp: id }, { merge: true }); return true;
       });
       if (!vai) return 'nao enviada';
-      const wid = await zap(d, r.resposta);
+      const wid = await zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em);
       await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true, aprende: est.adulto && !est.menor ? em : 0 } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
       if (r.opcoes) await zap(d, '', { tipo: 'enquete' }).catch(e => log('atendimento: enquete', String(e.message).slice(0, 200))); // sem ela, a pergunta escrita continua valendo
       for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
