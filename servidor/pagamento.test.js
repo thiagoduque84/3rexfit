@@ -52,7 +52,7 @@ test('turma cheia, dados ruins e valor menor', async () => {
 });
 test('porta desligada avisa a pagina', async () => {
   const r = {}, resp = { set() {}, status(s) { r.s = s; return this; }, json(j) { r.j = j; }, end() {} };
-  await porta(null)({ method: 'GET', query: {} }, resp); assert.deepEqual(r, { s: 200, j: { ligado: false, valor: 20, mensal: false } });
+  await porta(null)({ method: 'GET', query: {} }, resp); assert.deepEqual(r, { s: 200, j: { ligado: false, valor: 20, mensal: false, musc: false } });
 });
 /* ---- cadastro completo: quem paga entra como aluno com a diaria ---- */
 const CAD = { ...P, cpf: '529.982.247-25', nascimento: '1990-03-05', email: 'j@x.com', sexo: 'Masculino', obj: 'Competir' }, CPF = '52998224725';
@@ -60,7 +60,7 @@ const paga = async (pg, d = CAD, tx = 'tx-1') => { const { id } = await pg.novo(
 const clis = db => Object.entries(db.D).filter(([p]) => p.startsWith('clientes/'));
 test('CPF novo: vira aluno com a diaria, que passa para o dia da aula', async () => {
   const { db, pg } = monta(), { id } = await pg.novo(CAD); assert.equal(clis(db).length, 0); assert.equal(db.D['pagamentos/' + id].cad.cpf, CPF);
-  const st = await pg.conferir({ order_nsu: id, transaction_nsu: 'tx-1', slug: 'abcd' }); assert.deepEqual(st, { st: 'pago', nome: 'Joao Teste', tel: '27999990000', cad: true });
+  const st = await pg.conferir({ order_nsu: id, transaction_nsu: 'tx-1', slug: 'abcd' }); assert.deepEqual(st, { st: 'pago', nome: 'Joao Teste', tel: '27999990000', mod: 'hyrox', cad: true });
   const [[p, c]] = clis(db), cid = p.split('/')[1]; assert.equal(clis(db).length, 1);
   assert.deepEqual([c.nome, c.cpf, c.telefone, c.nascimento, c.sexo, c.origem, c.criado], ['Joao Teste', CPF, '27999990000', '1990-03-05', 'Masculino', 'Particular', '2026-12-23']);
   assert.deepEqual(c.contratos[id], { planoId: 'diaria-hyrox', plano: 'Diária HYROX', inicio: '2026-12-23', fim: '2026-12-23', valor: 20, mes: '2026-12', diaria: true });
@@ -91,4 +91,15 @@ test('cadastro com dados ruins nao gera link; dados de quem nao pagou saem depoi
   await assert.rejects(pg.novo({ ...CAD, cpf: '11111111111' }), /CPF/); await assert.rejects(pg.novo({ ...CAD, cpf: '' }), /CPF/); await assert.rejects(pg.novo({ ...CAD, nascimento: '1990-02-31' }), /nascimento/);
   await assert.rejects(pg.novo({ ...CAD, nascimento: '2008-12-24' }), /menores/); assert.equal(ped.length, 0); await pg.novo({ ...CAD, nascimento: '2008-12-23' });
   db.D['pagamentos/velho'] = { st: 'aguardando', cad: { cpf: CPF }, cadAte: '2026-12-01' }; await pg.novo(CAD); assert.equal(db.D['pagamentos/velho'].cad, null);
+});
+test('musculacao com serie: paga antes, escolhe a chegada e ganha a diaria de musculacao', async () => {
+  const { db, ped, pg } = monta(new Set(['tx-1', 'tx-2'])); db.D['aulas/m1'] = { mod: 'musc', dias: [3, 5], hora: '05:00', fim: '22:00', vagas: 0 };
+  await assert.rejects(pg.novo({ ...P, mod: 'musc' }), /CPF/); await assert.rejects(pg.novo({ ...CAD, mod: 'constructor' }), /modalidade/);
+  const [id, st] = await paga(pg, { ...CAD, mod: 'musc' }); assert.equal(st.mod, 'musc'); assert.equal(ped[0].items[0].price, 2000);
+  const go = o => pg.agendar({ id, data: '2026-12-25', aula: 'm1', chegada: '18:30', ...o });
+  await assert.rejects(go({ aula: 'h1' }), /disponível/); for (const chegada of [undefined, '18:10', '22:00', '04:30', '99:99']) await assert.rejects(go({ chegada }), /disponível/);
+  await assert.rejects(go({ data: '2026-12-23', chegada: '18:00' }), /disponível/); assert.deepEqual(await go(), { ok: true, data: '2026-12-25', hora: '18:30' });
+  const g = Object.values(db.D['agenda/2026-12-25'].lista)[0]; assert.deepEqual([g.hora, g.serie, g.pago], ['18:30', 'nossa', true]);
+  const k = clis(db)[0][1].contratos[id]; assert.deepEqual([k.planoId, k.plano, k.inicio, k.diaria], ['diaria-musc', 'Diária Musculação', '2026-12-25', true]); assert.deepEqual(db.D['planos/diaria-musc'].mods, ['musc']);
+  const [id2] = await paga(pg, CAD, 'tx-2'); await assert.rejects(pg.agendar({ id: id2, data: '2026-12-25', aula: 'm1', chegada: '18:30' }), /disponível/); assert.equal(clis(db).length, 1);
 });

@@ -31,9 +31,10 @@ service cloud.firestore {
     // aula com diaria paga so a equipe remarca
     function possoCancelar(a) { return a.get('pres', '') == '' && !('tp' in a) && !('pago' in a) && meuCli(a.cid); }
     // experimental da pagina publica: nunca em nome de um aluno cadastrado
-    // HYROX so entra pelo servidor de pagamento (servidor/pagamento.js), depois de pago
+    // HYROX e musculacao com serie da 3REX so entram pelo servidor de pagamento (servidor/pagamento.js), depois de pago
+    function expGratis(m, x) { return m != 'hyrox' && (m != 'musc' || x.get('serie', '') == 'propria'); }
     function visita(x) { return x.exp == true && !('cid' in x) && !('pres' in x) && !('pago' in x) && x.aula is string
-      && get(/databases/$(database)/documents/aulas/$(x.aula)).data.mod != 'hyrox'; }
+      && expGratis(get(/databases/$(database)/documents/aulas/$(x.aula)).data.mod, x); }
 
     match /{doc=**} { allow read, write: if equipe(); }
 

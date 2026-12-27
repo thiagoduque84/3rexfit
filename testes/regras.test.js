@@ -30,7 +30,7 @@ beforeEach(async () => {
     const s = (p, d) => setDoc(doc(c.firestore(), p), d);
     await s('clientes/ana', { nome: 'Ana', cpf: CPF, contratos: {} }); await s('clientes/bia', { nome: 'Bia', cpf: CPF2 });
     await s('equipe/p1', { nome: 'Prof' });
-    await s('aulas/cross6', { mod: 'cross', hora: '06:00' }); await s('aulas/hyrox7', { mod: 'hyrox', hora: '07:00' });
+    await s('aulas/cross6', { mod: 'cross', hora: '06:00' }); await s('aulas/hyrox7', { mod: 'hyrox', hora: '07:00' }); await s('aulas/musc', { mod: 'musc', hora: '05:00', fim: '22:00' });
     await s('acessos/u1', { cid: 'ana' }); await s('acessos/u2', { cid: 'bia' }); await s('acessos/u3', { cid: 'x' });
     const l = { a1: R('ana', 'Ana'), b1: R('bia', 'Bia'), tp1: { aula: 'cross6', cid: 'ana', nome: 'Ana', tp: 'z', via: 'totalpass' } };
     for (const d of [H, A, dia(-30)]) await s('agenda/' + d, { lista: l });
@@ -126,6 +126,8 @@ test('visita nao marca HYROX sem pagar nem se diz paga', async () => {
     await nao(por(visita, 'agenda/' + d, { n: X({ aula: 'hyrox7', valor: 20 }) })); await nao(por(visita, 'agenda/' + d, { n: X({ aula: 'hyrox7', valor: 20, pago: true }) }));
     await nao(por(visita, 'agenda/' + d, { n: X({ pago: true }) })); await nao(por(visita, 'agenda/' + d, { n: X({ aula: 'nao-existe' }) }));
   }
+  await nao(por(visita, 'agenda/' + A, { n: X({ aula: 'musc', hora: '18:00', serie: 'nossa', valor: 20 }) })); await nao(por(visita, 'agenda/' + A, { n: X({ aula: 'musc', hora: '18:00' }) }));
+  await ok(por(visita, 'agenda/' + A, { m: X({ aula: 'musc', hora: '18:00', serie: 'propria' }) }));
   await ok(por(prof, 'agenda/' + A, { n: X({ aula: 'hyrox7', valor: 20, via: 'recepção' }) }));
 });
 test('aluno nao cancela aula com diaria paga, mas marca presenca', async () => {
