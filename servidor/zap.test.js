@@ -85,5 +85,6 @@ test('conversas que precisam da equipe, para o aviso no celular', () => {
     c('a', { nome: 'Ana', tel: T, motivo: 'Quer falar com uma pessoa', msgs: [{ de: 'cliente', txt: 'segredo', em: 5 }, { de: 'ia', txt: 'ja aviso', em: 9 }], ult: 9 }),
     c('b', { nome: '', tel: 'x', motivo: 'A equipe respondeu pelo celular', msgs: [{ de: 'cliente', txt: 'oi', em: 7 }], ult: 7 })]);
   assert.deepEqual(l, [{ id: 'b', nome: '', tel: '', motivo: 'Mandou mensagem e espera a equipe', em: 7 }, { id: 'a', nome: 'Ana', tel: T, motivo: 'Quer falar com uma pessoa', em: 5 }]); assert.doesNotMatch(JSON.stringify(l), /segredo/);
+  assert.equal(esperando([c('d', { motivo: 'Quer cancelar', chamou: 3, msgs: [{ de: 'cliente', txt: 'oi', em: 8 }] })])[0].em, 3); // a Duda respondeu outra coisa depois: nao toca de novo
   assert.equal(esperando(Array.from({ length: 40 }, (_, i) => c('c' + i, {}))).length, 30);
 });
