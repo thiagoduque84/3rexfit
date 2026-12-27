@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { EventEmitter } = require('node:events');
-const { criar, criarLinha, criarEnvio, chatDe, textoDe } = require('./zap');
+const { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe } = require('./zap');
 const AGORA = Date.parse('2026-12-25T14:00:00-03:00'), T = '5527999990000', J = T + '@s.whatsapp.net';
 const msg = (key = {}, x = {}) => ({ key: { remoteJid: J, id: 'ABC', fromMe: false, ...key }, messageTimestamp: AGORA / 1000, pushName: 'Joana', message: { conversation: 'oi' }, ...x });
 function monta({ ligado = true } = {}) {
@@ -56,4 +56,11 @@ test('linha: QR, conectar, queda, recusa e aparelho removido', async t => {
   esperas.length = 0; await cai(428); await tique(); assert.equal(ss.length, 4); assert.deepEqual(esperas, [6000]); await assert.rejects(L.enviar(J, 'oi', 'x'), /desconectado/); ss[2].ev.emit('connection.update', { connection: 'open' }); await tique(); assert.equal(L.st(), 'ligando');
   await cai(403); await tique(); assert.equal(ss.length, 4); assert.match(est.at(-1)[1], /recusou/); assert(L.temSessao()); await L.abre(); await evento({ connection: 'open' }); await cai(401); assert.match(est.at(-1)[1], /desconectado pelo celular/); assert(!fs.existsSync(pasta));
   await L.abre(); await evento({ connection: 'open' }); await L.sair(); assert(ss.at(-1).saiu); assert.equal(L.st(), 'desconectado');
+});
+test('imagem e localizacao no formato do WhatsApp; leitura da imagem nova', async () => {
+  const D = { 'atendimentoImagens/f': { img: 'data:image/jpeg;base64,QUJD', w: 10, h: 20, mini: 'QQ==' }, 'atendimentoFotos/f': { nome: '', ler: true } }, db = { doc: p => ({ get: async () => ({ data: () => D[p] }), set: async v => { D[p] = { ...D[p], ...v }; } }) }, c = criarConteudo(db);
+  assert.deepEqual(await c({ tipo: 'foto', id: 'f' }), { image: Buffer.from('ABC'), mimetype: 'image/jpeg', width: 10, height: 20, jpegThumbnail: 'QQ==' }); await assert.rejects(c({ tipo: 'foto', id: 'x' })); assert.equal((await c({ tipo: 'local', lat: -20.1, lng: -40.2 })).location.degreesLatitude, -20.1); assert.equal(await c({ tipo: 'local', link: 'https://m' }), 'https://m');
+  const env = [], e = criarEnvio({ conteudo: c, espera: async () => {}, linha: { visto: async () => {}, digitando: async () => { env.push('dig'); }, enviar: async (h, x) => { env.push(x); } } }); await e.zap({ chat: 'A' }, '', { tipo: 'foto', id: 'f' }); assert.equal(env.length, 1); assert(env[0].image);
+  const n = [], z = ler => criar({ db, at: {}, linha: {}, envio: {}, ler, log() {} }); await z(async (...a) => { n.push(a); return { nome: 'Planos', texto: 'Lite' }; }).lerFoto('f', D['atendimentoFotos/f']); assert.deepEqual(n, [['image/jpeg', 'QUJD']]); assert.deepEqual(D['atendimentoFotos/f'], { nome: 'Planos', ler: false, erro: '', texto: 'Lite' });
+  D['atendimentoFotos/f'].ler = true; await z(async () => { throw new Error('x'); }).lerFoto('f', D['atendimentoFotos/f']); assert.match(D['atendimentoFotos/f'].erro, /Escreva/); assert.equal(D['atendimentoFotos/f'].ler, false);
 });

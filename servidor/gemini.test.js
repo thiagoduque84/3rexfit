@@ -14,9 +14,12 @@ test('ordem dos modelos e virada do dia', () => {
   assert.deepEqual(ordena(NOMES), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']); assert.equal(new Date(viraDia(Date.parse('2026-12-27T14:00:00Z'))).toISOString(), '2026-12-28T08:00:00.000Z');
 });
 test('responde e usa ferramentas, devolvendo a assinatura e o id', async () => {
-  const x = monta((m, n) => n === 1 ? boa(call('conferir_pagamento', {}, { thoughtSignature: 'S' }), call('responder', OK)) : boa(call('responder', OK))); assert.deepEqual(await x.vai(), { ...OK, fontes: ['feito'] }); assert.deepEqual(x.usos.map(u => u[0]), ['conferir_pagamento']);
+  const x = monta((m, n) => n === 1 ? boa(call('conferir_pagamento', {}, { thoughtSignature: 'S' }), call('responder', OK)) : boa(call('responder', OK))); assert.deepEqual(await x.vai(), { ...OK, anexos: [], fontes: ['feito'] }); assert.deepEqual(x.usos.map(u => u[0]), ['conferir_pagamento']);
   const [, a] = x.ped[0], [, b] = x.ped[1]; assert.equal(a.toolConfig.functionCallingConfig.mode, 'ANY'); assert.match(a.systemInstruction.parts[0].text, /CTX/); assert.deepEqual(a.contents, [{ role: 'user', parts: [{ text: 'oi' }, { text: 'preço?' }] }]); assert(!JSON.stringify(a.tools).includes('additionalProperties')); assert(!JSON.stringify(a.tools).includes('cpf'));
   assert.equal(b.contents[1].parts[0].thoughtSignature, 'S'); assert.deepEqual(b.contents[2].parts.map(p => p.functionResponse.id), ['i-conferir_pagamento', 'i-responder']);
+});
+test('le a imagem: titulo na primeira linha, resto e a descricao', async () => {
+  const x = monta(() => boa({ text: '# Título: Nossos planos\n- Lite: R$ 120/mês\n**Plus**: R$ 130/mês' })); assert.deepEqual(await x.ia.ler('image/jpeg', 'QUJD'), { nome: 'Nossos planos', texto: 'Lite: R$ 120/mês\nPlus: R$ 130/mês' }); assert.deepEqual(x.ped[0][1].contents[0].parts[0], { inlineData: { mimeType: 'image/jpeg', data: 'QUJD' } }); assert.equal(await monta(() => boa({ text: 'x' })).ia.ler('image/jpeg', 'QQ'), null);
 });
 test('ficha encerra a vez; erro da ferramenta volta para a IA; resposta ruim vira null', async () => {
   const x = monta(() => boa(call('iniciar_matricula', { plano: 'p' }))); assert.equal((await x.vai(async () => ({ fim: 'Qual é o seu nome?' }))).resposta, 'Qual é o seu nome?'); assert.equal(x.ped.length, 1);

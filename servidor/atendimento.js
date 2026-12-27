@@ -40,7 +40,13 @@ function chegadas(a, ehMusc, dia, t) {
 }
 
 /* Tudo o que a IA pode afirmar. So entram os planos que a equipe marcou na tela. */
-function contexto({ cfg, planos, mods, aulas }) {
+/* O que a IA pode mandar junto com a resposta: as imagens cadastradas na tela e a localizacao. */
+const ponto = cfg => { const m = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(cfg.ponto || ''); return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? { lat: +m[1], lng: +m[2] } : null; };
+const mapa = cfg => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.com(\.br)?\/maps|maps\.google\.com)[^\s]*$/.test(cfg.mapa || '') ? cfg.mapa : '';
+function anexar(ids, { cfg, fotos = {} }) {
+  return [...new Set((Array.isArray(ids) ? ids : []).map(i => String(i).replace(/^.*\b(?:imagem|anexo)\s+|[[\]\s]/g, '')))].map(id => id === 'local' ? (ponto(cfg) || mapa(cfg)) && { tipo: 'local', nome: 'Localização', ...(ponto(cfg) || { link: mapa(cfg) }), endereco: txt(cfg.endereco, 500) } : Object.hasOwn(fotos, id) && { tipo: 'foto', id, nome: linha(fotos[id].nome, 60) || 'Imagem' }).filter(Boolean).slice(0, 5);
+}
+function contexto({ cfg, planos, mods, aulas, fotos = {} }) {
   const nome = id => mods[id]?.nome || id, ord = (a, b) => a.localeCompare(b, 'pt-BR');
   const P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([id, p]) => ({ ...p, _id: id })).map(p =>
     `- ${p.nome} [plano ${p._id}]: ${brl(p.valor)} (${p.periodo || 'Mensal'}). Inclui: ${(p.mods || []).map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') || 'não informado'}.`).sort(ord);
@@ -51,11 +57,17 @@ function contexto({ cfg, planos, mods, aulas }) {
 <aula_experimental>
 - HYROX: ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
 - Musculação: gratuita para quem traz o próprio treino (série); se precisar que a 3REX monte a série, ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
-- Pilates: não tem experimental marcada por aqui; passe para a equipe.
+- Pilates: não tem experimental marcada por aqui; quem cuida é a equipe.
 - Demais modalidades: gratuita.
 Para marcar, veja os horários com ver_horarios_experimental e marque com marcar_experimental. Quem preferir pode marcar sozinho no link acima. Chegar 10 minutos antes.
 </aula_experimental>
 <informacoes_da_academia>\n${[txt(cfg.endereco, 500) && 'Endereço: ' + txt(cfg.endereco, 500), txt(cfg.funciona, 500) && 'Funcionamento: ' + txt(cfg.funciona, 500), txt(cfg.info, 8000)].filter(Boolean).join('\n') || 'Nada informado.'}\n</informacoes_da_academia>
+<pilates>
+Pode informar os valores e os horários. O lugar em cada horário depende de vaga, que só a equipe confere. Se a pessoa quiser agendar, experimentar ou se matricular no Pilates, ou tiver outra dúvida sobre ele, passe para a equipe.
+</pilates>
+<anexos>
+${[...Object.entries(fotos).sort(([, a], [, b]) => (a.ord || 0) - (b.ord || 0)).map(([id, f]) => `[anexo ${id}] imagem "${linha(f.nome, 60) || 'Imagem'}". O que ela mostra:\n${txt(f.texto, 2500) || 'sem descrição.'}`), (ponto(cfg) || mapa(cfg)) && '[anexo local] a localização da academia no mapa.'].filter(Boolean).join('\n\n') || 'Nenhum.'}
+</anexos>
 <app_do_aluno>
 Endereço: ${APP} (abre no navegador do celular, e o próprio site convida para instalar).
 Primeiro acesso: entrar com o CPF; a senha são os 6 números da data de nascimento, dia, mês e ano. Exemplo: 05/03/1990 vira 050390.
@@ -70,6 +82,7 @@ Como escrever
 - Mensagens curtas, em geral de 1 a 3 frases, sem título, sem lista e sem Markdown. Emoji só de vez em quando, no máximo um.
 - Escreva como quem digita no celular: "pra", "tá", "a gente", "me conta". Nada de "prezado", "informamos", "segue abaixo", "estou à disposição" ou "como posso ajudá-lo hoje".
 - Reaja ao que a pessoa contou antes de informar. Se ela diz que está parada há anos ou insegura, acolha em poucas palavras. Não elogie nem agradeça toda pergunta, e não comece as mensagens sempre do mesmo jeito.
+- Vá com calma: responda e espere a pessoa. Ninguém gosta de se sentir empurrado para uma venda.
 - Não despeje tudo de uma vez. Com muitos planos ou horários, pergunte o que ela procura e fale só do que serve. Se ela pedir todos, mande todos, um por linha.
 - Se souber o primeiro nome pela conversa, use uma vez ou outra. Acompanhe o jeito dela: mais solto ou mais formal.
 - Responda ao que a pessoa perguntou. Quando fizer sentido, puxe a conversa com uma pergunta simples ou convide para a aula experimental, sem insistir. Nem toda mensagem precisa terminar em pergunta.
@@ -84,9 +97,18 @@ O que você pode afirmar
 
 Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
 
-Matrícula, quando a pessoa quiser fechar. Peça uma coisa de cada vez, sem parecer formulário:
-1. Ajude a escolher o plano, com base no que ela quer treinar e em quantas vezes por semana.
-2. Quando ela disser qual plano quer, use iniciar_matricula. O sistema pergunta os dados, confere, cadastra e manda o link de pagamento sozinho.
+Anexos (campo "anexos")
+- Quando pedirem planos, valores, horários, Wellhub ou TotalPass e houver imagem sobre isso, mande a imagem: escreva algo curto e natural, como "Claro! Vou te mandar a nossa tabela, só um instante", e ponha o código dela em anexos. Ela chega logo depois do texto. Não repita no texto tudo o que está na imagem.
+- Se a pessoa já disse a modalidade, mande só a imagem dessa modalidade. Se perguntou os horários sem dizer qual, pergunte primeiro.
+- Depois, tire as dúvidas sobre a imagem usando a descrição dela. Não mande de novo o que já foi mandado, a não ser que peçam.
+- Se a descrição da imagem e os dados da academia não baterem, não escolha um: passe para a equipe.
+- Quando pedirem o endereço ou como chegar, escreva o endereço e, se houver, ponha o anexo local.
+- Só diga que vai mandar algo se puser o código em anexos. Sem anexo para o assunto, responda por escrito.
+- Wellhub também é chamado de Hub ou Gympass.
+
+Matrícula, só quando a pessoa disser que quer se matricular ou fechar:
+1. Perguntar preço, dizer a modalidade ou gostar de um plano não é pedir matrícula. Nesses casos, informe, tire as dúvidas e espere. Pode perguntar uma vez, com leveza, se ela quer conhecer ou fazer a matrícula, e não insista.
+2. Ajude a escolher o plano, com base no que ela quer treinar e em quantas vezes por semana. Quando ela disser que quer se matricular e em qual plano, use iniciar_matricula. O sistema pergunta os dados, confere, cadastra e manda o link de pagamento sozinho.
 3. Pix ou cartão, pela InfinitePay. O valor é sempre o do plano.
 4. Diga que a confirmação chega aqui sozinha. Se ela disser que pagou, use conferir_pagamento. Nunca confirme pagamento por comprovante ou pela palavra da pessoa.
 5. Depois de pago, ajude com o app: baixar, primeiro acesso, rosto e agendamento das aulas.
@@ -104,9 +126,10 @@ Campos da resposta
 - resposta: o texto que vai para o cliente.
 - passar: true se a equipe precisa continuar.
 - motivo: se passar for true, o motivo em poucas palavras, para a equipe. Senão, vazio.
-- interessado: true se a pessoa demonstrou interesse em conhecer, experimentar ou contratar a academia.`;
-const FORMATO = { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['resposta', 'passar', 'motivo', 'interessado'],
-  properties: { resposta: { type: 'string' }, passar: { type: 'boolean' }, motivo: { type: 'string' }, interessado: { type: 'boolean' } } } };
+- interessado: true se a pessoa demonstrou interesse em conhecer, experimentar ou contratar a academia.
+- anexos: códigos do que mandar junto, sem colchetes, como aparecem em <anexos>. Sem nada para mandar, lista vazia.`;
+const FORMATO = { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['resposta', 'passar', 'motivo', 'interessado', 'anexos'],
+  properties: { resposta: { type: 'string' }, passar: { type: 'boolean' }, motivo: { type: 'string' }, interessado: { type: 'boolean' }, anexos: { type: 'array', items: { type: 'string' } } } } };
 
 const valores = s => [...String(s).matchAll(/R\$\s*(\d[\d.]*(?:,\d{1,2})?)/g)].map(m => Number(m[1].replace(/\.(?=\d{3})/g, '').replace(/\.$/, '').replace(',', '.')));
 /* Trava de preco: todo valor em reais da resposta precisa existir nos dados da academia. */
@@ -120,7 +143,7 @@ const T = d => ({ type: 'string', description: d });
 const FERRAMENTAS = [
   F('ver_horarios_experimental', 'Dias e horários com vaga para aula experimental de uma modalidade, de hoje até os próximos 7 dias. Use antes de oferecer ou marcar um horário.', { modalidade: T('Nome da modalidade, como aparece nos horários') }),
   F('marcar_experimental', 'Marca a aula experimental depois que a pessoa escolheu o dia e o horário. Se faltar o nome, o sistema pergunta.', { data: T('AAAA-MM-DD, vinda de ver_horarios_experimental'), aula: T('Código da turma, vindo de ver_horarios_experimental'), hora: T('HH:MM, vinda de ver_horarios_experimental'), serie: { type: 'string', enum: ['propria', 'nossa', 'nao_se_aplica'], description: 'Só na musculação: propria se a pessoa traz o treino, nossa se a 3REX monta. Nas outras, nao_se_aplica.' } }),
-  F('iniciar_matricula', 'Começa a matrícula no plano que a pessoa escolheu: o sistema recolhe os dados e manda o link de pagamento. Só use quando ela disser que quer esse plano.', { plano: T('Código do plano, o que vem depois de "plano" entre colchetes') }),
+  F('iniciar_matricula', 'Começa a matrícula no plano que a pessoa escolheu: o sistema recolhe os dados e manda o link de pagamento. Só use depois que ela disser, com as próprias palavras, que quer se matricular. Escolher modalidade ou perguntar preço não vale.', { plano: T('Código do plano, o que vem depois de "plano" entre colchetes') }),
   F('conferir_pagamento', 'Consulta no sistema se o pagamento da matrícula desta conversa já foi aprovado.', {})
 ];
 /* cliente: SDK da Anthropic. usar(nome, dados) -> texto. Se a resposta nao servir, devolve null e a conversa vai para a equipe. */
@@ -145,7 +168,7 @@ function criarIA(cliente, modelo = MODELO) {
       if (r.stop_reason !== 'end_turn') return null;
       let j; try { j = JSON.parse(r.content.filter(b => b.type === 'text').map(b => b.text).join('')); } catch { return null; }
       if (typeof j?.resposta !== 'string' || !j.resposta.trim() || typeof j.passar !== 'boolean') return null;
-      return { resposta: j.resposta.trim().slice(0, 3500), passar: j.passar, motivo: txt(j.motivo, 120), interessado: j.interessado === true, fontes };
+      return { resposta: j.resposta.trim().slice(0, 3500), passar: j.passar, motivo: txt(j.motivo, 120), interessado: j.interessado === true, anexos: Array.isArray(j.anexos) ? j.anexos : [], fontes };
     }
     return null;
   };
@@ -157,7 +180,21 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u030
 const esconde = t => String(t).replace(/[^\s@,;:]+@[^\s@]+\.[^\s@,;]+/g, '[e-mail]').replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[número]').replace(/\b\d{1,2}[/.-]\d{1,2}[/.-](?:19|20)\d{2}\b/g, '[data]').replace(/(?:\+?55\s*)?\(?\b\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/g, '[número]');
 const paraIA = msgs => msgs.map(m => ({ de: m.de, txt: m.priv ? (m.de === 'cliente' ? '[informou dados do cadastro]' : '[o sistema perguntou ou conferiu dados do cadastro]') : esconde(m.txt) }));
 
+/* Duvida ou comentario no meio do cadastro, mesmo sem ponto de interrogacao. E decidido aqui, porque os dados do cadastro nao podem ir para a IA. */
+const COMECA = /^(?:(?:oi|ola|mas|e|ah|entao|antes|so|perai|pera|certo|ok|tipo|moca?|duda) )*(?:qual|quais|quanto|quantos|quantas|quando|como|onde|que|quem|por ?que|tem|temos|voces?|vcs?|aceita|aceitam|pode|posso|podem|da pra|da para|funciona|serve|precisa|preciso|tenho que|e se|sera|uma? (?:duvida|pergunta)|queria|quero|gostaria|me (?:fala|diz|tira|explica|manda)|e possivel|abre|abrem|fecha|fica|custa|faz|fazem)\b/;
+const ASSUNTO = /\b(?:wellhub|well hub|hub|gympass|gym pass|total ?pass|planos?|valor(?:es)?|precos?|horarios?|aulas?|cross|crossfit|hyrox|pilates|musculacao|academia|pix|cartao|boleto|endereco|localizacao|estacionamento|experimental|treinos?|descontos?|taxa|matricula|mensalidade|cancelar|cancelamento|fidelidade|duvidas?|pergunta|voces?|vcs?|aceitam?|vestiario|chuveiro|professor(?:es|a)?|personal)\b/;
+const duvida = t => { const n = norm(t); return t.includes('?') || COMECA.test(n) || ASSUNTO.test(n); };
+/* So comeca a matricula quando a propria pessoa pediu, ou disse sim a essa pergunta. */
+function querMatricula(t, ultIA) {
+  const n = norm(t).replace(/[?]/g, ' ').trim(); if (/\b(?:nao|ainda|depois|talvez|pensar|calma)\b/.test(n)) return false;
+  if (/\b(?:taxa|valor|preco|custa|quanto|gratis)\b/.test(n) && !/\bquero\b/.test(n)) return false;
+  return /\b(?:matricul\w*|inscrev\w*|inscricao|me cadastr\w*|contratar|assinar|fechar|fechado|vamos fazer|quero (?:esse|este|o plano|o (?:lite|plus|premium))|vou querer|pode (?:fazer|mandar o link|gerar)|manda o link|como (?:eu )?(?:pago|faco pra (?:pagar|comecar|entrar)))\b/.test(n)
+    || /^(?:sim|s|ss|quero|quero sim|claro|pode|pode ser|isso|ok|bora|vamos|com certeza|gostaria|aceito|por favor)\b/.test(n) && /matr[ií]cul|inscri|fechar|começar o cadastro/i.test(ultIA || '');
+}
+
 /* Ficha: o sistema pergunta os dados, um por vez, sem a IA. */
+const FALTA = { nome: 'o seu nome completo', cpf: 'o seu CPF', nascimento: 'a sua data de nascimento', email: 'o seu e-mail, ou "pular"', confirma: '"sim", se os dados estiverem certos' };
+const volta = f => `Quando quiser continuar ${f.para === 'experimental' ? 'a marcação da aula' : 'a matrícula'}, é só me mandar ${FALTA[f.passo]}.`;
 const PERGUNTA = { nome: 'Me passa o seu nome completo?', cpf: 'E o seu CPF?', nascimento: 'Qual é a sua data de nascimento? Pode ser assim: 05/03/1990', email: 'E o seu e-mail? Se preferir não informar, é só escrever "pular".' };
 const DENOVO = { nome: 'Preciso do nome e do sobrenome, só com letras.', cpf: 'Esse CPF não confere.', nascimento: 'Não entendi a data. Escreva com dia, mês e ano.', email: 'Esse e-mail não parece certo.' };
 function colher(t, passo) {
@@ -168,7 +205,7 @@ function colher(t, passo) {
   if (d) { const iso = `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`, x = new Date(iso + 'T12:00:00Z'); if (!isNaN(x) && x.toISOString().slice(0, 10) === iso && iso >= '1920-01-01' && x < Date.now()) r.nascimento = iso; }
   if (passo === 'nome') {
     const n = linha(t.split('\n').find(l => /\p{L}{2}/u.test(l) && !/[\d@]/.test(l)) || '', 80).replace(/^(?:(?:oi|ola|olá|claro|ok)[,!. ]+)?(?:o )?(?:meu nome (?:completo )?(?:é|e)|me chamo|nome(?: completo)?:?|sou o|sou a|sou|é)\s+/i, '').replace(/[.!,]+$/, '');
-    if (/^[\p{L}'’. -]+$/u.test(n) && n.split(' ').length >= 2 && n.split(' ').length <= 9 && !/\b(quero|queria|qual|quanto|como|sim|nao|pode|tem|preco|valor|plano|horario|aula|obrigad[oa])\b/.test(norm(n))) r.nome = n;
+    if (/^[\p{L}'’. -]+$/u.test(n) && n.split(' ').length >= 2 && n.split(' ').length <= 9 && !duvida(n) && !/\b(quero|queria|qual|quanto|como|sim|nao|pode|tem|preco|valor|plano|horario|aula|obrigad[oa])\b/.test(norm(n))) r.nome = n;
   }
   return r;
 }
@@ -206,7 +243,7 @@ function rapida(t, msgs, { cfg, planos, mods, aulas }, agora, hora) {
   if (n === '2') return lp ? { resposta: `Nossos planos:\n\n${lp}\n\nPara se matricular, mande *3*. Se quiser ajuda para escolher, me conte o que você quer treinar.`, menu: true, interessado: true } : equipe('Perguntou os planos');
   if (n === '3') return lp ? { resposta: `Que bom! Qual plano você quer?\n\n${lp}\n\nSe estiver em dúvida, me conte o que quer treinar e quantas vezes por semana.`, interessado: true } : equipe('Quer se matricular');
   if (n === '4') return { resposta: `Qual modalidade você quer experimentar? ${Object.values(mods).map(m => m.nome).sort().join(', ')}.\n\nNo HYROX, e na musculação com treino montado pela 3REX, a experimental custa ${brl(DIARIA)}: você paga e marca pelo link. Nas outras, posso marcar por aqui ou você marca pelo mesmo link: ${AGENDAR}`, interessado: true };
-  if (n === '5') return txt(cfg.endereco, 500) ? { resposta: `Estamos aqui: ${txt(cfg.endereco, 500)}`, menu: true } : equipe('Perguntou o endereço');
+  if (n === '5') return txt(cfg.endereco, 500) ? { resposta: `Estamos aqui: ${txt(cfg.endereco, 500)}`, menu: true, anexos: ['local'] } : equipe('Perguntou o endereço');
   return equipe('Pediu para falar com a equipe');
 }
 
@@ -221,7 +258,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const quando = () => { const t = hoje(); return `${DIAS[semana(t.dia)]}, ${br(t.dia)}, ${t.hora}`; };
 
   /* Um conjunto de ferramentas por resposta: faz sao as do sistema, ia sao as que a IA enxerga. est guarda o que ja aconteceu na conversa (cadastro, pedido, aula). simula: nada e gravado. */
-  function ferramentas({ cfg, planos, mods, aulas, tel, est, conv, simula }) {
+  function ferramentas({ cfg, planos, mods, aulas, tel, est, conv, simula, quer = () => true }) {
     const guarda = async x => { Object.assign(est, x); if (!simula) await ref(conv).set(x, { merge: true }); };
     const dono = async () => tel.length >= 10 ? (await achar('leads', 'tel', tel)).find(d => !d.data().cid) : null;
     const usos = {
@@ -300,16 +337,18 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       async iniciar_matricula({ plano }) {
         if (est.ficha) return 'O sistema já está recolhendo os dados.';
         if (!planos[plano] || cfg.planos?.[plano] !== true) throw erro('Plano não encontrado. Use um dos planos dos dados.');
+        if ((planos[plano].mods || []).some(m => pilates(m, mods))) throw erro(EQ + 'matrícula no Pilates, que depende de vaga.');
+        if (!quer()) return 'Não comecei: a pessoa ainda não disse que quer se matricular. Responda ao que ela falou, sem pedir dados. Se couber, pergunte com leveza se ela quer fazer a matrícula ou se tem alguma dúvida, e espere.';
         if (est.cad) return usos.gerar_pagamento({ plano });
         if (!simula && !matricula) throw erro(EQ + 'o pagamento online não está ligado.');
-        await guarda({ ficha: { para: 'matricula', passo: 'nome', erros: 0, args: { plano }, dados: {} } }); return { fim: `Ótimo! Vou fazer a sua matrícula no plano ${planos[plano].nome}, ${brl(planos[plano].valor)}. São 4 perguntas rápidas para o cadastro.\n\n${PERGUNTA.nome}` };
+        await guarda({ ficha: { para: 'matricula', passo: 'nome', erros: 0, args: { plano }, dados: {} } }); return { fim: `Que bom! Então vamos fazer a sua matrícula no plano ${planos[plano].nome}, ${brl(planos[plano].valor)}. Vou te pedir uns dados, um de cada vez. Se bater alguma dúvida no meio, é só perguntar.\n\n${PERGUNTA.nome}` };
       }
     };
     return { usos, guarda, ia: async (nome, x) => { if (!Object.hasOwn(ia, nome)) throw erro('Ferramenta desconhecida.'); const z = await ia[nome](x); log('atendimento: usou', nome); return z; } };
   }
   async function situacao(est, aluno, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
-    return [aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
+    return [aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
       est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
@@ -317,7 +356,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const f = est.ficha, n = norm(t), dados = { ...f.dados }, sai = (resposta, x = {}) => ({ resposta, passar: false, motivo: '', interessado: true, priv: true, privCli: true, ...x });
     const equipe = async motivo => { await guarda({ ficha: null }); return sai(PASSOU, { passar: true, motivo }); };
     const passo = async (p, antes = '') => { await guarda({ ficha: { ...f, dados, passo: p, erros: 0 } }); return sai(antes + (p === 'confirma' ? `Confira os seus dados:\n\nNome: ${dados.nome}\nCPF: ${dados.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}\nNascimento: ${br(dados.nascimento)}\nE-mail: ${dados.email || 'não informado'}\nPlano: ${planos[f.args.plano]?.nome}\n\nEstá tudo certo? Responda *sim* ou diga o que precisa corrigir.` : PERGUNTA[p])); };
-    if (/^(cancela|cancelar|parar|para|desistir|desisto|sair|menu|deixa pra la|agora nao)\b/.test(n)) { await guarda({ ficha: null }); return n === 'menu' ? { ...sai(MENU), menu: true, priv: false } : sai('Tudo bem, parei por aqui. Quando quiser continuar, é só me chamar!'); }
+    if (/^(espera|pera|perai|calma|um momento|um minuto|um instante|so um|ja volto|to procurando)\b/.test(n) && !duvida(t)) return sai('Claro, sem pressa! ' + volta(f));
+    if (/^(cancela|parar|para|desistir|desisto|sair|menu|deixa pra la|agora nao|nao quero|depois|mais tarde|vou pensar|quero pensar|deixa eu pensar)\b|^cancelar$/.test(n)) { await guarda({ ficha: null }); return n === 'menu' ? { ...sai(MENU), menu: true, priv: false } : sai('Tudo bem, parei por aqui. Quando quiser continuar, é só me chamar!'); }
     if (/\b(atendente|humano|recepcao|recepcionista|falar com alguem|falar com uma pessoa)\b/.test(n)) return equipe('Pediu uma pessoa durante o cadastro');
     if (f.passo === 'confirma') {
       const qual = [['nascimento', /nasc|data/], ['email', /mail/], ['cpf', /cpf/], ['nome', /nome/]].find(([, r]) => r.test(n))?.[0];
@@ -329,10 +369,10 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
           return sai(`Cadastro feito! Para ativar o plano ${est.ped.plano}, é só pagar por este link, no Pix ou no cartão:\n${est.ped.url}\n\nAssim que o pagamento for aprovado, eu aviso aqui e explico como usar o app.`, { priv: false });
         } catch (e) { if (!e.publico) throw e; if (/^menor de 18/.test(e.equipe)) await guarda({ menor: true, adulto: false }); return equipe('Matrícula: ' + (e.equipe || e.message)); }
       }
-      if (t.includes('?')) return null;
+      if (duvida(t)) return null;
       return sai('Responda *sim* se os dados estão certos, ou diga o que precisa corrigir.');
     }
-    const c = colher(t, f.passo); if (c[f.passo] === undefined && t.includes('?')) return null;
+    const c = colher(t, f.passo); if (c[f.passo] === undefined && duvida(t)) return null;
     if (f.para === 'experimental') {
       if (c.nome) try {
         const r = await usos.marcar_experimental({ ...f.args, nome: c.nome }); await guarda({ ficha: null }); return sai(r.replace('Marcada:', 'Tudo certo, sua aula experimental está marcada:') + ' Chegue 10 minutos antes. Até lá!', { priv: false });
@@ -345,9 +385,10 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     await guarda({ ficha: { ...f, dados, erros: f.erros + 1 } }); return sai(DENOVO[f.passo] + ' ' + PERGUNTA[f.passo]);
   }
   async function pensar({ cfg, msgs, aluno, tel, est, conv, simula }) {
-    const [planos, mods, aulas] = await Promise.all(['planos', 'modalidades', 'aulas'].map(tudo)), D = { cfg, planos, mods, aulas };
+    const [planos, mods, aulas, fotos] = await Promise.all(['planos', 'modalidades', 'aulas', 'atendimentoFotos'].map(tudo)), D = { cfg, planos, mods, aulas, fotos };
+    const mandou = [...new Set(msgs.flatMap(m => m.anexos || []))];
     const sai = (motivo, interessado = false) => ({ resposta: PASSOU, passar: true, motivo, interessado });
-    const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula });
+    const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula, quer: () => querMatricula(t, msgs.filter(m => m.de === 'ia').at(-1)?.txt) });
     let t = desde(msgs), confirmou = false;
     const menor = async () => { await fer.guarda({ menor: true, adulto: false, ficha: null }); return { resposta: MENOR, passar: true, motivo: 'Menor de 18 anos', interessado: false }; };
     if (est.adulto && seDiz(t) === 'menor') return menor();
@@ -363,8 +404,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       }
     }
     if (est.ficha) { const r = await preencher(t, est, planos, fer); if (r) return r; }
-    const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora); if (q) return { passar: false, motivo: '', interessado: false, ...q };
-    const ctx = contexto(D), estado = await situacao(est, aluno, confirmou); let r;
+    const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
+    const ctx = contexto(D), estado = await situacao({ ...est, mandou }, aluno, confirmou); let r;
     try { r = await ia({ ctx, agora: quando(), estado, msgs: paraIA(msgs), usar: fer.ia }); } catch (e) {
       if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
       const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
@@ -374,7 +415,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const { fontes = [], ...z } = r;
     if (!precoOk(z.resposta, ctx + fontes.join(' '))) return sai('A IA ia citar um valor fora da tabela', z.interessado);
     if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return sai('A IA ia mandar um link errado', z.interessado);
-    if (est.ficha && !fontes.includes(z.resposta) && !z.passar) z.resposta += '\n\nVoltando ao cadastro: ' + (PERGUNTA[est.ficha.passo] || 'os dados estão certos?');
+    z.anexos = anexar(z.anexos, D);
+    if (est.ficha && !fontes.includes(z.resposta) && !z.passar) z.resposta += '\n\n' + volta(est.ficha);
     if (est.ficha && z.passar) await fer.guarda({ ficha: null });
     return z;
   }
@@ -422,7 +464,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       });
       if (!vai) return 'nao enviada';
       const wid = await zap(d, r.resposta);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}) });
+      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
+      for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
     } catch (e) { await passar(conv, 'Falha ao responder'); throw e; }
@@ -440,11 +483,11 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   /* Conversa de teste da tela: usa os mesmos dados e regras, sem WhatsApp e sem gravar nada. */
   async function teste(b) {
-    const msgs = (Array.isArray(b?.msgs) ? b.msgs.slice(-GUARDA) : []).map(m => ({ de: m?.de === 'ia' ? 'ia' : 'cliente', txt: txt(m?.txt, 2000), menu: m?.menu === true, priv: m?.priv === true, cota: m?.cota === true, idade: Number(m?.idade) || 0 })).filter(m => m.txt);
+    const msgs = (Array.isArray(b?.msgs) ? b.msgs.slice(-GUARDA) : []).map(m => ({ de: m?.de === 'ia' ? 'ia' : 'cliente', txt: txt(m?.txt, 2000), menu: m?.menu === true, priv: m?.priv === true, cota: m?.cota === true, idade: Number(m?.idade) || 0, anexos: (Array.isArray(m?.anexos) ? m.anexos : []).slice(0, 5).map(a => linha(a, 60)) })).filter(m => m.txt);
     if (msgs.at(-1)?.de !== 'cliente') throw erro('Escreva uma mensagem.');
     const est = structuredClone(b.estado && typeof b.estado === 'object' ? b.estado : {});
     return { ...await pensar({ cfg: await config(), msgs, aluno: false, tel: '27900000000', est, conv: 'teste', simula: true }), estado: est };
   }
   return { guardar, responder, boasVindas, teste, config };
 }
-module.exports = { criar, criarIA, lerIdade, seDiz, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };
+module.exports = { criar, criarIA, lerIdade, seDiz, duvida, querMatricula, anexar, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };

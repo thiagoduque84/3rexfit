@@ -37,7 +37,14 @@ function criarGemini({ chave, modelo = '', busca = fetch, agora = Date.now, log 
     }
     throw Object.assign(new Error('gemini: ' + (ult || 'sem modelo')), cota ? { cota: true, publico: true, message: 'O limite grátis da IA acabou por enquanto. Tente mais tarde.' } : {});
   }
-  return async ({ ctx, agora: hoje, estado, msgs, usar }) => {
+  /* Le uma imagem de divulgacao da academia, para a IA poder tirar duvidas sobre ela. Quem confere e a equipe, na tela. */
+  const LER = 'Esta é uma imagem de divulgação de uma academia. Na primeira linha, escreva só um título curto, de até 5 palavras. Nas linhas seguintes, escreva em português tudo o que ela informa: planos, valores, dias, horários e regras, uma informação por linha. Copie os números exatamente. Se algo puder ser entendido de dois jeitos, escreva igual está na imagem. Não inclua telefone nem rede social. Sem Markdown e sem comentários.';
+  async function ler(mime, base64) {
+    const r = await gera({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data: base64 } }, { text: LER }] }], generationConfig: { maxOutputTokens: 6000 } }, '');
+    const l = (r.j.candidates?.[0]?.content?.parts || []).map(p => p.thought ? '' : p.text || '').join('').split('\n').map(x => x.replace(/^[#*\s-]+|\*+/g, '').trim()).filter(Boolean);
+    return l.length > 1 ? { nome: l[0].replace(/^t[ií]tulo:\s*/i, '').slice(0, 60), texto: l.slice(1).join('\n').slice(0, 2500) } : null;
+  }
+  return Object.assign(async ({ ctx, agora: hoje, estado, msgs, usar }) => {
     const contents = [], fontes = []; let m = '';
     for (const x of msgs) { const role = x.de === 'cliente' ? 'user' : 'model'; if (!contents.length && role === 'model') continue; if (contents.at(-1)?.role === role) contents.at(-1).parts.push({ text: x.txt }); else contents.push({ role, parts: [{ text: x.txt }] }); }
     for (let i = 0; i < PASSOS; i++) {
@@ -46,7 +53,7 @@ function criarGemini({ chave, modelo = '', busca = fetch, agora = Date.now, log 
       if (!ch.length) return null;
       if (!uso.length) {
         const j = ch[0].args || {}; if (typeof j.resposta !== 'string' || !j.resposta.trim() || typeof j.passar !== 'boolean') return null;
-        return { resposta: j.resposta.trim().slice(0, 3500), passar: j.passar, motivo: txt(j.motivo, 120), interessado: j.interessado === true, fontes };
+        return { resposta: j.resposta.trim().slice(0, 3500), passar: j.passar, motivo: txt(j.motivo, 120), interessado: j.interessado === true, anexos: Array.isArray(j.anexos) ? j.anexos : [], fontes };
       }
       const res = [];
       for (const f of ch) {
@@ -57,6 +64,6 @@ function criarGemini({ chave, modelo = '', busca = fetch, agora = Date.now, log 
       contents.push({ role: 'model', parts: c.parts }, { role: 'user', parts: res });
     }
     return null;
-  };
+  }, { ler });
 }
 module.exports = { criarGemini, ordena, viraDia };

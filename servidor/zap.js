@@ -56,31 +56,40 @@ function criarLinha({ b, pasta, ao, dorme = ms => new Promise(f => setTimeout(f,
     visto: async chaves => { if (chaves.length) await viva().readMessages(chaves); },
     digitando: (chat, sim) => viva().sendPresenceUpdate(sim ? 'composing' : 'paused', chat),
     /* a recusa do WhatsApp chega logo depois do envio, em separado */
-    async enviar(chat, text, id) {
+    async enviar(chat, conteudo, id) {
       const x = viva(); let volta; const nao = new Promise(f => { volta = f; }); esperando.set(id, volta);
-      try { await x.sendMessage(chat, { text, linkPreview: null }, { messageId: id }); const cod = await Promise.race([nao, dorme(4000)]); if (cod) throw Object.assign(new Error('whatsapp recusou: ' + cod), { cod }); } finally { esperando.delete(id); }
+      try { await x.sendMessage(chat, typeof conteudo === 'string' ? { text: conteudo, linkPreview: null } : conteudo, { messageId: id }); const cod = await Promise.race([nao, dorme(4000)]); if (cod) throw Object.assign(new Error('whatsapp recusou: ' + cod), { cod }); } finally { esperando.delete(id); }
     }
   };
 }
 
 /* Envio com ritmo de gente: um de cada vez, com "digitando" pelo tamanho do texto e pausa entre um e outro. Se o WhatsApp restringir o numero (463 ou 475), para tudo por 12 horas. */
-function criarEnvio({ linha, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, agora = Date.now }) {
+/* conteudo(anexo): transforma a imagem ou a localizacao no formato do WhatsApp */
+function criarEnvio({ linha, conteudo, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, agora = Date.now }) {
   const meus = new Set(), lidas = new Map(); let fila = Promise.resolve(), parado = 0;
-  const um = async (chat, texto) => {
+  const um = async (chat, texto, anexo) => {
     if (agora() < parado) throw new Error('whatsapp restringiu o numero: envio parado');
     const id = '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase(); meus.add(id); if (meus.size > 500) meus.delete(meus.values().next().value);
-    const l = lidas.get(chat) || []; lidas.delete(chat); await linha.visto(l).catch(() => {}); await linha.digitando(chat, true).catch(() => {});
-    await espera(Math.min(15000, 2000 + texto.length * 35) + acaso() * 3000); await linha.digitando(chat, false).catch(() => {});
-    try { await linha.enviar(chat, texto, id); } catch (e) { if (['463', '475'].includes(e.cod)) parado = agora() + RESTRITO; throw e; }
+    const l = lidas.get(chat) || []; lidas.delete(chat); await linha.visto(l).catch(() => {}); const manda = anexo ? await conteudo(anexo) : texto;
+    if (!anexo) await linha.digitando(chat, true).catch(() => {});
+    await espera(anexo ? 1000 + acaso() * 1500 : Math.min(15000, 2000 + texto.length * 35) + acaso() * 3000); if (!anexo) await linha.digitando(chat, false).catch(() => {});
+    try { await linha.enviar(chat, manda, id); } catch (e) { if (['463', '475'].includes(e.cod)) parado = agora() + RESTRITO; throw e; }
     await espera(2000 + acaso() * 3000); return id;
   };
   return { meu: id => meus.has(id), parado: () => agora() < parado, parar: ate => { parado = Math.max(parado, ate || agora() + RESTRITO); },
     chegou: (chat, chave) => lidas.set(chat, [...(lidas.get(chat) || []), chave].slice(-20)),
-    zap: (d, texto) => { const r = fila.then(() => um(d.chat, texto)); fila = r.catch(() => {}); return r; } };
+    zap: (d, texto, anexo) => { const r = fila.then(() => um(d.chat, texto, anexo)); fila = r.catch(() => {}); return r; } };
 }
 
-/* dep: { db, at, linha, envio, agora(), log } */
-function criar({ db, at, linha, envio, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
+/* Imagem que a equipe cadastrou na tela, ou a localizacao da academia. */
+const criarConteudo = db => async a => {
+  if (a.tipo === 'local') return a.link ? a.link : { location: { degreesLatitude: a.lat, degreesLongitude: a.lng, name: '3REX Training Club', address: a.endereco || '' } };
+  const d = (await db.doc('atendimentoImagens/' + a.id).get()).data(), m = /^data:(image\/jpeg);base64,(.+)$/.exec(d?.img || ''); if (!m) throw new Error('imagem nao encontrada: ' + a.id);
+  return { image: Buffer.from(m[2], 'base64'), mimetype: m[1], ...(d.w && d.h ? { width: d.w, height: d.h } : {}), ...(d.mini ? { jpegThumbnail: d.mini } : {}) };
+};
+
+/* dep: { db, at, linha, envio, ler(mime, base64), agora(), log } */
+function criar({ db, at, linha, envio, ler = null, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
   const est = db.doc('atendimento/estado'); let ultPedido = '';
   const RESTR = 'O WhatsApp restringiu o número. As respostas estão paradas.';
   const mudou = (st, { qr = '', erro = '' } = {}) => est.set({ st, qr, erro: erro || (envio.parado() ? RESTR : ''), em: agora(), ...(['qr', 'ligando'].includes(st) ? {} : { codigo: '' }) }, { merge: true });
@@ -119,9 +128,18 @@ function criar({ db, at, linha, envio, agora = Date.now, espera = ms => new Prom
     const t0 = agora(); // de 5 a 10 segundos, contando o tempo da IA: na tela, o mesmo ritmo do WhatsApp
     try { const r = await at.teste(x); await espera(Math.max(0, 5000 + acaso() * 5000 - (agora() - t0))); await ref.set({ r }, { merge: true }); } catch (e) { log('teste:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ erro: e.publico ? e.message : 'A IA não respondeu agora. Tente de novo.' }, { merge: true }); }
   }
-  return { mudou, bater, pedido, mensagem, chega, retomar, testar };
+  /* Imagem nova na tela: a IA escreve o que ela mostra, e a equipe confere. */
+  const lendo = new Set();
+  async function lerFoto(id, x) {
+    if (x?.ler !== true || lendo.has(id)) return; lendo.add(id); const ref = db.doc('atendimentoFotos/' + id), falha = 'Não consegui ler esta imagem. Escreva abaixo o que ela mostra.';
+    try {
+      const m = /^data:(image\/jpeg);base64,(.+)$/.exec((await db.doc('atendimentoImagens/' + id).get()).data()?.img || ''), r = m && ler ? await ler(m[1], m[2]) : null;
+      if ((await ref.get()).data()?.ler === true) await ref.set(r ? { ler: false, erro: '', texto: r.texto, nome: x.nome || r.nome } : { ler: false, erro: falha }, { merge: true });
+    } catch (e) { log('imagem:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ ler: false, erro: falha }, { merge: true }); } finally { lendo.delete(id); }
+  }
+  return { mudou, bater, pedido, mensagem, chega, retomar, testar, lerFoto };
 }
-module.exports = { criar, criarLinha, criarEnvio, chatDe, textoDe };
+module.exports = { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe };
 
 /* Diario em arquivo, com no maximo 2 MB, sem o conteudo das conversas. */
 function diario(arq) {
@@ -137,11 +155,13 @@ async function principal() {
   const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), b = await import('@whiskeysockets/baileys');
   initializeApp({ projectId: 'rex-fit-10f0d' }); const db = getFirestore(), pg = require('./pagamento'), atd = require('./atendimento');
   const matricula = INFINITE_TAG ? require('./matricula').criar({ db, api: pg.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' }) : null;
-  let z; const linha = criarLinha({ b, pasta: ZAP_PASTA, ao: { muda: (...a) => z.mudou(...a), chega: m => z.chega(m), restrito: ate => { envio.parar(ate); return z.bater(); } } }), envio = criarEnvio({ linha });
-  const at = atd.criar({ db, matricula, zap: envio.zap, ia: GEMINI_API_KEY ? require('./gemini').criarGemini({ chave: GEMINI_API_KEY, modelo: IA_MODELO }) : atd.criarIA(new (require('@anthropic-ai/sdk'))({ timeout: 60000, maxRetries: 2 }), IA_MODELO || undefined) }); z = criar({ db, at, linha, envio });
+  let z; const linha = criarLinha({ b, pasta: ZAP_PASTA, ao: { muda: (...a) => z.mudou(...a), chega: m => z.chega(m), restrito: ate => { envio.parar(ate); return z.bater(); } } }), envio = criarEnvio({ linha, conteudo: criarConteudo(db) });
+  const ia = GEMINI_API_KEY ? require('./gemini').criarGemini({ chave: GEMINI_API_KEY, modelo: IA_MODELO }) : atd.criarIA(new (require('@anthropic-ai/sdk'))({ timeout: 60000, maxRetries: 2 }), IA_MODELO || undefined);
+  const at = atd.criar({ db, matricula, zap: envio.zap, ia }); z = criar({ db, at, linha, envio, ler: ia.ler });
   await z.mudou('desconectado'); console.log('atendimento no ar');
   db.doc('atendimento/pedido').onSnapshot(s => { if (s.exists) z.pedido(s.data(), s.updateTime.toMillis()); }, cai);
   db.collection('atendimentoTeste').onSnapshot(q => q.docChanges().forEach(c => { if (c.type === 'added') z.testar(c.doc.ref, c.doc.data(), c.doc.createTime.toMillis()); }), cai);
+  db.collection('atendimentoFotos').onSnapshot(q => q.docChanges().forEach(c => { if (c.type !== 'removed') z.lerFoto(c.doc.id, c.doc.data()); }), cai);
   setInterval(() => z.bater().catch(e => console.error('estado:', e.message)), 60000);
   if (linha.temSessao()) await linha.abre().catch(cai);
   // quem pagou ou escreveu enquanto o computador estava desligado: so depois que o WhatsApp voltar

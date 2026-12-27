@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http');
-const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, colher, esconde } = require('./atendimento');
+const { criar, criarIA, contexto, precoOk, linkOk, cpfOk, telBR, lerIdade, seDiz, colher, esconde, duvida, querMatricula } = require('./atendimento');
 function banco(ini) {
   const D = structuredClone(ini); const mg = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? mg(a[k] || {}, b[k]) : b[k]; return a; };
   const semU = o => { if (o && typeof o === 'object') for (const k in o) { assert.notStrictEqual(o[k], undefined, 'campo vazio: ' + k); semU(o[k]); } }, snap = p => ({ id: p.split('/').pop(), exists: !!D[p], data: () => D[p] && structuredClone(D[p]) });
@@ -17,7 +17,7 @@ const T = '5527999990000', OK = { resposta: 'Oi! O Cross 3x custa R$ 1.189,90.',
 function monta({ r = OK, falhaZap = false, extra = {}, usa = null, adulto = true } = {}) {
   const x = { t: Date.parse('2026-12-25T14:00:00-03:00'), env: [], ia: [] }, db = banco({ ...ini, ...extra });
   x.at = criar({ db, matricula: x.mt = { pg: 'aguardando', cobrar: async p => (x.cob = p, { id: 'mt1', url: 'https://checkout.infinitepay.io/abc', valor: 1189.9 }), estado: async () => ({ st: x.mt.pg }) }, agora: () => new Date(x.t), espera: async () => {}, log() {}, ia: async a => { x.ia.push(a); await x.durante?.(); return usa ? usa(a.usar, a) : r; },
-    zap: async (d, t) => { if (falhaZap) throw new Error('fora'); x.env.push([d.chat, t]); return 'w' + x.env.length; } });
+    zap: async (d, t, a) => { if (a) { if (x.anxFalha) throw new Error('fora'); (x.anx ||= []).push(a); return 'a'; } if (falhaZap) throw new Error('fora'); x.env.push([d.chat, t]); return 'w' + x.env.length; } });
   if (adulto) db.D['conversas/' + T] = { adulto: true, msgs: [] };
   return Object.assign(x, { db, conv: () => db.D['conversas/' + T] });
 }
@@ -78,7 +78,7 @@ const CPF = '52998224725', DADOS = { nome: 'joana  lima', cpf: '529.982.247-25',
 /* roda as ferramentas pela conversa, como a IA faria; devolve o que cada uma respondeu */
 async function conversa(x, id, ...usos) {
   const out = []; x.usa = async usar => { for (const [n, d] of usos) out.push(await usar(n, d || {}).then(z => z.fim ? 'FICHA ' + z.fim : z).catch(e => { if (!e.publico) throw e; return 'ERRO ' + e.message; })); return { ...OK, resposta: 'Certo! ' + (out.join(' ').match(/https:\/\/checkout\S+/)?.[0] || ''), fontes: out }; };
-  await x.at.guardar(msg(id, 'meu cpf é ' + DADOS.cpf)); await x.at.responder(T, id); return out;
+  await x.at.guardar(msg(id, 'quero me matricular, meu cpf é ' + DADOS.cpf)); await x.at.responder(T, id); return out;
 }
 /* mensagem do cliente respondida; devolve o texto enviado */
 const diz = async (x, id, t) => { await x.at.guardar(msg(id, t)); const n = x.env.length; await x.at.responder(T, id); return x.env.length > n ? x.env.at(-1)[1] : ''; };
@@ -117,7 +117,24 @@ test('cadastro que precisa de gente vai para a equipe, sem contar dados de ningu
   const e = comUso(); await conversa(e, 'm1', ['iniciar_matricula', { plano: 'p1' }]); for (const i of [2, 3]) await diz(e, 'm' + i, 'xx'); assert.match(await diz(e, 'm4', '?!'), /Certo/); await diz(e, 'm5', '...'); assert.equal(e.conv().st, 'equipe');
 });
 test('ficha: pergunta no meio vai para a IA e o cadastro continua; desistir para', async () => {
-  const x = comUso(); await conversa(x, 'm1', ['iniciar_matricula', { plano: 'p1' }]); x.usa = async () => ({ ...OK, resposta: 'Abre cedo.' }); assert.match(await diz(x, 'm2', 'que horas abre?'), /Abre cedo\.\n\nVoltando ao cadastro: Me passa o seu nome/); assert.match(await diz(x, 'm3', 'Joana Lima'), /CPF/); assert.match(await diz(x, 'm4', 'cancelar'), /parei/); assert.equal(x.conv().ficha, null);
+  const x = comUso(); await conversa(x, 'm1', ['iniciar_matricula', { plano: 'p1' }]); x.usa = async () => ({ ...OK, resposta: 'Abre cedo.' }); assert.match(await diz(x, 'm2', 'que horas abre?'), /Abre cedo\.\n\nQuando quiser continuar a matrícula, é só me mandar o seu nome completo/); assert.match(await diz(x, 'm3', 'Joana Lima'), /CPF/); assert.match(await diz(x, 'm4', 'cancelar'), /parei/); assert.equal(x.conv().ficha, null);
+});
+test('calma: escolher modalidade nao comeca matricula; so quando a pessoa pede', async () => {
+  for (const [t, i, r] of [['musculação', 'Qual modalidade?', false], ['quero musculação', '', false], ['gostei do plus', '', false], ['qual o valor da matrícula?', '', false], ['ainda não quero fechar', '', false], ['sim', 'Quer conhecer?', false], ['sim', 'Quer fazer a matrícula?', true], ['quero me matricular', '', true], ['quero o plus', '', true]]) assert.equal(querMatricula(t, i), r, t);
+  const x = comUso(); let z; x.usa = async usar => { z = await usar('iniciar_matricula', { plano: 'p1' }); return { ...OK, resposta: 'O Cross é bem legal!' }; }; assert.match(await diz(x, 'm1', 'musculação'), /legal/); assert.match(z, /^Não comecei/); assert(!x.conv().ficha);
+  x.db.D['planos/p1'].mods = ['pilates']; x.db.D['modalidades/pilates'] = { nome: 'Pilates' }; assert.match((await conversa(x, 'm2', ['iniciar_matricula', { plano: 'p1' }]))[0], /ERRO.*equipe.*Pilates/);
+});
+test('duvida no meio do cadastro nao vira nome, mesmo sem interrogacao', async () => {
+  for (const t of ['aceita o hub', 'vocês aceitam wellhub', 'tem estacionamento', 'mas antes queria saber do pilates']) { assert(duvida(t), t); assert.deepEqual(colher(t, 'nome'), {}, t); } for (const t of ['Joana Lima', 'Teresa Costa Pinto', 'meu nome é Ana Souza']) assert(!duvida(t), t);
+  const x = comUso(); await conversa(x, 'm1', ['iniciar_matricula', { plano: 'p1' }]); const n = x.ia.length; x.usa = async () => ({ ...OK, resposta: 'Aceitamos sim!' }); assert.match(await diz(x, 'm2', 'aceita o hub'), /Aceitamos sim!\n\nQuando quiser continuar a matrícula/); assert.equal(x.ia.length, n + 1); assert.equal(x.conv().ficha.passo, 'nome');
+  assert.match(await diz(x, 'm3', 'pera aí'), /sem pressa/); assert.match(await diz(x, 'm4', 'Joana Lima'), /CPF/); assert.match(await diz(x, 'm5', 'e pode pagar no pix'), /Aceitamos/); assert.equal(x.conv().ficha.passo, 'cpf'); assert.match(await diz(x, 'm6', 'vou pensar'), /parei/); assert.equal(x.conv().ficha, null);
+});
+test('anexos: imagem e localizacao saem depois do texto; codigo inventado e ignorado; falha chama a equipe', async () => {
+  const extra = { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua B, 2', ponto: '-20.15, -40.18' }, 'atendimentoFotos/f1': { nome: 'Planos', texto: 'Lite: R$ 120/mês', ord: 1 } }, x = monta({ extra, r: { ...OK, resposta: 'Claro! Vou te mandar a tabela. O Lite é R$ 120.', anexos: ['[anexo f1]', 'f9', 'local', 'f1'] } });
+  await diz(x, 'm1', 'quais os planos?'); assert.deepEqual(x.anx, [{ tipo: 'foto', id: 'f1', nome: 'Planos' }, { tipo: 'local', nome: 'Localização', lat: -20.15, lng: -40.18, endereco: 'Rua B, 2' }]); assert.match(x.ia[0].ctx, /\[anexo f1\] imagem "Planos"[^]*R\$ 120[^]*\[anexo local\]/); assert.match(x.ia[0].ctx, /<pilates>/);
+  assert.deepEqual(x.conv().msgs.at(-1).anexos, ['Planos', 'Localização']); await diz(x, 'm2', 'e o plus?'); assert.match(x.ia[1].estado, /já mandados nesta conversa: Planos, Localização/);
+  const y = monta({ extra: { 'atendimento/config': { ...extra['atendimento/config'], ponto: '', mapa: 'https://maps.app.goo.gl/abc' } }, r: { ...OK, anexos: ['local'] } }); y.anxFalha = true; await diz(y, 'm1', 'endereço'); assert.equal(y.conv().st, 'equipe'); assert.match(y.conv().motivo, /mandar: Localização/);
+  const s = monta({ extra }), t = await s.at.teste({ msgs: [{ de: 'cliente', txt: 'menu' }], estado: { adulto: true } }); assert.deepEqual((await s.at.teste({ msgs: [{ de: 'cliente', txt: 'menu' }, { de: 'ia', txt: t.resposta, menu: true }, { de: 'cliente', txt: '5' }], estado: { adulto: true } })).anexos.map(a => a.tipo), ['local']);
 });
 test('colhe dados soltos e esconde dados pessoais da IA', () => {
   assert.deepEqual(colher('me chamo Ana Souza', 'nome'), { nome: 'Ana Souza' }); assert.deepEqual(colher('quero saber o preço', 'nome'), {}); assert.deepEqual(colher('31/02/1990', 'nascimento'), {}); assert.deepEqual(colher('05031990', 'nascimento'), { nascimento: '1990-03-05' }); assert.deepEqual(colher('não tenho', 'email'), { email: '' });
@@ -153,7 +170,7 @@ test('idade pelo cadastro: aluno maior nao e perguntado; menor vai direto para a
 test('teste da tela nao grava nada e guarda o andamento', async () => {
   const x = comUso(), antes = JSON.stringify(x.db.D); let out;
   x.usa = async u => { const t = await u('iniciar_matricula', { plano: 'p1' }); return { ...OK, resposta: t.fim, fontes: [t.fim] }; }; let r, estado = { adulto: true }; const msgs = [];
-  for (const t of ['quero', 'Joana Lima', CPF, '05/03/1990', 'pular', 'sim']) { msgs.push({ de: 'cliente', txt: t }); r = await x.at.teste({ msgs, estado }); estado = r.estado; msgs.push({ de: 'ia', txt: r.resposta, menu: r.menu, priv: r.priv }); }
+  for (const t of ['quero me matricular', 'Joana Lima', CPF, '05/03/1990', 'pular', 'sim']) { msgs.push({ de: 'cliente', txt: t }); r = await x.at.teste({ msgs, estado }); estado = r.estado; msgs.push({ de: 'ia', txt: r.resposta, menu: r.menu, priv: r.priv }); }
   assert.match(r.resposta, /link-de-teste/); assert.equal(estado.ficha, null); assert.equal(JSON.stringify(x.db.D), antes); assert.equal(x.env.length, 0); assert.equal(estado.cad.nome, 'Joana Lima'); assert.equal(r.fontes, undefined); await assert.rejects(x.at.teste({ msgs: [] }), /Escreva/);
 });
 test('pedido real do SDK a um servidor de mentira', async t => {
@@ -162,7 +179,7 @@ test('pedido real do SDK a um servidor de mentira', async t => {
   const s = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => { ped = { url: q.url, beta: q.headers['anthropic-beta'], ...JSON.parse(b) }; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: fila[0] ? 'tool_use' : fim, content: [{ type: 'thinking', thinking: '', signature: 'x' }, fila.shift() || { type: 'text', text: texto }], usage: { input_tokens: 1, output_tokens: 1 } })); }); });
   await new Promise(f => s.listen(0, f)); t.after(() => s.close());
   const usos = [], ia = criarIA(new Anthropic({ apiKey: 'teste', baseURL: 'http://127.0.0.1:' + s.address().port, maxRetries: 0 })), a = { ctx: 'CTX', agora: 'sexta', estado: 'novo', usar: async (n, d) => { usos.push([n, d]); if (n === 'iniciar_matricula') throw Object.assign(new Error('CPF inválido'), { publico: true }); return 'ok'; }, msgs: [{ de: 'ia', txt: 'solta' }, { de: 'cliente', txt: 'oi' }, { de: 'equipe', txt: 'olá' }, { de: 'cliente', txt: 'preço?' }] };
-  assert.deepEqual(await ia(a), { ...OK, fontes: [] }); assert.equal(ped.tools.length, 4); assert(ped.tools.every(x => x.strict)); assert.deepEqual(ped.messages.map(m => m.role), ['user', 'assistant', 'user']); assert.match(ped.beta, /server-side-fallback/); assert.equal(ped.output_config.format.type, 'json_schema'); assert.match(ped.system[0].text, /CTX$/);
+  assert.deepEqual(await ia(a), { ...OK, anexos: [], fontes: [] }); assert.equal(ped.tools.length, 4); assert(ped.tools.every(x => x.strict)); assert.deepEqual(ped.messages.map(m => m.role), ['user', 'assistant', 'user']); assert.match(ped.beta, /server-side-fallback/); assert.equal(ped.output_config.format.type, 'json_schema'); assert.match(ped.system[0].text, /CTX$/);
   fim = 'refusal'; assert.equal(await ia(a), null); fim = 'end_turn'; texto = '{"resposta":'; assert.equal(await ia(a), null);
   fila = [{ type: 'tool_use', id: 't1', name: 'iniciar_matricula', input: { plano: '1' } }, { type: 'tool_use', id: 't2', name: 'conferir_pagamento', input: {} }]; texto = JSON.stringify(OK);
   assert.deepEqual((await ia(a)).fontes, ['CPF inválido', 'ok']); assert.deepEqual(usos.map(u => u[0]), ['iniciar_matricula', 'conferir_pagamento']); assert.equal(ped.messages.at(-3).content[0].is_error, true); assert.equal(ped.messages.at(-1).content[0].tool_use_id, 't2'); assert.equal(ped.messages.at(-2).content[0].type, 'thinking');
