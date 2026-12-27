@@ -36,7 +36,28 @@ function formato(a) {
   return `tipo=${String(a?.type).slice(0, 40)} link=${link} campos=${campos(a)}${outros.length ? ' links=' + outros.slice(0, 4).join(' ; ') : ''}`;
 }
 
-/* dep: { validar(link) -> {status, texto}, banco: { jaTratado(id), acharCliente(cpf), gravar(fn) } } */
+/* Confirma o check-in no link da TotalPass. Se a rede falhar, tenta de novo: o check-in vale so 90 minutos.
+   incerto = uma tentativa anterior ficou sem resposta e pode ter valido la. */
+const fora = st => st === 0 || st === 429 || st >= 500;
+function criarValidador({ fetch: f = fetch, dormir = ms => new Promise(k => setTimeout(k, ms)), esperas = [1000, 3000] } = {}) {
+  const uma = async link => {
+    try {
+      for (let u = link, n = 0; ; n++) {
+        const r = await f(u, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10000) });
+        const vai = r.status >= 300 && r.status < 400 && r.headers.get('location');
+        if (vai && n < 3) { const x = new URL(vai, u).href; if (linkValido(x)) { u = x; continue; } } // mudou de endereco: segue so dentro da TotalPass
+        return { status: r.status, texto: (await r.text()).slice(0, 2000) };
+      }
+    } catch { return { status: 0, texto: '' }; }
+  };
+  return async link => {
+    let v = await uma(link), incerto = false;
+    for (const ms of esperas) { if (!fora(v.status)) break; incerto = incerto || v.status !== 429; await dormir(ms); v = await uma(link); }
+    return { ...v, incerto };
+  };
+}
+
+/* dep: { validar(link) -> {status, texto, incerto}, banco: { jaTratado(id), acharCliente(cpf), gravar(r), falhou(r) } } */
 async function tratarAviso(corpo, dep, quando = new Date()) {
   const a = corpo && typeof corpo === 'object' ? corpo : {};
   if (a.type !== 'CHECK_IN_CREATED') return { http: 200, r: 'ignorado' };
@@ -45,13 +66,17 @@ async function tratarAviso(corpo, dep, quando = new Date()) {
   if (await dep.banco.jaTratado(id)) return { http: 200, r: 'repetido' };
 
   const v = await dep.validar(a.endpoint);
-  if (v.status >= 500 || v.status === 0) return { http: 502, r: 'totalpass fora do ar' }; // nao grava: permite nova tentativa
-  const ok = v.status >= 200 && v.status < 300;
+  const usado = /check_in_not_available/i.test(v.texto || '');
+  const ok = (v.status >= 200 && v.status < 300) || (v.status === 422 && usado && !!v.incerto);
   const u = a.user || {}, cpf = dig(u.document_number);
   const cli = cpf.length === 11 ? await dep.banco.acharCliente(cpf) : null;
   const nome = String(cli?.nome || u.name || 'Aluno TotalPass').trim().slice(0, 80);
-  const msg = ok ? '' : /expir/i.test(v.texto || '') ? 'Check-in da TotalPass expirou. Faça outro no app.' : 'A TotalPass não liberou este check-in.';
+  if (fora(v.status)) { // avisa a recepcao, mas nao da como tratado: permite nova tentativa
+    await dep.banco.falhou({ id, dia, hora, nome, cid: cli?.id || '', msg: 'A TotalPass não respondeu. Fale com a recepção.' });
+    return { http: 502, r: 'totalpass fora do ar' };
+  }
+  const msg = ok ? '' : usado ? 'Este check-in já foi usado. Faça outro no app da TotalPass.' : /expir/i.test(v.texto || '') ? 'Check-in da TotalPass expirou. Faça outro no app.' : 'A TotalPass não liberou este check-in.';
   await dep.banco.gravar({ id, dia, hora, ok, msg, nome, cid: cli?.id || '', plano: String(a.check_in?.plan_code || '').slice(0, 60), status: v.status });
   return { http: 200, r: ok ? 'validado' : 'recusado' };
 }
-module.exports = { links, tratarAviso, formato, linkValido, chaveOk, agoraBR, idDe, dig };
+module.exports = { criarValidador, links, tratarAviso, formato, linkValido, chaveOk, agoraBR, idDe, dig };
