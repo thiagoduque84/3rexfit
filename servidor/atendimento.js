@@ -152,8 +152,10 @@ O que você pode afirmar
 Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
 
 Anexos (campo "anexos")
+- Só mande anexo quando a última mensagem da pessoa pedir aquilo. Um cumprimento, um agradecimento ou um assunto antigo da conversa não é pedido.
+- Se perguntarem por que você mandou algo, peça desculpa em uma frase curta e não mande de novo.
 - Quando pedirem planos, valores, horários, Wellhub ou TotalPass e houver imagem sobre isso, mande a imagem: escreva algo curto e natural, como "Claro! Vou te mandar a nossa tabela, só um instante", e ponha o código dela em anexos. Ela chega logo depois do texto. Não repita no texto tudo o que está na imagem.
-- Se a pessoa já disse a modalidade, mande só a imagem dessa modalidade. Se perguntou os horários sem dizer qual, pergunte primeiro.
+- Se a pessoa já disse a modalidade, mande só a imagem dessa modalidade, nunca a de outra: confira o que a descrição mostra. Se perguntou os horários dela, escreva também os dias e os horários no texto. Se perguntou os horários sem dizer qual, pergunte primeiro.
 - Depois, tire as dúvidas sobre a imagem usando a descrição dela. Não mande de novo o que já foi mandado, a não ser que peçam.
 - Se a imagem não responde tudo o que a pessoa perguntou, escreva no texto o que falta.
 - Se a descrição da imagem e os dados da academia não baterem, não escolha um: passe para a equipe.
@@ -269,6 +271,44 @@ function querMatricula(t, ultIA) {
 
 /* Falou de Pilates e ainda nao recebeu valores nem horarios: informar vem antes de chamar a equipe. */
 const soPilates = (t, msgs) => /pilates/.test(norm(t)) && !/\b(?:vagas?|agendar|marcar|experimental|experimentar|matricul\w*|atendente|equipe|alguem|pessoa|cancelar|trancar|dor|dores|lesao|hernia|cirurgia|gravida|gestante)\b/.test(norm(t)) && !msgs.some(m => m.de === 'ia' && (/pilates/i.test(m.txt) && /R\$/.test(m.txt) || (m.anexos || []).some(a => /pilates/i.test(a))));
+/* Imagem e localizacao so saem quando a ultima mensagem pediu. Sem isto, um "oi" horas depois fazia a IA repetir a localizacao do assunto antigo. */
+const VAZIA = /^(?:(?:muito|mto|obrigad[oa]|obg|brigad[oa]|valeu|vlw|tchau|ate (?:mais|logo)|por ?que|pq|ue|oxe|como assim)[ ?]*)+$/;
+const LUGAR = /\b(?:endereco|localizacao|localizacoes|local|onde|aonde|mapa|maps|gps|waze|rua|bairro|perto|longe|cheg(?:o|a|ar|amos)|ir ai|ficam?|localizad[oa]s?)\b/;
+const PEDE = /\b(?:manda|mande|mandar|envia|envie|enviar|reenvia|reenvie|mostra|passa|de novo|novamente|outra vez|imagem|imagens|foto|fotos|tabela)\b/;
+const OFERTA = /\b(?:mand|envi)\w+[^.!?]*\?/;
+function pediuAnexo(a, t, msgs, mandou) {
+  const n = norm(t), falta = /\bnao (?:me )?(?:mandou|enviou|chegou|recebi|veio|abriu|abre|apareceu)\b/.test(n), ult = msgs.filter(m => m.de === 'ia').at(-1)?.txt;
+  if (!n || OI.test(n) || VAZIA.test(n) || /\bnao (?:te |lhe )?(?:pedi|precisa|quero|manda|mande|mandar|envia|envie)\b/.test(n)) return false;
+  if (!falta && (/\b(?:mandou|enviou|mandando|enviando|repetiu)\b/.test(n) || /^(?:(?:mas|e|ue|oxe) )*(?:por ?que|pq|pra que)\b.*\b(?:localizacao|mapa|endereco|imagem|foto|tabela)\b/.test(n)) && !/\b(?:manda|mande|envia|envie)\b/.test(n)) return false; // reclamou do que recebeu
+  if (/^(?:sim|s|ss|quero|claro|pode|isso|ok|por favor|manda|aceito)\b/.test(n) && OFERTA.test(norm(ult))) return true;
+  if (a.tipo === 'local') return LUGAR.test(n) || falta || PEDE.test(n) && /localiza|endere|mapa/i.test(ult || '');
+  return !mandou.includes(a.nome) || falta || PEDE.test(n) || ASSUNTO.test(n);
+}
+/* Modalidades citadas num texto, pela primeira palavra do nome delas. */
+const citadas = (t, mods) => [...new Set(Object.values(mods).map(m => norm(m.nome).split(' ')[0]).filter(p => p.length > 3 && new RegExp('\\b' + p.replace(/[^a-z0-9]/g, '.')).test(norm(t))))];
+/* A imagem de uma modalidade so serve para quem perguntou dela: troca pela certa ou tira. Vale o que a imagem mostra; sem descricao, o nome dela. */
+function modalidadeCerta(l, t, { mods, fotos }) {
+  const q = citadas(t, mods), de = f => { const a = citadas(f.texto || '', mods); return a.length ? a : citadas(f.nome || '', mods); }, hora = f => /horario/.test(norm(f.nome + ' ' + f.texto));
+  if (!q.length) return l;
+  const r = l.flatMap(a => {
+    const f = fotos[a.id], m = f ? de(f) : []; if (m.length !== 1 || q.includes(m[0])) return [a];
+    return Object.entries(fotos).filter(([, x]) => { const y = de(x); return y.length === 1 && q.includes(y[0]) && hora(x) === hora(f); }).map(([id, x]) => ({ tipo: 'foto', id, nome: linha(x.nome, 60) || 'Imagem' }));
+  });
+  return r.filter((a, i) => r.findIndex(b => (b.id || b.tipo) === (a.id || a.tipo)) === i);
+}
+/* Horarios das aulas da semana, por modalidade. */
+function grade(aulas, nome, quer = () => true) {
+  const g = {}; for (const a of Object.values(aulas).filter(a => !a.data && quer(nome(a.mod)))) ((g[nome(a.mod)] ||= {})[(a.dias || []).map(Number).sort().map(d => DIAS[d].slice(0, 3)).join(', ')] ||= []).push(a.hora + (a.fim ? '-' + a.fim : ''));
+  return Object.entries(g).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([m, x]) => `*${m}*\n` + Object.entries(x).map(([d, h]) => `${d}: ${[...new Set(h)].sort().join(', ')}`).join('\n')).join('\n\n');
+}
+/* Perguntou o horario de uma modalidade e a resposta nao traz nenhum: o sistema escreve. */
+function faltaHorario(resposta, t, { mods, aulas }) {
+  const n = norm(t), q = citadas(t, mods); if (!q.length || !/\b(?:horarios?|que horas?|quais horas)\b/.test(n) || /\b(?:vagas?|experiment\w*|marcar|agendar|reservar|minha|meu)\b/.test(n) || /\b\d{1,2}\s*(?::\s*\d{2}|h\b)/i.test(resposta)) return '';
+  return grade(aulas, id => mods[id]?.nome || id, x => q.includes(norm(x).split(' ')[0]));
+}
+/* Texto que promete mandar algo que nao vai sair: tira so essa frase. */
+const PROMETE = /\b(?:(?:vou|ja) (?:te |lhe )?(?:mandar|enviar|mando|envio)|te (?:mando|envio)|(?:estou|to) (?:te )?(?:mandando|enviando)|segue)\b/;
+const semPromessa = s => (s.match(/[^.!?\n]+[.!?\n]*\s*/g) || []).filter(f => !PROMETE.test(norm(f))).join('').trim() || 'Como posso te ajudar?';
 /* A pessoa so perguntou: tira do fim da resposta o convite ou a oferta que ela nao pediu. Quem ja falou em conhecer, experimentar ou se matricular segue recebendo a pergunta. */
 const CONVITE = /\b(?:quer|queres|gostaria|vamos|que tal|bora|topa|posso|tem|ficou|precisa|aproveita)\b.*\b(?:conhecer|visitar|visita|experimental|experimentar|matricula|matricular|pagamento|(?:alguma|outra) duvida|algo mais|mais alguma coisa|ajudar com|ajudar em)\b/;
 function semConvite(resposta, t, msgs) {
@@ -322,13 +362,13 @@ function rapida(t, msgs, { cfg, planos, mods, aulas, dias }, agora, hora, pessoa
   if (n === 'menu') return { resposta: MENU, menu: true };
   if (QUEM.test(n)) return { resposta: `Eu sou ${souEu(cfg)}, assistente virtual da 3REX Training Club 😊` };
   if (nova && OI.test(n)) return { resposta: `${apresenta(cfg, hora, pessoa)} Como posso te ajudar?` };
+  if (ia?.em && agora - ia.em > HORA && OI.test(n)) return { resposta: `Oi${pessoa ? ', ' + pessoa : ''}! Tudo bem? Como posso te ajudar?` };
   if (!ia?.menu || !/^[1-6]$/.test(n)) return null;
   const nome = id => mods[id]?.nome || id, P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([, p]) => p).sort((a, b) => a.valor - b.valor);
   const lp = P.map(p => `• *${p.nome}*: ${brl(p.valor)} (${p.periodo || 'Mensal'})${p.mods?.length ? '\n  ' + p.mods.map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') : ''}`).join('\n');
   const equipe = motivo => ({ resposta: PASSOU, passar: true, motivo });
   if (n === '1') {
-    const g = {}; for (const a of Object.values(aulas).filter(a => !a.data)) ((g[nome(a.mod)] ||= {})[(a.dias || []).map(Number).sort().map(d => DIAS[d].slice(0, 3)).join(', ')] ||= []).push(a.hora + (a.fim ? '-' + a.fim : ''));
-    const l = Object.entries(g).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([m, x]) => `*${m}*\n` + Object.entries(x).map(([d, h]) => `${d}: ${[...new Set(h)].sort().join(', ')}`).join('\n')).join('\n\n'), f = txt(cfg.funciona, 500), e = diasEspeciais({ dias, aulas, mods }, agoraBR(new Date(agora)).dia).slice(0, 8);
+    const l = grade(aulas, nome), f = txt(cfg.funciona, 500), e = diasEspeciais({ dias, aulas, mods }, agoraBR(new Date(agora)).dia).slice(0, 8);
     return f || l ? { resposta: [f && 'Funcionamento: ' + f, l, e.length && '*Feriados e dias especiais*\n' + e.join('\n'), 'As aulas precisam ser agendadas antes. Quer saber mais alguma coisa? É só escrever.'].filter(Boolean).join('\n\n'), menu: true } : equipe('Perguntou os horários, que não estão no sistema');
   }
   if (n === '2') return lp ? { resposta: `Nossos planos:\n\n${lp}\n\nPara se matricular, mande *3*. Se quiser ajuda para escolher, me conte o que você quer treinar.`, menu: true, interessado: true } : equipe('Perguntou os planos');
@@ -470,7 +510,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   async function situacao(est, { aluno, eu, varios }, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
-    return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
+    return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.horas >= 1 && `A última resposta foi há ${est.horas} h: o assunto antigo terminou. Responda só à última mensagem.`, est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
       est.ped && 'Não fale de matrícula nem de pagamento se ela não tocar no assunto.', est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
@@ -550,13 +590,20 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (est.ficha && est.ficha.para !== 'treino' && !sd) { const r = await preencher(t, est, planos, fer); if (r) return r; }
     if (eu && !est.ficha && !sd && treino.querTroca(t)) { const z = await fer.abrirTroca(false); return { resposta: z.diz, passar: !!z.passar, motivo: z.motivo || '', interessado: false, priv: true }; }
     const q = est.ficha || antes ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora, nome); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
-    const ctx = contexto(D, hoje().dia), estado = await situacao({ ...est, mandou, nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou) + (antes ? ' O sistema já respondeu a parte de saúde da última mensagem: responda só ao resto, sem cumprimentar e sem falar de saúde.' : ''); let r;
+    const ctx = contexto(D, hoje().dia), estado = await situacao({ ...est, mandou, horas: Math.floor((agora().getTime() - (msgs.filter(m => m.de === 'ia').at(-1)?.em || agora().getTime())) / HORA), nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou) + (antes ? ' O sistema já respondeu a parte de saúde da última mensagem: responda só ao resto, sem cumprimentar e sem falar de saúde.' : ''); let r;
     const chama = extra => ia({ ctx, agora: quando(), estado: estado + extra, msgs: paraIA(msgs, completo), usar: fer.ia });
     /* se a IA falhar ou passar para a equipe, a parte de saude ja sai junto */
     const comSaude = z => antes ? { ...z, resposta: antes + '\n\n' + z.resposta, priv: true, ia: '[respondeu sobre saúde] ' + z.resposta } : z;
     try {
       r = await chama('');
       if (r?.passar && soPilates(t, msgs)) r = await chama(' ATENÇÃO: ela ainda não recebeu os valores e os horários do Pilates. Mande agora o que houver nos dados e nos anexos, com passar false. Só passe para a equipe se não houver nada sobre Pilates.') || r;
+      if (r) {
+        const quis = anexar(r.anexos, D), pedidos = quis.filter(a => pediuAnexo(a, t, msgs, mandou)), vai = modalidadeCerta(pedidos, t, D);
+        if (vai.length !== quis.length || vai.some((a, i) => a !== quis[i])) {
+          if (!pedidos.length && !r.fontes?.length && PROMETE.test(norm(r.resposta))) r = await chama(' ATENÇÃO: a pessoa não pediu imagem nem localização agora. Responda só à última mensagem, com anexos vazio e sem dizer que vai mandar algo.').catch(e => { if (!e.cota) throw e; }) || r;
+          r = { ...r, anexos: vai.map(a => a.id || 'local'), resposta: vai.length ? r.resposta : semPromessa(r.resposta) };
+        }
+      }
     } catch (e) {
       if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
       const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
@@ -567,6 +614,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (!precoOk(z.resposta, ctx + fontes.join(' '))) return comSaude(sai('A IA ia citar um valor fora da tabela', z.interessado));
     if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return comSaude(sai('A IA ia mandar um link errado', z.interessado));
     z.anexos = anexar(z.anexos, D); z.resposta = comNome(fontes.length ? z.resposta : semConvite(z.resposta, t, msgs), nome); if (fer.saiu.priv) z.priv = true; if (fer.saiu.passar) Object.assign(z, { passar: true, motivo: fer.saiu.passar });
+    const hs = z.passar ? '' : faltaHorario(z.resposta, t, D); if (hs) z.resposta += '\n\n' + hs;
     if (est.ficha && !fontes.includes(z.resposta) && !z.passar) z.resposta += '\n\n' + volta(est.ficha);
     if (est.ficha && z.passar) await fer.guarda({ ficha: null });
     return comSaude(z);
