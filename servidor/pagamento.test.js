@@ -103,3 +103,11 @@ test('musculacao com serie: paga antes, escolhe a chegada e ganha a diaria de mu
   const k = clis(db)[0][1].contratos[id]; assert.deepEqual([k.planoId, k.plano, k.inicio, k.diaria], ['diaria-musc', 'Diária Musculação', '2026-12-25', true]); assert.deepEqual(db.D['planos/diaria-musc'].mods, ['musc']);
   const [id2] = await paga(pg, CAD, 'tx-2'); await assert.rejects(pg.agendar({ id: id2, data: '2026-12-25', aula: 'm1', chegada: '18:30' }), /disponível/); assert.equal(clis(db).length, 1);
 });
+test('feriado fecha o dia e horario especial troca as aulas', async () => {
+  const { db, pg } = monta(), { id } = await pg.novo(P); await pg.conferir({ order_nsu: id, transaction_nsu: 'tx-1', slug: 'abcd' });
+  db.D['aulas/e20261224-hyrox-0730'] = { mod: 'hyrox', dias: [], data: '2026-12-24', hora: '07:30', fim: '08:20', vagas: 28 };
+  await assert.rejects(pg.agendar({ ...P, id, data: '2026-12-24', aula: 'e20261224-hyrox-0730' }), /disponível/);
+  db.D['diasEspeciais/2026-12-25'] = { nome: 'Natal', fechado: true, aulas: [] }; db.D['diasEspeciais/2026-12-24'] = { nome: 'Véspera', fechado: false, aulas: ['e20261224-hyrox-0730'] };
+  await assert.rejects(pg.agendar({ ...P, id, data: '2026-12-25', aula: 'h1' }), /disponível/); assert.equal(db.D['agenda/2026-12-25'], undefined);
+  assert.deepEqual(await pg.agendar({ ...P, id, data: '2026-12-24', aula: 'e20261224-hyrox-0730' }), { ok: true, data: '2026-12-24', hora: '07:30' });
+});

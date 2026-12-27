@@ -79,4 +79,7 @@ async function tratarAviso(corpo, dep, quando = new Date()) {
   await dep.banco.gravar({ id, dia, hora, ok, msg, nome, cid: cli?.id || '', plano: String(a.check_in?.plan_code || '').slice(0, 60), status: v.status });
   return { http: 200, r: ok ? 'validado' : 'recusado' };
 }
-module.exports = { criarValidador, links, tratarAviso, formato, linkValido, chaveOk, agoraBR, idDe, dig };
+/* Feriados e horarios especiais (diasEspeciais/{dia}: { nome, fechado, aulas: [ids] }): existindo, so valem as aulas da lista, no lugar da grade da semana.
+   A mesma regra esta nas telas (aulasDia) e no firestore.rules (rola). */
+const aulaNoDia = (aid, a, dia, esp) => esp ? (esp.aulas || []).includes(aid) : (a.dias || []).map(Number).includes(new Date(dia + 'T12:00:00Z').getUTCDay());
+module.exports = { aulaNoDia, criarValidador, links, tratarAviso, formato, linkValido, chaveOk, agoraBR, idDe, dig };

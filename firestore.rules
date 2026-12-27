@@ -36,6 +36,9 @@ service cloud.firestore {
     function visita(x) { return x.exp == true && !('cid' in x) && !('pres' in x) && !('pago' in x) && x.aula is string
       && expGratis(get(/databases/$(database)/documents/aulas/$(x.aula)).data.mod, x); }
 
+    // feriados e horarios especiais: no dia cadastrado, so entram reservas das aulas da lista. Aula de um dia so (e20261231-...) nunca vale em outro.
+    function rola(d, a) { let p = /databases/$(database)/documents/diasEspeciais/$(d); return exists(p) ? a in get(p).data.aulas : !a.matches('e[0-9]{8}-.*'); }
+
     match /{doc=**} { allow read, write: if equipe(); }
 
     match /equipe/{uid} { allow read: if logado() && request.auth.uid == uid; allow write: if admin(); }
@@ -52,17 +55,18 @@ service cloud.firestore {
     match /planos/{id} { allow read: if aluno(); }
     match /modalidades/{id} { allow read: if aluno() || anon(); }
     match /aulas/{id} { allow read: if aluno() || anon(); }
+    match /diasEspeciais/{d} { allow read: if aluno() || anon(); }
     match /exercicios/{id} { allow read: if aluno(); }
     match /automacoes/{id} { allow read: if aluno(); }
     match /config/{id} { allow read: if aluno(); }
     match /agenda/{d} {
       allow get: if aluno() && entre(d, 9, 14);
-      allow create: if aluno() && entre(d, 2, 8) && primeiro() && reservaMinha(lst().values()[0]);
-      allow update: if aluno() && entre(d, 2, 8) && mudou(1, 0, 0) && reservaMinha(posto());
+      allow create: if aluno() && entre(d, 2, 8) && primeiro() && reservaMinha(lst().values()[0]) && rola(d, lst().values()[0].aula);
+      allow update: if aluno() && entre(d, 2, 8) && mudou(1, 0, 0) && reservaMinha(posto()) && rola(d, posto().aula);
       allow update: if aluno() && entre(d, 2, 8) && mudou(0, 0, 1) && possoCancelar(tirado());
       allow update: if aluno() && entre(d, 2, 1) && mudou(0, 1, 0) && presencaMinha(tirado(), posto());
-      allow create: if anon() && primeiro() && visita(lst().values()[0]);
-      allow update: if anon() && mudou(1, 0, 0) && visita(posto());
+      allow create: if anon() && primeiro() && visita(lst().values()[0]) && rola(d, lst().values()[0].aula);
+      allow update: if anon() && mudou(1, 0, 0) && visita(posto()) && rola(d, posto().aula);
     }
     match /leads/{id} {
       allow create: if anon() && request.resource.data.origem == 'Agendamento online' && request.resource.data.anon == request.auth.uid

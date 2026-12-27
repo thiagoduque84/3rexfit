@@ -209,3 +209,17 @@ test('pedido real do SDK a um servidor de mentira', async t => {
   fila = [{ type: 'tool_use', id: 't1', name: 'iniciar_matricula', input: { plano: '1' } }, { type: 'tool_use', id: 't2', name: 'conferir_pagamento', input: {} }]; texto = JSON.stringify(OK);
   assert.deepEqual((await ia(a)).fontes, ['CPF inválido', 'ok']); assert.deepEqual(usos.map(u => u[0]), ['iniciar_matricula', 'conferir_pagamento']); assert.equal(ped.messages.at(-3).content[0].is_error, true); assert.equal(ped.messages.at(-1).content[0].tool_use_id, 't2'); assert.equal(ped.messages.at(-2).content[0].type, 'thinking');
 });
+const especiais = { 'aulas/e20261231-hyrox-0730': { mod: 'hyrox', dias: [], data: '2026-12-31', hora: '07:30', fim: '08:20', vagas: 28 }, 'aulas/e20261231-musc-0730': { mod: 'musc', dias: [], data: '2026-12-31', hora: '07:30', fim: '11:00', vagas: 0 },
+  'diasEspeciais/2026-12-24': { nome: 'Véspera', fechado: true, aulas: [] }, 'diasEspeciais/2026-12-28': { nome: 'Feriado <b>municipal', fechado: true, aulas: [] }, 'diasEspeciais/2026-12-31': { nome: 'Véspera de Ano Novo', fechado: false, aulas: ['e20261231-hyrox-0730', 'e20261231-musc-0730'] }, 'diasEspeciais/2027-01-01': { nome: 'Ano Novo', fechado: true, aulas: [] } };
+test('feriados: a IA recebe os dias de hoje em diante, sempre atualizados', async () => {
+  const x = monta({ extra: especiais }); await x.at.guardar(msg('m1', 'Abre dia 31?')); await x.at.responder(T, 'm1'); const c = x.ia[0].ctx;
+  assert.match(c, /quinta, 31\/12\/2026 \(Véspera de Ano Novo\): horário especial, funciona só HYROX às 07:30; Musculação das 07:30 às 11:00\./); assert.match(c, /sexta, 01\/01\/2027 \(Ano Novo\): FECHADO/); assert.doesNotMatch(c, /24\/12\/2026|<b>/);
+  assert.doesNotMatch(c.split('</horarios>')[0], /07:30/); // a aula de um dia so nao entra na grade da semana
+  delete x.db.D['diasEspeciais/2027-01-01']; await x.at.guardar(msg('m2', 'E dia 1?')); await x.at.responder(T, 'm2'); assert.doesNotMatch(x.ia[1].ctx, /01\/01\/2027/);
+});
+test('feriados: experimental so nos horarios que vao acontecer', async () => {
+  let v, m; const x = monta({ extra: especiais, usa: async u => { v = await u('ver_horarios_experimental', { modalidade: 'Cross' }); m = await u('ver_horarios_experimental', { modalidade: 'Musculação' });
+    await assert.rejects(u('marcar_experimental', { data: '2026-12-28', aula: 'a1', hora: '18:30', serie: 'nao_se_aplica' }), /não existe/); await assert.rejects(u('marcar_experimental', { data: '2027-01-01', aula: 'm1', hora: '13:00', serie: 'propria' }), /não existe/); return OK; } });
+  await x.at.guardar(msg('m1', 'Quero experimentar')); await x.at.responder(T, 'm1');
+  assert.doesNotMatch(v.split('Dias especiais')[0], /2026-12-28/); assert.match(v, /2026-12-30/); assert.match(m, /data 2026-12-31 \| turma e20261231-musc-0730 \| chegada das 07:30 às 10:30/); assert.doesNotMatch(m, /data 2027-01-01/);
+});

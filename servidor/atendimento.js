@@ -4,7 +4,7 @@
    Quando a IA nao sabe, ou a pessoa pede, a conversa passa para a equipe.
    Sem acesso direto a rede ou banco, para poder ser testado sozinho. A ligacao com o WhatsApp fica em zap.js. */
 const crypto = require('crypto');
-const { agoraBR } = require('./nucleo');
+const { agoraBR, aulaNoDia } = require('./nucleo');
 const { soma } = require('./pagamento');
 const MODELO = 'claude-opus-5-6', SITE = 'https://thiagoduque84.github.io/3rexfit/', AGENDAR = SITE + 'agendar/', APP = SITE + 'aluno/';
 const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_DIA = 40, JUNTA = 8000, PASSOS = 6;
@@ -57,6 +57,15 @@ function textoTreino(l, dia, agoraISO) {
   return t.length ? t.join('\n') + `\nOs exercícios ficam no app: ${APP}` : `Não achei um treino seu no sistema. Se o seu plano tem musculação, dá pra pedir pelo app, na aba Treinos: ${APP}`;
 }
 
+/* Feriados e horarios especiais cadastrados na tela, de hoje em diante. */
+const quaisAulas = (e, aulas, mods) => (e.aulas || []).map(i => aulas[i]).filter(Boolean).sort((a, b) => a.hora.localeCompare(b.hora)).map(a => `${mods[a.mod]?.nome || a.mod} ${musc(a.mod, mods) && a.fim ? 'das ' + a.hora + ' às ' + a.fim : 'às ' + a.hora}`);
+function diasEspeciais({ dias = {}, aulas, mods }, hoje) {
+  return Object.keys(dias).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= hoje).sort().slice(0, 40).map(d => {
+    const e = dias[d], l = quaisAulas(e, aulas, mods), nome = linha(e.nome, 60);
+    return `${DIAS[semana(d)]}, ${br(d)}${nome ? ' (' + nome + ')' : ''}: ${e.fechado || !l.length ? 'FECHADO, sem nenhuma atividade' : 'horário especial, funciona só ' + l.join('; ')}.`;
+  });
+}
+
 /* Tudo o que a IA pode afirmar. So entram os planos que a equipe marcou na tela. */
 /* O que a IA pode mandar junto com a resposta: as imagens cadastradas na tela e a localizacao. */
 const ponto = cfg => { const m = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(cfg.ponto || ''); return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? { lat: +m[1], lng: +m[2] } : null; };
@@ -64,14 +73,15 @@ const mapa = cfg => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google
 function anexar(ids, { cfg, fotos = {} }) {
   return [...new Set((Array.isArray(ids) ? ids : []).map(i => String(i).replace(/^.*\b(?:imagem|anexo)\s+|[[\]\s]/g, '')))].map(id => id === 'local' ? (ponto(cfg) || mapa(cfg)) && { tipo: 'local', nome: 'Localização', ...(ponto(cfg) || { link: mapa(cfg) }), endereco: txt(cfg.endereco, 500) } : Object.hasOwn(fotos, id) && { tipo: 'foto', id, nome: linha(fotos[id].nome, 60) || 'Imagem' }).filter(Boolean).slice(0, 5);
 }
-function contexto({ cfg, planos, mods, aulas, fotos = {}, aprendeu = [] }) {
+function contexto({ cfg, planos, mods, aulas, dias = {}, fotos = {}, aprendeu = [] }, hoje = agoraBR(new Date()).dia) {
   const nome = id => mods[id]?.nome || id, ord = (a, b) => a.localeCompare(b, 'pt-BR');
   const P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([id, p]) => ({ ...p, _id: id })).map(p =>
     `- ${p.nome} [plano ${p._id}]: ${brl(p.valor)} (${p.periodo || 'Mensal'}). Inclui: ${(p.mods || []).map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') || 'não informado'}.`).sort(ord);
-  const A = Object.values(aulas).map(a => `- ${nome(a.mod)}: ${(a.dias || []).map(Number).sort().map(d => DIAS[d]).join(', ')}, ${a.hora}${a.fim ? ' às ' + a.fim : ''}${a.prof ? ', com ' + a.prof : ''}`).sort(ord);
+  const E = diasEspeciais({ dias, aulas, mods }, hoje), A = Object.values(aulas).filter(a => !a.data).map(a => `- ${nome(a.mod)}: ${(a.dias || []).map(Number).sort().map(d => DIAS[d]).join(', ')}, ${a.hora}${a.fim ? ' às ' + a.fim : ''}${a.prof ? ', com ' + a.prof : ''}`).sort(ord);
   return `Seu nome: ${linha(cfg.nome, 40) || 'Duda'}, assistente virtual da 3REX Training Club.
 <planos>\n${P.join('\n') || 'Nenhum plano liberado para informar. Se perguntarem preço, passe para a equipe.'}\n</planos>
 <horarios>\n${A.join('\n') || 'Horários não informados.'}\n</horarios>
+<dias_especiais>\n${E.map(x => '- ' + x).join('\n') || 'Nenhum cadastrado.'}\n</dias_especiais>
 <aula_experimental>
 - HYROX: ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
 - Musculação: gratuita para quem traz o próprio treino (série); se precisar que a 3REX monte a série, ${brl(DIARIA)} (uma diária), paga e marcada pela pessoa neste link: ${AGENDAR}
@@ -114,7 +124,7 @@ O que você pode afirmar
 - Só diga que marcou ou gerou link depois que a ferramenta confirmar. Copie os links exatamente como vieram.
 - <respostas_da_equipe> são respostas aprovadas pela equipe. Use quando a dúvida for a mesma, com as suas palavras. Se uma delas não bater com os planos ou horários, passe para a equipe.
 - Se a informação não estiver nos dados, diga que vai confirmar com a equipe e passe a conversa.
-- Em feriados o horário pode mudar: se os dados não falarem do feriado, passe para a equipe.
+- <dias_especiais> são os feriados e dias com horário diferente. Nesses dias vale só o que está ali, no lugar dos horários normais, das informações da academia, das respostas da equipe e das imagens. Se a pessoa perguntar por um desses dias, ou por um período que inclua algum deles, conte o que muda. Se perguntar por um feriado que não está ali, passe para a equipe.
 - Não dê orientação médica nem de treino. Diante de dor, lesão ou problema de saúde, passe para a equipe.
 
 Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
@@ -261,7 +271,7 @@ const MENU = `Claro! É só mandar o número, ou escrever a sua dúvida:\n\n${OP
 const apresenta = (cfg, hora, nome) => `${saudacao(hora)}${nome ? ', ' + nome : ''}! Tudo bem? Eu sou ${linha(cfg.nome, 40) || 'Duda'}, assistente virtual da 3REX Training Club 😊`;
 const saudacao = h => h >= '05:00' && h < '12:00' ? 'Bom dia' : h >= '12:00' && h < '18:00' ? 'Boa tarde' : 'Boa noite';
 const OI = /^(?:(?:oi+|ola+|opa|e ai|eai|hey|bom dia|boa tarde|boa noite|tudo bem|tudo bom|td bem|menu|inicio)[ ?]*)+$/;
-function rapida(t, msgs, { cfg, planos, mods, aulas }, agora, hora, pessoa) {
+function rapida(t, msgs, { cfg, planos, mods, aulas, dias }, agora, hora, pessoa) {
   const n = norm(t), ia = msgs.filter(m => m.de === 'ia').at(-1), nova = !ia || agora - (ia.em || agora) > 6 * HORA;
   if (n === 'menu') return { resposta: MENU, menu: true };
   if (nova && OI.test(n)) return { resposta: `${apresenta(cfg, hora, pessoa)} Como posso te ajudar?` };
@@ -270,9 +280,9 @@ function rapida(t, msgs, { cfg, planos, mods, aulas }, agora, hora, pessoa) {
   const lp = P.map(p => `• *${p.nome}*: ${brl(p.valor)} (${p.periodo || 'Mensal'})${p.mods?.length ? '\n  ' + p.mods.map(m => nome(m) + (p.lim?.[m] ? ` ${p.lim[m]}x por semana` : ' livre')).join(', ') : ''}`).join('\n');
   const equipe = motivo => ({ resposta: PASSOU, passar: true, motivo });
   if (n === '1') {
-    const g = {}; for (const a of Object.values(aulas)) ((g[nome(a.mod)] ||= {})[(a.dias || []).map(Number).sort().map(d => DIAS[d].slice(0, 3)).join(', ')] ||= []).push(a.hora + (a.fim ? '-' + a.fim : ''));
-    const l = Object.entries(g).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([m, x]) => `*${m}*\n` + Object.entries(x).map(([d, h]) => `${d}: ${[...new Set(h)].sort().join(', ')}`).join('\n')).join('\n\n'), f = txt(cfg.funciona, 500);
-    return f || l ? { resposta: [f && 'Funcionamento: ' + f, l, 'As aulas precisam ser agendadas antes. Quer saber mais alguma coisa? É só escrever.'].filter(Boolean).join('\n\n'), menu: true } : equipe('Perguntou os horários, que não estão no sistema');
+    const g = {}; for (const a of Object.values(aulas).filter(a => !a.data)) ((g[nome(a.mod)] ||= {})[(a.dias || []).map(Number).sort().map(d => DIAS[d].slice(0, 3)).join(', ')] ||= []).push(a.hora + (a.fim ? '-' + a.fim : ''));
+    const l = Object.entries(g).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([m, x]) => `*${m}*\n` + Object.entries(x).map(([d, h]) => `${d}: ${[...new Set(h)].sort().join(', ')}`).join('\n')).join('\n\n'), f = txt(cfg.funciona, 500), e = diasEspeciais({ dias, aulas, mods }, agoraBR(new Date(agora)).dia).slice(0, 8);
+    return f || l ? { resposta: [f && 'Funcionamento: ' + f, l, e.length && '*Feriados e dias especiais*\n' + e.join('\n'), 'As aulas precisam ser agendadas antes. Quer saber mais alguma coisa? É só escrever.'].filter(Boolean).join('\n\n'), menu: true } : equipe('Perguntou os horários, que não estão no sistema');
   }
   if (n === '2') return lp ? { resposta: `Nossos planos:\n\n${lp}\n\nPara se matricular, mande *3*. Se quiser ajuda para escolher, me conte o que você quer treinar.`, menu: true, interessado: true } : equipe('Perguntou os planos');
   if (n === '3') return lp ? { resposta: `Que bom! Qual plano você quer?\n\n${lp}\n\nSe estiver em dúvida, me conte o que quer treinar e quantas vezes por semana.`, interessado: true } : equipe('Quer se matricular');
@@ -292,7 +302,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const quando = () => { const t = hoje(); return `${DIAS[semana(t.dia)]}, ${br(t.dia)}, ${t.hora}`; };
 
   /* Um conjunto de ferramentas por resposta: faz sao as do sistema, ia sao as que a IA enxerga. est guarda o que ja aconteceu na conversa (cadastro, pedido, aula). simula: nada e gravado. */
-  function ferramentas({ cfg, planos, mods, aulas, tel, est, conv, simula, quer = () => true, eu = null }) {
+  function ferramentas({ cfg, planos, mods, aulas, dias = {}, tel, est, conv, simula, quer = () => true, eu = null }) {
     const guarda = async x => { Object.assign(est, x); if (!simula) await ref(conv).set(x, { merge: true }); };
     const dono = async () => tel.length >= 10 ? (await achar('leads', 'tel', tel)).find(d => !d.data().cid) : null;
     const saiu = {}, usos = {
@@ -302,20 +312,21 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         if (hyrox(id, mods)) throw erro('No HYROX a pessoa paga a diária e marca sozinha no link ' + AGENDAR); if (pilates(id, mods)) throw erro(EQ + 'experimental de Pilates.');
         const t = hoje(), l = [];
         for (let i = 0; i < 8; i++) {
-          const d = soma(t.dia, i), tur = Object.entries(aulas).filter(([, a]) => a.mod === id && (a.dias || []).map(Number).includes(semana(d))); if (!tur.length) continue;
+          const d = soma(t.dia, i), tur = Object.entries(aulas).filter(([aid, a]) => a.mod === id && aulaNoDia(aid, a, d, dias[d])); if (!tur.length) continue;
           const lista = Object.values((await db.doc('agenda/' + d).get()).data()?.lista || {});
           for (const [aid, a] of tur.sort((x, y) => x[1].hora.localeCompare(y[1].hora))) {
             const v = +a.vagas || 0, livres = v ? v - lista.filter(x => x.aula === aid).length : 99, hs = chegadas(a, musc(id, mods), d, t); if (livres <= 0 || !hs.length) continue;
             l.push(`${DIAS[semana(d)]} ${br(d)} | data ${d} | turma ${aid} | ${musc(id, mods) ? 'chegada das ' + hs[0] + ' às ' + hs.at(-1) + ', de 30 em 30 minutos' : 'hora ' + hs[0]}`);
           }
         }
-        return l.join('\n') || 'Sem horários livres nos próximos dias.';
+        const e = diasEspeciais({ dias, aulas, mods }, t.dia).filter((_, i) => i < 5);
+        return (l.join('\n') || 'Sem horários livres nos próximos dias.') + (e.length ? '\nDias especiais: ' + e.join(' ') : '');
       },
       async marcar_experimental({ nome, data, aula, hora, serie }, soVer = false) {
         const t = hoje(), a = aulas[aula]; nome = linha(nome, 80);
         if (nome.split(' ').length < 2) throw erro('Falta o nome completo.');
         if (tel.length < 10) throw erro('Não vejo o telefone desta pessoa. Mande o link ' + AGENDAR + ' para ela marcar.');
-        if (!a || hyrox(a.mod, mods) || pilates(a.mod, mods) || !/^\d{4}-\d\d-\d\d$/.test(data) || data < t.dia || data > soma(t.dia, 7) || !(a.dias || []).map(Number).includes(semana(data))) throw erro('Esse dia ou turma não existe. Veja os horários de novo.');
+        if (!a || hyrox(a.mod, mods) || pilates(a.mod, mods) || !/^\d{4}-\d\d-\d\d$/.test(data) || data < t.dia || data > soma(t.dia, 7) || !aulaNoDia(aula, a, data, dias[data])) throw erro('Esse dia ou turma não existe. Veja os horários de novo.');
         const m = musc(a.mod, mods); if (!chegadas(a, m, data, t).includes(hora)) throw erro('Esse horário não está disponível. Veja os horários de novo.');
         if (m && !['propria', 'nossa'].includes(serie)) throw erro('Pergunte se a pessoa traz o próprio treino ou se a 3REX monta.');
         if (m && serie === 'nossa') throw erro(`Com a série montada pela 3REX, a pessoa paga a diária de ${brl(DIARIA)} e marca sozinha no link ${AGENDAR}`);
@@ -367,7 +378,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         const t = hoje(); let r;
         if (assunto === 'treino') r = textoTreino((await db.collection('clientes/' + eu.id + '/treinos').get()).docs.map(d => [d.id, d.data()]), t.dia, agora().toISOString());
         else if (assunto === 'aulas') {
-          const l = []; for (const [i, g] of (await Promise.all([...Array(8).keys()].map(i => db.doc('agenda/' + soma(t.dia, i)).get()))).entries()) for (const x of Object.values(g.data()?.lista || {})) { const a = aulas[x.aula], h = x.hora || a?.hora; if (x.cid === eu.id && a && (i || h >= t.hora)) l.push(`${DIAS[semana(soma(t.dia, i))]} ${br(soma(t.dia, i))}, ${h}: ${mods[a.mod]?.nome || 'aula'}`); }
+          const l = []; for (const [i, g] of (await Promise.all([...Array(8).keys()].map(i => db.doc('agenda/' + soma(t.dia, i)).get()))).entries()) for (const x of Object.values(g.data()?.lista || {})) { const a = aulas[x.aula], h = x.hora || a?.hora; if (x.cid === eu.id && a && (i || h >= t.hora)) { const d = soma(t.dia, i), e = dias[d], vai = e ? (e.aulas || []).includes(x.aula) : !a.data; l.push(`${DIAS[semana(d)]} ${br(d)}, ${h}: ${mods[a.mod]?.nome || 'aula'}${vai ? '' : e?.fechado ? ' (não vai acontecer: a academia estará fechada)' : ' (não vai acontecer: horário especial nesse dia)'}`); } }
           r = l.length ? 'Suas aulas marcadas:\n' + l.join('\n') : `Não achei aula marcada para você nos próximos dias. Dá pra agendar pelo app: ${APP}`;
         } else r = textoPlano(eu.d, t.dia);
         saiu.priv = true; return { fim: r };
@@ -430,7 +441,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   async function pensar({ cfg, msgs, quem, tel, est, conv, simula }) {
     const { eu, nome, completo } = quem;
-    const [planos, mods, aulas, fotos] = await Promise.all(['planos', 'modalidades', 'aulas', 'atendimentoFotos'].map(tudo)), aprendeu = (await db.collection('atendimentoAprender').where('st', '==', 'ok').limit(80).get()).docs.map(d => d.data()), D = { cfg, planos, mods, aulas, fotos, aprendeu };
+    const [planos, mods, aulas, dias, fotos] = await Promise.all(['planos', 'modalidades', 'aulas', 'diasEspeciais', 'atendimentoFotos'].map(tudo)), aprendeu = (await db.collection('atendimentoAprender').where('st', '==', 'ok').limit(80).get()).docs.map(d => d.data()), D = { cfg, planos, mods, aulas, dias, fotos, aprendeu };
     const mandou = [...new Set(msgs.flatMap(m => m.anexos || []))];
     const sai = (motivo, interessado = false) => ({ resposta: PASSOU, passar: true, motivo, interessado });
     const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula, eu, quer: () => querMatricula(t, msgs.filter(m => m.de === 'ia').at(-1)?.txt) });
@@ -450,7 +461,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     }
     if (est.ficha) { const r = await preencher(t, est, planos, fer); if (r) return r; }
     const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora, nome); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
-    const ctx = contexto(D), estado = await situacao({ ...est, mandou, nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou); let r;
+    const ctx = contexto(D, hoje().dia), estado = await situacao({ ...est, mandou, nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou); let r;
     try { r = await ia({ ctx, agora: quando(), estado, msgs: paraIA(msgs, completo), usar: fer.ia }); } catch (e) {
       if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
       const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
