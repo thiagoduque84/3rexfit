@@ -57,6 +57,9 @@ test('linha: QR, conectar, queda, recusa e aparelho removido', async t => {
   esperas.length = 0; await cai(428); await tique(); assert.equal(ss.length, 4); assert.deepEqual(esperas, [6000]); await assert.rejects(L.enviar(J, 'oi', 'x'), /desconectado/); ss[2].ev.emit('connection.update', { connection: 'open' }); await tique(); assert.equal(L.st(), 'ligando');
   await cai(403); await tique(); assert.equal(ss.length, 4); assert.match(est.at(-1)[1], /recusou/); assert(L.temSessao()); await L.abre(); await evento({ connection: 'open' }); await cai(401); assert.match(est.at(-1)[1], /desconectado pelo celular/); assert(!fs.existsSync(pasta));
   await L.abre(); await evento({ connection: 'open' }); await L.sair(); assert(ss.at(-1).saiu); assert.equal(L.st(), 'desconectado');
+  // falha ao abrir logo depois de desconectar: nao fica preso em ligando, e o Conectar seguinte funciona
+  const abreAuth = b.useMultiFileAuthState; b.useMultiFileAuthState = async () => { throw new Error('EPERM'); }; await L.abre(); assert.deepEqual([est.at(-2)[0], est.at(-1)[0]], ['ligando', 'desconectado']); assert.match(est.at(-1)[1], /Conectar de novo/);
+  b.useMultiFileAuthState = abreAuth; await L.abre(); await evento({ qr: 'Q2' }); assert.equal(L.st(), 'qr');
 });
 test('imagem e localizacao no formato do WhatsApp; leitura da imagem nova', async () => {
   const D = { 'atendimentoImagens/f': { img: 'data:image/jpeg;base64,QUJD', w: 10, h: 20, mini: 'QQ==' }, 'atendimentoFotos/f': { nome: '', ler: true } }, db = { doc: p => ({ get: async () => ({ data: () => D[p] }), set: async v => { D[p] = { ...D[p], ...v }; } }) }, c = criarConteudo(db);

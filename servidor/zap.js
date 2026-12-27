@@ -54,10 +54,15 @@ function criarLinha({ b, pasta, ao, dorme = ms => new Promise(f => setTimeout(f,
     if (cod === 403) { fecha(); return muda('desconectado', { erro: 'O WhatsApp recusou o número. Abra o WhatsApp no celular e veja se há algum aviso.' }); } // nao insiste: insistir piora
     falhas++; await muda('ligando'); await dorme(cod === 440 ? 300e3 : Math.min(300e3, 3000 * 2 ** falhas)); if (eu === vez) return abre().catch(e => { log('linha:', e.message); return caiu(0, vez); });
   }
+  const temSessao = () => { try { return !!JSON.parse(fs.readFileSync(path.join(pasta, 'creds.json'))).account; } catch { return fs.existsSync(path.join(pasta, 'creds.json.bak')); } };
   const viva = () => { if (!s || st !== 'conectado') throw new Error('whatsapp desconectado'); return s; };
   return {
-    st: () => st, temSessao: () => { try { return !!JSON.parse(fs.readFileSync(path.join(pasta, 'creds.json'))).account; } catch { return fs.existsSync(path.join(pasta, 'creds.json.bak')); } },
-    abre: async () => { if (['conectado', 'qr'].includes(st) && s) return; await muda('ligando'); await abre(); },
+    st: () => st, temSessao,
+    /* Sem sessao gravada, uma falha ao abrir volta para desconectado, para o botao Conectar aparecer de novo na tela. */
+    abre: async () => {
+      if (['conectado', 'qr'].includes(st) && s) return; await muda('ligando');
+      try { await abre(); } catch (e) { if (temSessao()) throw e; log('linha: nao abriu', String(e.message).slice(0, 200)); fecha(); await muda('desconectado', { erro: 'Não deu certo agora. Toque em Conectar de novo.' }); }
+    },
     async sair() { const x = s; if (x && creds?.account) await x.logout().catch(() => {}); fecha(); limpa(); await muda('desconectado'); },
     codigo: async tel => { if (st !== 'qr') throw new Error('sem conexao aberta'); return (await s.requestPairingCode(tel)).replace(/^(.{4})(.{4})$/, '$1-$2'); },
     baixa: async m => b.downloadMediaMessage(m, 'buffer', {}, { logger: mudo, reuploadRequest: viva().updateMediaMessage }),
