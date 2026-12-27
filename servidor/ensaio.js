@@ -33,7 +33,7 @@ async function principal() {
   const { GEMINI_API_KEY, ANTHROPIC_API_KEY, IA_MODELO, DUDA_ESTADO } = process.env;
   process.on('unhandledRejection', e => { console.error('parou:', e?.stack || e); process.exit(1); });
   const reg = criarRegistro({ arq: DUDA_ESTADO }), mb = n => Math.round(n / 1048576);
-  const bate = () => reg.bate({ node: process.version, memoria: mb(process.memoryUsage().rss), livre: mb(os.freemem()), total: mb(os.totalmem()) });
+  const bate = () => reg.bate({ modo: 'ensaio', node: process.version, memoria: mb(process.memoryUsage().rss), livre: mb(os.freemem()), total: mb(os.totalmem()) });
   bate(); setInterval(bate, BATE); console.log(new Date().toISOString(), 'ensaio no ar', process.version);
   const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), atd = require('./atendimento');
   initializeApp({ projectId: 'rex-fit-10f0d' }); const db = getFirestore();

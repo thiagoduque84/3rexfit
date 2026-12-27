@@ -4,11 +4,11 @@
 # A assinatura fica fora do repositorio. Com outra assinatura, o Android nao aceita atualizar por cima.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"; W="$(mkdir -p "$1" && cd "$1" && pwd)"; JKS="$(realpath "$2")"; ABIS="${3:-aarch64}"; export DUDA_SENHA
-VERSAO=2; BAILEYS=7.3.0; API=35; BT=35.0.0; T=https://packages.termux.dev/apt/termux-main
+VERSAO=3; SHERPA=2.0.4; SOMAVOZ=f173fd0253aba5a2258816a72dc2789e34f9a7ac27d29994e347adb9bdfe7305; NDK=27.3.13750724; BAILEYS=7.3.0; API=35; BT=35.0.0; T=https://packages.termux.dev/apt/termux-main
 export ANDROID_HOME="$W/sdk"; F="$ANDROID_HOME/build-tools/$BT"; J="$ANDROID_HOME/platforms/android-$API/android.jar"
-if [ ! -f "$J" ] || [ ! -x "$F/d8" ]; then
+if [ ! -f "$J" ] || [ ! -x "$F/d8" ] || [ ! -d "$ANDROID_HOME/ndk/$NDK" ]; then
   curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-9862592_latest.zip -o "$W/ferr.zip"; rm -rf "$W/ferr"; unzip -q "$W/ferr.zip" -d "$W/ferr"
-  (yes || true) | "$W/ferr/cmdline-tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-$API" "build-tools;$BT" >/dev/null
+  (yes || true) | "$W/ferr/cmdline-tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-$API" "build-tools;$BT" "ndk;$NDK" >/dev/null
 fi
 # Programa base (Node) feito para Android pelo projeto Termux, com as bibliotecas que ele pede. Cada arquivo e conferido pelo codigo da lista.
 rm -rf "$W/apk"; mkdir -p "$W/apk/lib" "$W/apk/assets" "$W/deb"
@@ -19,6 +19,12 @@ for a in $ABIS; do
     read -r arq soma < <(awk -v p="$p" '/^Package: /{o=($2==p)} o&&/^Filename: /{f=$2} o&&/^SHA256: /{print f,$2; exit}' "$W/lista-$a"); d="$W/deb/$(basename "$arq")"
     [ -f "$d" ] || curl -fsSL "$T/$arq" -o "$d"; echo "$soma  $d" | sha256sum -c --quiet; dpkg-deb -x "$d" "$r"
   done
+  # Voz para texto: a biblioteca pronta do sherpa-onnx e o programa escuta.c, que usa ela
+  mkdir -p "$W/voz"; [ -f "$W/voz/a.tbz" ] || curl -fsSL "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA/sherpa-onnx-v$SHERPA-android.tar.bz2" -o "$W/voz/a.tbz"
+  [ -f "$W/voz/c-api.h" ] || curl -fsSL "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v$SHERPA/sherpa-onnx/c-api/c-api.h" -o "$W/voz/c-api.h"
+  (cd "$W/voz" && echo "$SOMAVOZ  a.tbz" | sha256sum -c --quiet && tar xjf a.tbz "./jniLibs/$abi"); cp "$W/voz/jniLibs/$abi"/{libonnxruntime,libsherpa-onnx-c-api}.so "$W/apk/lib/$abi/"
+  case $a in arm) alvo=armv7a-linux-androideabi26;; *) alvo=$a-linux-android26;; esac
+  "$ANDROID_HOME/ndk/$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/$alvo-clang" -O2 -Wall -I"$W/voz" "$AQUI/escuta.c" -o "$W/apk/lib/$abi/libduda_escuta.so" -L"$W/apk/lib/$abi" -lsherpa-onnx-c-api -Wl,-z,max-page-size=16384
   python3 -I "$AQUI/bibliotecas.py" "$r/data/data/com.termux/files/usr" "$W/apk/lib/$abi"
 done
 # Programa da Duda, o mesmo do computador, sem a parte de audio.

@@ -8,6 +8,18 @@ PARA() { echo; echo "Parei aqui. O sistema da academia e a Duda do notebook nao 
 if [[ "${1:-}" == cortar ]]; then
   G iam service-accounts delete "$SA" >/dev/null || PARA; echo "PRONTO! O aparelho nao entra mais no sistema."; exit 0
 fi
+# valer: depois do teste, deixa o aparelho gravar (reservas, matriculas, conversas) e conta a ele qual e a conta da InfinitePay. As chaves continuam as mesmas.
+if [[ "${1:-}" == valer ]]; then
+  echo "== 3REX FIT: liberar a Duda do celular para atender de verdade =="
+  G iam service-accounts describe "$SA" >/dev/null 2>&1 || { echo "O celular ainda nao tem acesso. Rode primeiro o comando do teste."; exit 1; }
+  G projects add-iam-policy-binding "$PROJ" --member "serviceAccount:$SA" --role roles/datastore.user --condition=None >/dev/null || PARA
+  TAG="$(G functions describe pagamento --gen2 --region southamerica-east1 --format='value(serviceConfig.environmentVariables.INFINITE_TAG)' 2>/dev/null)" || TAG=""
+  if [[ "$TAG" =~ ^[A-Za-z0-9._-]{2,60}$ ]]; then
+    C="$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X PATCH -H @- -H 'Content-Type: application/json' -d "{\"fields\":{\"tag\":{\"stringValue\":\"$TAG\"}}}" "https://firestore.googleapis.com/v1/projects/$PROJ/databases/(default)/documents/atendimento/aparelho" <<<"Authorization: Bearer $(gcloud auth print-access-token)")" || C=0
+    [[ "$C" == 200 ]] || PARA
+  else echo "- o pagamento online nao esta ligado: a Duda vai passar as matriculas para a equipe."; fi
+  echo "PRONTO! Espere uns 2 minutos e toque em Comecar a atender no aplicativo."; exit 0
+fi
 echo "== 3REX FIT: chaves da Duda para o celular =="
 read -rsp "Cole a chave do Gemini (nao aparece na tela) e aperte Enter: " K </dev/tty; echo; K="$(tr -d '[:space:]' <<<"$K")"
 if [[ "$K" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]]; then NK=ANTHROPIC_API_KEY

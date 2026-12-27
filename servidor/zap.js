@@ -100,11 +100,12 @@ const criarConteudo = db => async a => {
 };
 
 /* dep: { db, at, linha, envio, ler(mime, base64), agora(), log } */
-function criar({ db, at, linha, envio, ler = null, ouve = null, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
+function criar({ db, at, linha, envio, vez = null, ler = null, ouve = null, agora = Date.now, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, log = console.log }) {
   const est = db.doc('atendimento/estado'); let ultPedido = '';
   const RESTR = 'O WhatsApp restringiu o número. As respostas estão paradas.';
-  const mudou = (st, { qr = '', erro = '' } = {}) => est.set({ st, qr, erro: erro || (envio.parado() ? RESTR : ''), em: agora(), ...(['qr', 'ligando'].includes(st) ? {} : { codigo: '' }) }, { merge: true });
-  const bater = () => est.set({ st: linha.st(), em: agora(), ...(envio.parado() ? { erro: RESTR } : {}) }, { merge: true });
+  const eu = vez ? { de: vez.eu } : {};
+  const mudou = async (st, { qr = '', erro = '' } = {}) => (!vez || await vez.confere()) && est.set({ ...eu, st, qr, erro: erro || (envio.parado() ? RESTR : ''), em: agora(), ...(['qr', 'ligando'].includes(st) ? {} : { codigo: '' }) }, { merge: true });
+  const bater = async () => (!vez || await vez.confere()) && est.set({ ...eu, st: linha.st(), em: agora(), ...(envio.parado() ? { erro: RESTR } : {}) }, { merge: true });
   /* em: hora em que o banco recebeu, para nao depender do relogio de quem clicou. Pedido antigo, de antes de reiniciar, nao vale. */
   async function pedido(p, em) {
     if (!p?.id || p.id === ultPedido || agora() - em > 120e3) return; ultPedido = p.id;
@@ -162,23 +163,29 @@ function diario(arq) {
   console.log = console.error = console.warn = console.info = grava;
 }
 async function principal() {
-  const { ANTHROPIC_API_KEY, GEMINI_API_KEY, IA_MODELO, INFINITE_TAG, ZAP_PASTA, ZAP_DIARIO } = process.env;
-  if (ZAP_DIARIO) diario(ZAP_DIARIO); const cai = e => { console.error('parou:', e?.stack || e); process.exit(1); }; process.on('uncaughtException', cai); process.on('unhandledRejection', cai); // o Windows liga de novo em 1 minuto
+  const { ANTHROPIC_API_KEY, GEMINI_API_KEY, IA_MODELO, ZAP_PASTA, ZAP_DIARIO, DUDA_APARELHO, DUDA_ESTADO } = process.env; let { INFINITE_TAG } = process.env;
+  if (ZAP_DIARIO) diario(ZAP_DIARIO); const reg = DUDA_ESTADO ? require('./ensaio').criarRegistro({ arq: DUDA_ESTADO }) : null; // no celular, a tela do aplicativo le este arquivo
+  const cai = e => { console.error('parou:', e?.stack || e); try { reg?.bate({ modo: 'valer', st: 'erro', erro: /PERMISSION_DENIED/.test(e?.message) ? 'Falta liberar o acesso no Google.' : String(e?.message || e).slice(0, 160) }); } catch { /* disco cheio */ } process.exit(1); }; process.on('uncaughtException', cai); process.on('unhandledRejection', cai); // o Windows (ou o aplicativo do celular) liga de novo
   if (!(GEMINI_API_KEY || ANTHROPIC_API_KEY) || !ZAP_PASTA) throw new Error('faltam chaves');
   // so um por computador: dois ao mesmo tempo estragam a sessao do WhatsApp
   await new Promise((ok, ruim) => require('node:net').createServer().once('error', ruim).listen(47831, '127.0.0.1', ok));
   const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), b = await import('@whiskeysockets/baileys');
-  initializeApp({ projectId: 'rex-fit-10f0d' }); const db = getFirestore(), pg = require('./pagamento'), atd = require('./atendimento');
+  initializeApp({ projectId: 'rex-fit-10f0d' }); const db = getFirestore();
+  const vez = require('./vez').criarVez({ db, eu: DUDA_APARELHO || undefined, sair: () => cai(new Error('outro aparelho assumiu o atendimento')), ao: () => reg?.bate({ modo: 'valer', st: 'espera', erro: '' }) });
+  await vez.aguarda();
+  if (DUDA_APARELHO && !INFINITE_TAG) { const t = (await db.doc('atendimento/aparelho').get()).data()?.tag; if (/^[A-Za-z0-9._-]{2,60}$/.test(t || '')) INFINITE_TAG = t; }
+  const pg = require('./pagamento'), atd = require('./atendimento');
   const matricula = INFINITE_TAG ? require('./matricula').criar({ db, api: pg.criarApi(INFINITE_TAG), aviso: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento?a=aviso' }) : null;
-  let z; const linha = criarLinha({ b, pasta: ZAP_PASTA, ao: { muda: (...a) => z.mudou(...a), chega: m => z.chega(m), restrito: ate => { envio.parar(ate); return z.bater(); } } }), envio = criarEnvio({ linha, conteudo: criarConteudo(db) });
+  let z; const linha = criarLinha({ b, pasta: ZAP_PASTA, ao: { muda: (...a) => Promise.race([z.mudou(...a).catch(e => console.error('estado:', e.message)), new Promise(f => setTimeout(f, 5000))]), /* sem internet o banco nao responde, e isso nao pode impedir de tentar reconectar */ chega: m => z.chega(m), restrito: ate => { envio.parar(ate); return z.bater(); } } }), envio = criarEnvio({ linha, conteudo: criarConteudo(db) });
   const ouvido = require('./ouvido').criarOuvido({ pasta: path.join(path.dirname(ZAP_PASTA), 'ouvido') }); // o instalador deixa o modelo de audio ali
   const ia = GEMINI_API_KEY ? require('./gemini').criarGemini({ chave: GEMINI_API_KEY, modelo: IA_MODELO }) : atd.criarIA(new (require('@anthropic-ai/sdk'))({ timeout: 60000, maxRetries: 2 }), IA_MODELO || undefined);
-  const at = atd.criar({ db, matricula, zap: envio.zap, ia }); z = criar({ db, at, linha, envio, ler: ia.ler, ouve: ouvido.pronto() ? ouvido.ouve : null });
+  const at = atd.criar({ db, matricula, zap: envio.zap, ia }); z = criar({ db, at, linha, envio, vez, ler: ia.ler, ouve: ouvido.pronto() ? ouvido.ouve : null });
   await z.mudou('desconectado'); console.log('atendimento no ar'); console.log('audio:', ouvido.pronto() ? 'pronto' : 'sem o modelo');
   db.doc('atendimento/pedido').onSnapshot(s => { if (s.exists) z.pedido(s.data(), s.updateTime.toMillis()); }, cai);
   db.collection('atendimentoTeste').onSnapshot(q => q.docChanges().forEach(c => { if (c.type === 'added') z.testar(c.doc.ref, c.doc.data(), c.doc.createTime.toMillis()); }), cai);
   db.collection('atendimentoFotos').onSnapshot(q => q.docChanges().forEach(c => { if (c.type !== 'removed') z.lerFoto(c.doc.id, c.doc.data()); }), cai);
   setInterval(() => z.bater().catch(e => console.error('estado:', e.message)), 60000);
+  if (reg) { const conta = () => { const st = linha.st(); reg.bate({ modo: 'valer', st, erro: '', audio: ouvido.pronto(), matricula: !!matricula, ...(st === 'conectado' ? { conectou: true } : {}) }); }; conta(); setInterval(conta, 15000); }
   if (linha.temSessao()) await linha.abre().catch(cai);
   // quem pagou ou escreveu enquanto o computador estava desligado: so depois que o WhatsApp voltar
   let ouvindo = false; setInterval(() => {
@@ -186,4 +193,4 @@ async function principal() {
     db.collection('pagamentos').where('avisado', '==', false).where('st', '==', 'pago').onSnapshot(q => q.docChanges().forEach(c => { if (c.type === 'added') at.boasVindas(c.doc.id).then(r => console.log('boas-vindas:', r), e => console.error('boas-vindas:', e.message)); }), cai);
   }, 2000);
 }
-if (require.main === module) principal().catch(e => { console.error('parou:', e.stack); process.exit(1); });
+if (require.main === module) principal(); // um erro na partida cai no unhandledRejection, que registra e sai
