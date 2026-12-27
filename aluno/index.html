@@ -2230,7 +2230,7 @@ let BK=null;
 function bkSub(){if(BK)BK.u.forEach(f=>f());BK={u:[],ag:{},mod:'',d:'',aid:'',h:'',serie:'',done:null,keep:BK?.keep||{}};bkPagIni();
   if(window.HOST?.mode!=='agendar')for(let i=0;i<8;i++){const d=addD(today(),i);BK.u.push(subMap('agenda/'+d,l=>{if(BK){BK.ag[d]=l;fill()}}))}}
 function bkFormSave(){if(!BK||!$('bk_nome'))return;BK.keep={...BK.keep,nome:$('bk_nome').value,tel:$('bk_tel').value,...($('bk_email')?{email:$('bk_email').value,obj:$('bk_obj').value}:{}),ok:$('bk_lg').checked}}
-/* pagamento da diária (InfinitePay): só na página pública e só quando o servidor de pagamento está ligado */
+/* pagamento da diária (InfinitePay): na página pública, o HYROX só libera o dia e o horário depois de pago */
 const PGU='https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento';
 const bkPub=()=>window.HOST?.mode==='agendar';
 async function pgPost(a,b,lg){const tk=lg?await HOST.auth.currentUser?.getIdToken():'';const r=await fetch(PGU+'?a='+a,{method:'POST',headers:{'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{})},body:JSON.stringify(b),signal:AbortSignal.timeout(25000)}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.erro||'Não deu certo agora. Tente de novo.'),{pg:true,http:r.status});return j}
@@ -2250,8 +2250,9 @@ const pgLoc=v=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('3re
 let PGV=null;
 function bkPagIni(){if(!bkPub()){BK.srv=false;return}const B=BK;
   if(PGV===null){const q=new URLSearchParams(location.search);PGV=q.get('order_nsu')?{order_nsu:q.get('order_nsu'),transaction_nsu:q.get('transaction_nsu')||'',slug:q.get('slug')||''}:false;if(PGV)history.replaceState(null,'',location.pathname+location.hash)}
-  fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{B.srv=j.ligado===true},()=>{B.srv=false}).then(()=>BK===B&&fill());
+  bkSrv(B);
   const g=pgLoc(),id=PGV?.order_nsu||(g&&Date.now()-g.t<3*864e5?g.id:'');if(id){B.ped={id,st:'conferindo'};B.pgOk=true;bkConfere(B,PGV?8:1)}}
+const bkSrv=B=>fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{B.srv=j.ligado===true},()=>{B.srv=false}).then(()=>BK===B&&fill());
 async function bkConfere(B,n){const id=B.ped.id;for(let i=0;i<n;i++){if(i)await new Promise(f=>setTimeout(f,3000));if(BK!==B)return;
     try{const s=PGV&&PGV.order_nsu===id?await pgPost('conferir',PGV):await pgPost('estado',{id});
       if(s.st==='agendado'){pgLoc(null);B.ped=null;B.pgOk=false;break}
@@ -2806,7 +2807,7 @@ const AJ=[
 ['Financeiro','local_atm',[
  ['Ver quanto entrou','faturamento recebido caixa dinheiro mes total planilha excel receita',['Abra <b>Financeiro</b> e escolha o período.','Use os filtros de aluno, planos, tipo ou desconto. Em <b>Planos</b> você pode marcar vários de uma vez.','Para levar ao Excel, toque em <b>Copiar planilha</b> e cole lá.'],'financeiro'],
  ['Calcular a comissão de um professor','comissao professor professora pagar porcentagem pilates planos',['Abra <b>Financeiro</b> e escolha o período.','Em <b>Planos</b>, marque todos os planos do professor.','Em <b>Comissão</b>, digite a porcentagem. O valor a pagar aparece na hora.','Toque em <b>Copiar resumo</b> para guardar ou mandar a lista.'],'financeiro'],
- ['Aula experimental de HYROX','hyrox experimental diaria paga pagamento infinitepay online',['No HYROX, a aula experimental custa uma diária de R$ 20,00.','Com o pagamento online ligado, a pessoa paga na página de agendamento e só depois escolhe o dia e o horário.','O valor entra sozinho no <b>Financeiro</b>, e a aula aparece na <b>Agenda</b> como já paga.','Quem pagou e não marcou o dia aparece em <b>Oportunidades</b>.'],'leads'],
+ ['Aula experimental de HYROX','hyrox experimental diaria paga pagamento infinitepay online',['No HYROX, a aula experimental custa uma diária de R$ 20,00.','Na página de agendamento, a pessoa paga primeiro e só depois escolhe o dia e o horário. Se o pagamento online estiver fora do ar, o horário não abre.','O valor entra sozinho no <b>Financeiro</b>, e a aula aparece na <b>Agenda</b> como já paga.','Quem pagou e não marcou o dia aparece em <b>Oportunidades</b>.'],'leads'],
  ['Aluno pagar a mensalidade pelo app','cobrar mensalidade link pix cartao infinitepay online pagar renovar sozinho baixa automatica',['O aluno vê o botão <b>Pagar mensalidade</b> no app dele a partir de 5 dias antes do vencimento, e também enquanto estiver bloqueado.','Quando ele paga, o plano renova sozinho a partir do vencimento antigo e o valor entra no <b>Financeiro</b>.','Aluno <b>inativo</b> não renova: precisa comprar um plano novo, com a data nova.','Se alguém pagar o mesmo link duas vezes, aparece <b>PAGAMENTO REPETIDO</b> no Financeiro. Devolva pelo app da InfinitePay.'],'inicio'],
  ['Lançar um valor avulso','avulso diaria camiseta produto recebimento vender lancar',['Abra <b>Financeiro</b> e toque em <b>+ Recebimento avulso</b>.','Escolha o aluno ou escreva o nome.','Preencha a descrição e o valor e toque em <b>Continuar</b> até o comprovante.'],'financeiro'],
  ['Reenviar um comprovante ou estornar','comprovante recibo segunda via estorno estornar devolver whatsapp',['Abra <b>Financeiro</b> ou a aba Financeiro da ficha do aluno.','Toque em <b>Comprovante</b> no lançamento.','Escolha enviar pelo WhatsApp, copiar o texto ou <b>Estornar</b>.','<b>Atenção:</b> o estorno corrige o registro no sistema. A devolução do dinheiro é feita por fora.'],'financeiro'],
@@ -3149,7 +3150,7 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
   const slots=turmas.flatMap(([id,a])=>slotsDe(id,B.d).map(h=>({id,h,l:livres(id)})));
   if(B.aid&&!slots.some(s=>s.id===B.aid&&s.h===B.h))B.aid=B.h='';
   if(!B.mod&&B.ped)B.mod=mods.find(([id])=>expPg(id))?.[0]||'';
-  const pgm=!!B.mod&&expPg(B.mod),onl=pgm&&bkPub()&&B.srv!==false&&!B.recep,pago=B.ped?.st==='pago',lib=!pgm||(B.pgOk&&(!onl||pago)),n0=pgm?(onl?3:2):1;
+  const pgm=!!B.mod&&expPg(B.mod),onl=pgm&&bkPub(),pago=B.ped?.st==='pago',lib=!pgm||(B.pgOk&&(!onl||pago)),n0=pgm?(onl?3:2):1;
   const musc=isM(B.mod),k=B.keep,dl=d=>d===today()?'Hoje':d===addD(today(),1)?'Amanhã':DIAS[new Date(d+'T12:00').getDay()];
   el.innerHTML=head+`<div class="bk-b">
    <div><h3><b>1</b>Qual modalidade?</h3><div class="opt">${mods.map(([id,m])=>`<button data-m="${esc(id)}" class="${B.mod===id?'on':''}"><span class="md"><i class="${modCls(id)}"></i>${esc(m.nome)}</span></button>`).join('')||'<p class="mut">Nenhuma aula na grade ainda.</p>'}</div></div>
@@ -3157,9 +3158,10 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
    ${pgm?`<div><h3><b>2</b>Aula experimental de ${esc(S.mod[B.mod].nome)}</h3><div class="bk-vl"><b>${brl(DIARIA)}</b><p>No ${esc(S.mod[B.mod].nome)}, a aula experimental tem o valor de ${brl(DIARIA)}, que é a nossa diária.</p>${B.pgOk?'':'<button class="p" id="bk_pc">Continuar</button>'}</div></div>`:''}
    ${pgm&&B.pgOk&&onl?`<div><h3><b>3</b>Pagamento</h3>${pago?'<div class="bk-pg"><span class="mi">check_circle</span><p><b>Pagamento confirmado!</b><br>Agora escolha o dia e o horário da sua aula.</p></div>'
      :B.srv===undefined||B.ped?.st==='conferindo'?`<div class="bk-pg es"><span class="mi">hourglass_top</span><p>${B.ped?'<b>Conferindo o seu pagamento…</b><br>Leva só alguns segundos.':'Um momento…'}</p></div>`
+     :B.srv===false&&!B.ped?`<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento online está fora do ar agora.</b><br>O horário só é liberado depois do pagamento. Tente de novo em alguns minutos ou fale com a 3REX no WhatsApp.</p><button id="bk_sv">Tentar de novo</button><a class="btn" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero fazer a aula experimental de '+S.mod[B.mod].nome+', mas o pagamento online não abriu.'))}">Falar no WhatsApp</a></div>`
      :`${B.ped?'<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento ainda não apareceu.</b><br>Se você já pagou, toque em conferir de novo. Não pague outra vez.</p><button id="bk_cf">Conferir de novo</button></div>':''}<div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label><label class="req">WhatsApp<input id="bk_tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(k.tel||'')}"></label>
       <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a entrar em contato comigo pelo WhatsApp sobre esta aula e os planos.</label>
-      <button class="bsv p" id="bk_pg" style="min-height:48px;font-size:16px">Pagar ${brl(DIARIA)}</button>${B.pgErr?'<button id="bk_rc">Continuar e pagar na recepção</button>':''}<p class="mut" style="margin:0">Pix ou cartão, pela InfinitePay. Depois de pagar, você volta para cá e escolhe o dia e o horário.</p></div>`}</div>`:''}
+      <button class="bsv p" id="bk_pg" style="min-height:48px;font-size:16px">Pagar ${brl(DIARIA)}</button><p class="mut" style="margin:0">Na página da InfinitePay, escolha <b>Pix</b>. Depois de pagar, você volta para cá e escolhe o dia e o horário.</p></div>`}</div>`:''}
    ${B.mod&&lib?`<div><h3><b>${n0+1}</b>Qual dia?</h3><div class="opt">${dias.map(d=>`<button data-d="${d}" class="${B.d===d?'on':''}">${dl(d)}<small>${d.slice(8)}/${d.slice(5,7)}</small></button>`).join('')||'<p class="mut">Sem horários nos próximos dias.</p>'}</div></div>`:''}
    ${B.d&&lib?`<div><h3><b>${n0+2}</b>Qual horário?</h3><div class="opt">${slots.map(s=>`<button data-a="${esc(s.id)}" data-h="${esc(s.h)}" class="${B.aid===s.id&&B.h===s.h?'on':''}"${s.l<=0?' disabled':''}>${esc(s.h)}<small>${s.l<=0?'Turma cheia':musc?'horário de chegada':s.l<99?s.l+' vaga'+(s.l>1?'s':''):''}</small></button>`).join('')}</div></div>`:''}
    ${B.aid&&lib?`<div><h3><b>${n0+3}</b>Seus dados</h3><div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
@@ -3175,10 +3177,10 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
   el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{BK.d=b.dataset.d;BK.aid=BK.h='';fill()});
   el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{BK.aid=b.dataset.a;BK.h=b.dataset.h;fill()});
   if($('bk_pc'))$('bk_pc').onclick=()=>{B.pgOk=true;fill()};
-  if($('bk_rc'))$('bk_rc').onclick=()=>{bkFormSave();B.recep=true;fill()};
+  if($('bk_sv'))$('bk_sv').onclick=()=>{B.srv=undefined;fill();bkSrv(B)};
   if($('bk_cf'))$('bk_cf').onclick=()=>{B.ped.st='conferindo';fill();bkConfere(B,3)};
   if($('bk_pg'))$('bk_pg').onclick=async e=>{bkFormSave();const k=B.keep;if(k.nome.trim().split(/\s+/).length<2)return toast('Escreva o nome completo.');if(dig(k.tel).length<10)return toast('Escreva o WhatsApp com DDD.');if(!k.ok)return toast('Marque a autorização de contato para continuar.');
-    const b=e.target;b.disabled=true;b.textContent='Abrindo o pagamento…';try{const x=await pgPost('novo',{nome:k.nome.trim(),tel:dig(k.tel),ok:true});pgLoc({id:x.id,t:Date.now()});location.href=x.url}catch(x){B.pgErr=true;toast(x.pg?x.message:'Sem conexão com o pagamento agora. Tente de novo.');fill()}};
+    const b=e.target;b.disabled=true;b.textContent='Abrindo o pagamento…';try{const x=await pgPost('novo',{nome:k.nome.trim(),tel:dig(k.tel),ok:true});pgLoc({id:x.id,t:Date.now()});location.href=x.url}catch(x){toast(x.pg?x.message:'Sem conexão com o pagamento agora. Tente de novo.');fill()}};
   if($('bk_ok'))$('bk_ok').onclick=async e=>{bkFormSave();const k=BK.keep,tel=dig(k.tel);
     if(k.nome.trim().split(/\s+/).length<2)return toast('Escreva o nome completo.');if(tel.length<10)return toast('Escreva o WhatsApp com DDD.');
     if(musc&&!BK.serie)return toast('Diga se você já tem uma série.');if(!k.ok)return toast('Marque a autorização de contato para continuar.');
