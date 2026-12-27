@@ -30,7 +30,9 @@ service cloud.firestore {
     function presencaMinha(a, n) { return n.diff(a).affectedKeys().hasOnly(['pres']) && a.get('pres', '') == '' && n.pres is string && meuCli(a.cid); }
     function possoCancelar(a) { return a.get('pres', '') == '' && !('tp' in a) && meuCli(a.cid); }
     // experimental da pagina publica: nunca em nome de um aluno cadastrado
-    function visita(x) { return x.exp == true && !('cid' in x) && !('pres' in x); }
+    // HYROX so entra pelo servidor de pagamento (servidor/pagamento.js), depois de pago
+    function visita(x) { return x.exp == true && !('cid' in x) && !('pres' in x) && !('pago' in x) && x.aula is string
+      && get(/databases/$(database)/documents/aulas/$(x.aula)).data.mod != 'hyrox'; }
 
     match /{doc=**} { allow read, write: if equipe(); }
 
