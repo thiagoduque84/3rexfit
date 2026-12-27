@@ -34,12 +34,13 @@ test('pedidos da tela: conectar, codigo, desconectar; antigo ou repetido nao val
 test('retoma so quem ficou sem resposta', async () => { const x = monta(); await x.z.retomar(); assert.deepEqual(x.r, [['a', '1']]); });
 test('conversa de teste devolve a resposta sem mostrar erro interno', async () => {
   const x = monta(), vai = async (b, em = AGORA) => { let r = null; await x.z.testar({ set: async v => { r = v; } }, b, em); return r; };
-  assert.deepEqual(await vai({}), { r: { resposta: 'oi' } }); assert.equal(x.esperou, 7500); assert.match((await vai({ ruim: 1 })).erro, /Escreva/); assert.doesNotMatch((await vai({ cai: 1 })).erro, /secreta/); assert.equal(await vai({}, AGORA - 200e3), null); assert.equal(await vai({ r: {} }), null);
+  assert.deepEqual(await vai({}), { r: { resposta: 'oi' } }); assert.equal(x.esperou, 4000); assert.match((await vai({ ruim: 1 })).erro, /Escreva/); assert.doesNotMatch((await vai({ cai: 1 })).erro, /secreta/); assert.equal(await vai({}, AGORA - 200e3), null); assert.equal(await vai({ r: {} }), null);
 });
 test('envio: um por vez, com digitando e pausa; restricao do WhatsApp para tudo', async () => {
   const l = []; let t = AGORA, cod = ''; const n = k => async (c, x) => { l.push([k, c, x]); }, linha = { visto: n('visto'), digitando: n('dig'), enviar: async (c, x, id) => { if (cod) throw Object.assign(new Error('recusou'), { cod }); l.push(['env', c, x, id]); } };
   const e = criarEnvio({ linha, espera: async ms => { l.push(['espera', ms]); }, acaso: () => 0, agora: () => t }); e.chegou('A', { id: 'k1' }); e.chegou('A', { id: 'k2' }); const [a] = await Promise.all([e.zap({ chat: 'A' }, 'oi'), e.zap({ chat: 'B' }, 'x'.repeat(900))]);
-  assert.deepEqual(l.map(x => x[0]), Array(2).fill(['visto', 'dig', 'espera', 'dig', 'env', 'espera']).flat()); assert.deepEqual(l[0][1].map(k => k.id), ['k1', 'k2']); assert.deepEqual(l[6][1], []); assert(l[2][1] >= 2000); assert.equal(l[8][1], 15000); assert(e.meu(a)); assert(!e.meu('Z'));
+  assert.deepEqual(l.map(x => x[0]), Array(2).fill(['visto', 'dig', 'espera', 'dig', 'env', 'espera']).flat()); assert.deepEqual(l[0][1].map(k => k.id), ['k1', 'k2']); assert.deepEqual(l[6][1], []); assert.equal(l[2][1], 3000); assert.equal(l[8][1], 3000); assert(e.meu(a)); assert(!e.meu('Z'));
+  l.length = 0; await e.zap({ chat: 'A' }, 'oi', null, t - 2500); await e.zap({ chat: 'A' }, 'oi', null, t - 60e3); assert.deepEqual(l.filter(x => x[0] === 'espera').map(x => x[1]), [700, 1000, 700, 1000]); await e.zap({ chat: 'A' }, 'oi', null, t - 1000); assert.equal(l.filter(x => x[0] === 'espera')[4][1], 2000); // desconta o que a IA ja demorou
   cod = '500'; await assert.rejects(e.zap({ chat: 'A' }, 'oi')); assert(!e.parado()); cod = '463'; await assert.rejects(e.zap({ chat: 'A' }, 'oi')); assert(e.parado()); cod = ''; await assert.rejects(e.zap({ chat: 'A' }, 'oi'), /parado/); t += 13 * 3600e3; assert(await e.zap({ chat: 'A' }, 'oi')); e.parar(t + 5); assert(e.parado());
 });
 test('linha: QR, conectar, queda, recusa e aparelho removido', async t => {
