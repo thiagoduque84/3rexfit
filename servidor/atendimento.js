@@ -6,8 +6,9 @@
 const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
 const { soma } = require('./pagamento');
+const saude = require('./saude'), treino = require('./treino');
 const MODELO = 'claude-opus-5-6', SITE = 'https://thiagoduque84.github.io/3rexfit/', AGENDAR = SITE + 'agendar/', APP = SITE + 'aluno/';
-const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_DIA = 40, JUNTA = 8000, PASSOS = 6;
+const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_DIA = 40, JUNTA = 2500, PASSOS = 6;
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const PASSOU = 'Vou chamar alguém da equipe pra te ajudar com isso, tá? Assim que der, te respondem por aqui!';
 const dig = s => String(s ?? '').replace(/\D/g, '');
@@ -52,9 +53,9 @@ function textoPlano(c, dia) {
 }
 function textoTreino(l, dia, agoraISO) {
   const ordem = ([i, x]) => (x.criado || '') + ' ' + i, espera = l.filter(([, x]) => x.auto && !x.lib && (x.conf || (x.liberaEm && agoraISO < x.liberaEm))), v = l.filter(x => !espera.includes(x)), auto = v.filter(([, x]) => x.auto).sort((a, b) => ordem(b).localeCompare(ordem(a)))[0];
-  const t = v.filter(x => !x[1].auto || x === auto).map(([, x]) => { const n = linha(x.nome, 80) || 'atual', como = x.auto ? 'peça a troca no app, na aba Treinos' : 'fale com o professor para trocar'; return !x.validade ? `Seu treino "${n}" não tem data de troca marcada.` : x.validade < dia ? `Seu treino "${n}" venceu em ${br(x.validade)}. Já dá pra trocar: ${como}.` : `Seu treino "${n}" vale até ${br(x.validade)} (${faltam(x.validade, dia)}). Depois disso, ${como}.`; });
+  const t = v.filter(x => !x[1].auto || x === auto).map(([, x]) => { const n = linha(x.nome, 80) || 'atual', como = x.auto ? 'peça a troca aqui comigo ou no app, na aba Treinos' : 'fale com o professor para trocar'; return !x.validade ? `Seu treino "${n}" não tem data de troca marcada.` : x.validade < dia ? `Seu treino "${n}" venceu em ${br(x.validade)}. Já dá pra trocar: ${como}.` : `Seu treino "${n}" vale até ${br(x.validade)} (${faltam(x.validade, dia)}). Depois disso, ${como}.`; });
   if (espera.length) t.push('Tem um treino novo seu sendo preparado. Ele aparece no app quando for liberado.');
-  return t.length ? t.join('\n') + `\nOs exercícios ficam no app: ${APP}` : `Não achei um treino seu no sistema. Se o seu plano tem musculação, dá pra pedir pelo app, na aba Treinos: ${APP}`;
+  return t.length ? t.join('\n') + `\nOs exercícios ficam no app: ${APP}` : `Não achei um treino seu no sistema. Se o seu plano tem musculação, dá pra pedir aqui comigo ou no app, na aba Treinos: ${APP}`;
 }
 
 /* Feriados e horarios especiais cadastrados na tela, de hoje em diante. */
@@ -73,6 +74,16 @@ const mapa = cfg => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google
 function anexar(ids, { cfg, fotos = {} }) {
   return [...new Set((Array.isArray(ids) ? ids : []).map(i => String(i).replace(/^.*\b(?:imagem|anexo)\s+|[[\]\s]/g, '')))].map(id => id === 'local' ? (ponto(cfg) || mapa(cfg)) && { tipo: 'local', nome: 'Localização', ...(ponto(cfg) || { link: mapa(cfg) }), endereco: txt(cfg.endereco, 500) } : Object.hasOwn(fotos, id) && { tipo: 'foto', id, nome: linha(fotos[id].nome, 60) || 'Imagem' }).filter(Boolean).slice(0, 5);
 }
+const TREINO = `<conhecimento_de_treino>
+- Níveis: o iniciante aprende o movimento, com poucas técnicas; o intermediário ganha carga e bi-sets; o avançado reveza fases de volume, força e intensidade. Na 3REX o treino vale 30 dias, e quem treinou bem sobe um degrau a cada troca.
+- Frequência: treinar cada grupo muscular umas 2 vezes por semana é melhor do que uma vez só.
+- Massa: perto de 10 séries por grupo na semana, em geral de 6 a 15 repetições. Força: peso alto, poucas repetições (até 6) e 2 minutos ou mais de descanso. Emagrecer: musculação junto com aeróbico e alimentação; suar mais não é queimar mais.
+- Carga certa: terminar a série sentindo que ainda faria de 1 a 3 repetições boas. Completou todas com folga, sobe um pouco, uns 2% a 5%. Não precisa ir até a falha sempre.
+- Bi-set: dois exercícios seguidos, sem descanso entre eles. Economiza tempo, e com músculos opostos, como bíceps e tríceps, o rendimento se mantém. Tri-set: três seguidos. Drop-set: na última série, tirar uns 20% do peso e continuar. Rest-pause: pausa de 15 segundos e mais algumas repetições. Pirâmide: sobe o peso e baixa as repetições. Essas técnicas são para quem já domina o movimento.
+- Execução: descer controlando, amplitude completa sem dor, abdômen firme, soltar o ar na força. Aquecer com 1 ou 2 séries leves do primeiro exercício.
+- Semana mais leve a cada 4 ou mais, para recuperar. Dormir bem e comer proteína contam tanto quanto o treino.
+- Faltou uns dias: retome de onde parou. Parou mais de duas semanas: volte com menos peso.
+</conhecimento_de_treino>`;
 function contexto({ cfg, planos, mods, aulas, dias = {}, fotos = {}, aprendeu = [] }, hoje = agoraBR(new Date()).dia) {
   const nome = id => mods[id]?.nome || id, ord = (a, b) => a.localeCompare(b, 'pt-BR');
   const P = Object.entries(planos).filter(([id, p]) => cfg.planos?.[id] === true && +p.valor > 0).map(([id, p]) => ({ ...p, _id: id })).map(p =>
@@ -113,7 +124,8 @@ Primeiro acesso: entrar com o CPF; a senha são os 6 números da data de nascime
 Rosto: no Início ou no Perfil do app, o aluno maior de 18 anos cadastra o próprio rosto para entrar olhando para a câmera da recepção. Quem não quiser usa o QR Code.
 Aulas: sempre agendar antes pelo app. Cada aula abre para agendamento no dia anterior, quando termina aquele mesmo horário. A musculação não precisa de agendamento.
 A mensalidade seguinte é paga pelo próprio app.
-</app_do_aluno>`;
+</app_do_aluno>
+${TREINO}`;
 }
 const REGRAS = `Você faz o atendimento da 3REX Training Club, uma academia, pelo WhatsApp. Converse como um bom atendente de recepção, daqueles que gostam de gente: atencioso, leve e direto, em português do Brasil do dia a dia.
 
@@ -135,7 +147,7 @@ O que você pode afirmar
 - <respostas_da_equipe> são respostas aprovadas pela equipe. Use quando a dúvida for a mesma, com as suas palavras. Se uma delas não bater com os planos ou horários, passe para a equipe.
 - Se a informação não estiver nos dados, diga que vai confirmar com a equipe e passe a conversa.
 - <dias_especiais> são os feriados e dias com horário diferente. Nesses dias vale só o que está ali, no lugar dos horários normais, das informações da academia, das respostas da equipe e das imagens. Se a pessoa perguntar por um desses dias, ou por um período que inclua algum deles, conte o que muda. Se perguntar por um feriado que não está ali, passe para a equipe.
-- Não dê orientação médica nem de treino. Diante de dor, lesão ou problema de saúde, passe para a equipe.
+- Saúde: quem responde sobre dor, lesão, doença, remédio, gravidez e cirurgia é o sistema, com textos conferidos. Onde aparece [falou de uma questão de saúde], isso já foi respondido: não comente, não pergunte o que é e não dê opinião. Se a pessoa falar de saúde e o sistema não tiver respondido, passe para a equipe.
 
 Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
 
@@ -157,6 +169,13 @@ Matrícula, só quando a pessoa disser que quer se matricular ou fechar:
 5. Depois de pago, ajude com o app: baixar, primeiro acesso, rosto e agendamento das aulas.
 Quem já é aluno renova pelo app.
 Nunca peça nome, CPF, data de nascimento, e-mail, telefone, foto de documento, senha nem dados de cartão: quando for preciso, o sistema pergunta. Dados pessoais aparecem escondidos para você, entre colchetes.
+
+Treino: aqui você pensa como um personal trainer experiente
+- Pode tirar dúvida geral de treino com segurança e em poucas palavras: para que serve um exercício, como executar, o que é uma técnica, quanto descansar, como subir a carga. Use <conhecimento_de_treino>. Dê a resposta e o porquê em uma frase.
+- Não escreva um treino inteiro na conversa nem invente série para a pessoa: o treino do aluno é montado pelo sistema, aparece no app e o professor acompanha.
+- Se o aluno reconhecido quiser trocar o treino, ou não tiver um e quiser montar, use trocar_treino. O sistema faz as perguntas, monta e grava. Trocar só um exercício é com o professor, na academia.
+- Se o número não for reconhecido, explique que a troca pode ser pedida no app, na aba Treinos.
+- Dieta e dose de suplemento são com nutricionista. Não indique remédio nem hormônio.
 
 Quem já é aluno
 - A situação da conversa diz se o número foi reconhecido. Só com o número reconhecido, use meus_dados quando a pessoa perguntar sobre o próprio plano, vencimento, treino, troca de treino ou aulas marcadas. O sistema escreve a resposta.
@@ -195,6 +214,7 @@ const FERRAMENTAS = [
   F('marcar_experimental', 'Marca a aula experimental depois que a pessoa escolheu o dia e o horário. Se faltar o nome, o sistema pergunta.', { data: T('AAAA-MM-DD, vinda de ver_horarios_experimental'), aula: T('Código da turma, vindo de ver_horarios_experimental'), hora: T('HH:MM, vinda de ver_horarios_experimental'), serie: { type: 'string', enum: ['propria', 'nossa', 'nao_se_aplica'], description: 'Só na musculação: propria se a pessoa traz o treino, nossa se a 3REX monta. Nas outras, nao_se_aplica.' } }),
   F('iniciar_matricula', 'Começa a matrícula no plano que a pessoa escolheu: o sistema recolhe os dados e manda o link de pagamento. Só use depois que ela disser, com as próprias palavras, que quer se matricular. Escolher modalidade ou perguntar preço não vale.', { plano: T('Código do plano, o que vem depois de "plano" entre colchetes') }),
   F('meus_dados', 'Responde ao aluno reconhecido pelo telefone sobre o próprio cadastro. O sistema busca e escreve a resposta sozinho.', { assunto: { type: 'string', enum: ['plano', 'treino', 'aulas'], description: 'plano: plano e vencimento. treino: treino atual e quando troca. aulas: aulas marcadas.' } }),
+  F('trocar_treino', 'Começa a troca do treino de musculação do aluno reconhecido, ou a montagem do primeiro. O sistema faz as perguntas, monta e grava no app. Só use quando ele pedir um treino novo. Não serve para trocar um exercício só.', {}),
   F('conferir_pagamento', 'Consulta no sistema se o pagamento da matrícula desta conversa já foi aprovado.', {})
 ];
 /* cliente: SDK da Anthropic. usar(nome, dados) -> texto. Se a resposta nao servir, devolve null e a conversa vai para a equipe. */
@@ -233,7 +253,7 @@ const esconde = t => String(t).replace(/[^\s@,;:]+@[^\s@]+\.[^\s@,;]+/g, '[e-mai
 const primeiro = n => { const p = linha(n, 80).split(' ')[0].toLowerCase(); return p.length > 1 ? p.replace(/^./, x => x.toUpperCase()) : ''; };
 const semNome = (t, completo) => linha(completo, 80).split(' ').filter(p => p.length > 2 && !/^(?:das?|dos?|de)$/i.test(p)).reduce((s, p) => s.replace(new RegExp('(?<!\\p{L})' + p.replace(/[^\p{L}]/gu, '.') + '(?!\\p{L})', 'giu'), '[nome]'), t).replace(/\[nome\](?: (?:d[aeo]s? )?\[nome\])+/g, '[nome]');
 const comNome = (t, nome) => t.replace(/([,\s]*)\[nome\]/g, (_, a) => nome ? a + nome : '').trim();
-const paraIA = (msgs, completo) => msgs.map(m => ({ de: m.de, txt: m.priv ? (m.de === 'cliente' ? '[informou dados do cadastro]' : '[o sistema tratou de dados pessoais dela aqui]') : (m.audio ? '(áudio) ' : '') + semNome(esconde(m.txt), completo) }));
+const paraIA = (msgs, completo) => msgs.map(m => ({ de: m.de, txt: m.priv ? m.ia || (m.de === 'cliente' ? '[informou dados do cadastro]' : '[o sistema tratou de dados pessoais dela aqui]') : (m.audio ? '(áudio) ' : '') + semNome(esconde(m.de === 'cliente' ? saude.semSaude(m.txt) : m.txt), completo) }));
 
 /* Duvida ou comentario no meio do cadastro, mesmo sem ponto de interrogacao. E decidido aqui, porque os dados do cadastro nao podem ir para a IA. */
 const COMECA = /^(?:(?:oi|ola|mas|e|ah|entao|antes|so|perai|pera|certo|ok|tipo|moca?|duda) )*(?:qual|quais|quanto|quantos|quantas|quando|como|onde|que|quem|por ?que|tem|temos|voces?|vcs?|aceita|aceitam|pode|posso|podem|da pra|da para|funciona|serve|precisa|preciso|tenho que|e se|sera|uma? (?:duvida|pergunta)|queria|quero|gostaria|me (?:fala|diz|tira|explica|manda)|e possivel|abre|abrem|fecha|fica|custa|faz|fazem)\b/;
@@ -260,7 +280,7 @@ function semConvite(resposta, t, msgs) {
 
 /* Ficha: o sistema pergunta os dados, um por vez, sem a IA. */
 const FALTA = { nome: 'o seu nome completo', cpf: 'o seu CPF', nascimento: 'a sua data de nascimento', email: 'o seu e-mail, ou "pular"', confirma: '"sim", se os dados estiverem certos' };
-const volta = f => `Quando quiser continuar ${f.para === 'experimental' ? 'a marcação da aula' : 'a matrícula'}, é só me mandar ${FALTA[f.passo]}.`;
+const volta = f => f.para === 'treino' ? `Quando quiser continuar a troca do treino, é só me mandar ${treino.FALTA(f)}` : `Quando quiser continuar ${f.para === 'experimental' ? 'a marcação da aula' : 'a matrícula'}, é só me mandar ${FALTA[f.passo]}.`;
 const PERGUNTA = { nome: 'Me passa o seu nome completo?', cpf: 'E o seu CPF?', nascimento: 'Qual é a sua data de nascimento? Pode ser assim: 05/03/1990', email: 'E o seu e-mail? Se preferir não informar, é só escrever "pular".' };
 const DENOVO = { nome: 'Preciso do nome e do sobrenome, só com letras.', cpf: 'Esse CPF não confere.', nascimento: 'Não entendi a data. Escreva com dia, mês e ano.', email: 'Esse e-mail não parece certo.' };
 function colher(t, passo) {
@@ -410,6 +430,11 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         } else r = textoPlano(eu.d, t.dia);
         saiu.priv = true; return { fim: r };
       },
+      async trocar_treino() {
+        if (est.ficha) return 'O sistema já está recolhendo os dados.';
+        if (!eu) throw erro('Este número não foi reconhecido como o de um aluno só. Diga que a troca pode ser pedida no app, na aba Treinos, ou passe para a equipe.');
+        const z = await abrirTroca(false); saiu.priv = true; if (z.passar) saiu.passar = z.motivo; return { fim: z.diz };
+      },
       ver_horarios_experimental: usos.ver_horarios_experimental, conferir_pagamento: usos.conferir_pagamento,
       async marcar_experimental(x) {
         if (est.ficha) return 'O sistema já está recolhendo os dados.';
@@ -426,7 +451,22 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         await guarda({ ficha: { para: 'matricula', passo: 'nome', erros: 0, args: { plano }, dados: {} } }); return { fim: `Que bom! Então vamos fazer a sua matrícula no plano ${planos[plano].nome}, ${brl(planos[plano].valor)}. Vou te pedir uns dados, um de cada vez. Se bater alguma dúvida no meio, é só perguntar.\n\n${PERGUNTA.nome}` };
       }
     };
-    return { usos, guarda, saiu, ia: async (nome, x) => { if (!Object.hasOwn(ia, nome)) throw erro('Ferramenta desconhecida.'); const z = await ia[nome](x); log('atendimento: usou', nome); return z; } };
+    const treinosDele = async () => (await db.collection('clientes/' + eu.id + '/treinos').get()).docs.map(d => [d.id, d.data()]);
+    async function abrirTroca(dor) {
+      const t = hoje(), z = treino.comecar({ c: eu.d, lista: await treinosDele(), planos, dia: t.dia, iso: agora().toISOString(), dor });
+      if (z.ficha) await guarda({ ficha: z.ficha }); return z;
+    }
+    /* mesmos dados e mesmas regras do questionario do app */
+    async function gravarTroca(r, cedo) {
+      const t = hoje(), lista = await treinosDele(); if (treino.situacao(lista, t.dia, agora().toISOString()).esp) return 'Já tem um treino novo seu a caminho. Ele aparece no app assim que for liberado.';
+      const m = (await db.doc('config/treino').get()).data()?.min, min = m !== '' && m != null && Number.isFinite(+m) ? +m : 120, z = treino.montar({ r, c: eu.d, lista, dia: t.dia, hora: t.hora, agora: agora(), min, cedo });
+      if (!simula) await db.runTransaction(async tr => {
+        const rt = db.doc('clientes/' + eu.id + '/treinos/' + z.id), rc = db.doc('clientes/' + eu.id); if ((await tr.get(rt)).exists) throw erro(EQ + 'a troca do treino precisa ser conferida.');
+        tr.set(rt, z.x); tr.update(rc, { anam: z.anam });
+      });
+      return treino.recado(z, t.dia);
+    }
+    return { usos, guarda, saiu, abrirTroca, gravarTroca, ia: async (nome, x) => { if (!Object.hasOwn(ia, nome)) throw erro('Ferramenta desconhecida.'); const z = await ia[nome](x); log('atendimento: usou', nome); return z; } };
   }
   async function situacao(est, { aluno, eu, varios }, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
@@ -434,13 +474,22 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       est.ped && 'Não fale de matrícula nem de pagamento se ela não tocar no assunto.', est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
-  async function preencher(t, est, planos, { usos, guarda }) {
+  async function preencher(t, est, planos, { usos, guarda, gravarTroca }) {
     const f = est.ficha, n = norm(t), dados = { ...f.dados }, sai = (resposta, x = {}) => ({ resposta, passar: false, motivo: '', interessado: true, priv: true, privCli: true, ...x });
     const equipe = async motivo => { await guarda({ ficha: null }); return sai(PASSOU, { passar: true, motivo }); };
     const passo = async (p, antes = '') => { await guarda({ ficha: { ...f, dados, passo: p, erros: 0 } }); return sai(antes + (p === 'confirma' ? `Confira os seus dados:\n\nNome: ${dados.nome}\nCPF: ${dados.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}\nNascimento: ${br(dados.nascimento)}\nE-mail: ${dados.email || 'não informado'}\nPlano: ${planos[f.args.plano]?.nome}\n\nEstá tudo certo? Responda *sim* ou diga o que precisa corrigir.` : PERGUNTA[p])); };
     if (/^(espera|pera|perai|calma|um momento|um minuto|um instante|so um|ja volto|to procurando)\b/.test(n) && !duvida(t)) return sai('Claro, sem pressa! ' + volta(f));
     if (/^(cancela|parar|para|desistir|desisto|sair|menu|deixa pra la|agora nao|nao quero|depois|mais tarde|vou pensar|quero pensar|deixa eu pensar)\b|^cancelar$/.test(n)) { await guarda({ ficha: null }); return n === 'menu' ? { ...sai(MENU), menu: true, priv: false } : sai('Tudo bem, parei por aqui. Quando quiser continuar, é só me chamar!'); }
     if (/\b(atendente|humano|recepcao|recepcionista|falar com alguem|falar com uma pessoa)\b/.test(n)) return equipe('Pediu uma pessoa durante o cadastro');
+    if (f.para === 'treino') {
+      const z = treino.passo(f, t);
+      if (z?.para) { await guarda({ ficha: null }); return sai(z.para, { interessado: false }); }
+      if (z?.pronto) { const x = await gravarTroca(z.pronto, f.args.cedo); await guarda({ ficha: null }); return sai(x, { interessado: false }); }
+      if (z) { await guarda({ ficha: z.ficha }); return sai(z.diz, { interessado: false }); }
+      if (duvida(t) || saude.falaSaude(t)) return null;
+      if (f.erros >= 2) return equipe('Precisa de ajuda para trocar o treino');
+      await guarda({ ficha: { ...f, erros: f.erros + 1 } }); return sai('Não entendi. ' + treino.pergunta(f), { interessado: false });
+    }
     if (f.passo === 'confirma') {
       const qual = [['nascimento', /nasc|data/], ['email', /mail/], ['cpf', /cpf/], ['nome', /nome/]].find(([, r]) => r.test(n))?.[0];
       if (qual) { dados[qual] = null; Object.assign(dados, colher(t, '')); return dados[qual] == null ? passo(qual) : passo('confirma'); }
@@ -473,6 +522,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const sai = (motivo, interessado = false) => ({ resposta: PASSOU, passar: true, motivo, interessado });
     const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula, eu, quer: () => querMatricula(t, msgs.filter(m => m.de === 'ia').at(-1)?.txt) });
     let t = desde(msgs), confirmou = false;
+    const urg = saude.responde(t); if (urg?.urgente) { await fer.guarda({ ficha: null, saude: null }); return { resposta: urg.texto, passar: true, motivo: urg.id === 'vida' ? 'URGENTE: precisa de acolhimento agora' : 'URGENTE: sinal de alerta de saúde', interessado: false, priv: true }; } // antes de tudo, ate da idade
     const menor = async () => { await fer.guarda({ menor: true, adulto: false, ficha: null }); return { resposta: MENOR, passar: true, motivo: 'Menor de 18 anos', interessado: false }; };
     if (est.adulto && seDiz(t) === 'menor') return menor();
     if (!est.adulto) {
@@ -486,26 +536,40 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         confirmou = true;
       }
     }
-    if (est.ficha) { const r = await preencher(t, est, planos, fer); if (r) return r; }
-    const q = est.ficha ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora, nome); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
-    const ctx = contexto(D, hoje().dia), estado = await situacao({ ...est, mandou, nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou); let r;
+    if (est.ficha?.para === 'treino') { const r = await preencher(t, est, planos, fer); if (r) return r; }
+    /* saude: o sistema responde com os textos de saude.js. A IA so recebe o que sobrar da mensagem, sem a parte de saude. */
+    const ultSaude = est.saude && agora().getTime() - est.saude.em < HORA ? est.saude : null, sd = saude.responde(t, ultSaude); let antes = '';
+    if (sd) {
+      await fer.guarda({ saude: { id: sd.id, usou: sd.usou || [], em: agora().getTime() } }); const musc1 = eu && sd.regiao?.length && !est.ficha;
+      if (sd.passa) { await fer.guarda({ ficha: null }); return { resposta: sd.texto, passar: true, motivo: 'Dúvida de saúde', interessado: false, priv: true }; }
+      if (eu && !est.ficha && treino.querTroca(t)) { const z = await fer.abrirTroca(true); return { resposta: sd.texto + '\n\n' + z.diz, passar: !!z.passar, motivo: z.motivo || '', interessado: false, priv: true }; }
+      if (musc1 && !(ultSaude && ultSaude.id === sd.id)) sd.texto += '\n\nSe quiser que eu troque o seu treino por um que poupe essa região, me escreve "quero trocar meu treino". O professor confere antes de liberar.';
+      if (!saude.temResto(t)) return { resposta: est.ficha ? sd.texto + '\n\n' + volta(est.ficha) : sd.texto, passar: false, motivo: '', interessado: false, priv: true };
+      antes = sd.texto;
+    }
+    if (est.ficha && est.ficha.para !== 'treino' && !sd) { const r = await preencher(t, est, planos, fer); if (r) return r; }
+    if (eu && !est.ficha && !sd && treino.querTroca(t)) { const z = await fer.abrirTroca(false); return { resposta: z.diz, passar: !!z.passar, motivo: z.motivo || '', interessado: false, priv: true }; }
+    const q = est.ficha || antes ? null : rapida(t, msgs, D, agora().getTime(), hoje().hora, nome); if (q) return { passar: false, motivo: '', interessado: false, ...q, anexos: anexar(q.anexos, D) };
+    const ctx = contexto(D, hoje().dia), estado = await situacao({ ...est, mandou, nova: !msgs.some(m => m.de === 'ia' && !m.idade) }, quem, confirmou) + (antes ? ' O sistema já respondeu a parte de saúde da última mensagem: responda só ao resto, sem cumprimentar e sem falar de saúde.' : ''); let r;
     const chama = extra => ia({ ctx, agora: quando(), estado: estado + extra, msgs: paraIA(msgs, completo), usar: fer.ia });
+    /* se a IA falhar ou passar para a equipe, a parte de saude ja sai junto */
+    const comSaude = z => antes ? { ...z, resposta: antes + '\n\n' + z.resposta, priv: true, ia: '[respondeu sobre saúde] ' + z.resposta } : z;
     try {
       r = await chama('');
       if (r?.passar && soPilates(t, msgs)) r = await chama(' ATENÇÃO: ela ainda não recebeu os valores e os horários do Pilates. Mande agora o que houver nos dados e nos anexos, com passar false. Só passe para a equipe se não houver nada sobre Pilates.') || r;
     } catch (e) {
       if (!e.cota) throw e; // limite gratis do dia: o menu segura a conversa e a equipe e avisada
       const ja = msgs.filter(m => m.de === 'ia').at(-1)?.cota;
-      return ja ? sai('O limite grátis da IA acabou por hoje') : { resposta: `Já avisei a equipe, que vai te responder por aqui. Enquanto isso, posso ajudar por estas opções. É só mandar o número:\n\n${OPCOES}`, passar: false, menu: true, cota: true, motivo: 'O limite grátis da IA acabou por hoje', interessado: false };
+      return comSaude(ja ? sai('O limite grátis da IA acabou por hoje') : { resposta: `Já avisei a equipe, que vai te responder por aqui. Enquanto isso, posso ajudar por estas opções. É só mandar o número:\n\n${OPCOES}`, passar: false, menu: true, cota: true, motivo: 'O limite grátis da IA acabou por hoje', interessado: false });
     }
-    if (!r) return sai('A IA não conseguiu responder');
+    if (!r) return comSaude(sai('A IA não conseguiu responder'));
     const { fontes = [], ...z } = r;
-    if (!precoOk(z.resposta, ctx + fontes.join(' '))) return sai('A IA ia citar um valor fora da tabela', z.interessado);
-    if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return sai('A IA ia mandar um link errado', z.interessado);
-    z.anexos = anexar(z.anexos, D); z.resposta = comNome(fontes.length ? z.resposta : semConvite(z.resposta, t, msgs), nome); if (fer.saiu.priv) z.priv = true;
+    if (!precoOk(z.resposta, ctx + fontes.join(' '))) return comSaude(sai('A IA ia citar um valor fora da tabela', z.interessado));
+    if (!linkOk(z.resposta, [ctx, estado, ...fontes].join(' ').match(/https?:\/\/[^\s)>\]]+/g) || [])) return comSaude(sai('A IA ia mandar um link errado', z.interessado));
+    z.anexos = anexar(z.anexos, D); z.resposta = comNome(fontes.length ? z.resposta : semConvite(z.resposta, t, msgs), nome); if (fer.saiu.priv) z.priv = true; if (fer.saiu.passar) Object.assign(z, { passar: true, motivo: fer.saiu.passar });
     if (est.ficha && !fontes.includes(z.resposta) && !z.passar) z.resposta += '\n\n' + volta(est.ficha);
     if (est.ficha && z.passar) await fer.guarda({ ficha: null });
-    return z;
+    return comSaude(z);
   }
   /* Quem e, pelo telefone. eu: um cadastro so, de maior de idade (ou sem data de nascimento). so: apenas menores nesse telefone. */
   async function identifica(tel, d = {}) {
@@ -534,7 +598,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       const s = db.doc('atendimentoAprender/' + d.aprendeId), x = (await s.get()).data(); if (x?.st !== 'novo') return false; await s.set({ r: (x.r + '\n' + r).slice(0, 800) }, { merge: true }); return true;
     }
     let j = i - 1; while (j >= 0 && l[j].de !== 'cliente') j--; const q = []; for (; j >= 0 && l[j].de === 'cliente'; j--) if (!l[j].priv && !/^\[enviou /.test(l[j].txt)) q.unshift(l[j].txt);
-    const p = limpo(q.join(' '), 400); if (p.length < 6 || r.length < 12 || OI.test(norm(p))) return false;
+    const p = limpo(q.join(' '), 400); if (p.length < 6 || r.length < 12 || OI.test(norm(p)) || saude.falaSaude(q.join(' ')) || saude.falaSaude(r)) return false; // saude de alguem nao vira resposta pronta
     const id = 'ap' + hash(m.conv + m.id, 18); await db.doc('atendimentoAprender/' + id).set({ q: p, r, st: 'novo', em }); await ref(m.conv).set({ aprendeId: id }, { merge: true }); return true;
   }
   const passar = (conv, motivo) => ref(conv).set({ st: 'equipe', ate: agora().getTime() + PAUSA, motivo, espera: true }, { merge: true });
@@ -561,7 +625,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       if (d.msgs.filter(m => m.de === 'ia' && m.em > agora().getTime() - 24 * HORA).length >= MAX_DIA) { await passar(conv, 'Conversa muito longa'); return 'limite do dia'; }
       const tel = telBR(d.tel), quem = await identifica(tel, d), { aluno, so } = quem;
       if (d.menor || so) { await ref(conv).set({ st: 'equipe', ate: agora().getTime() + PAUSA, motivo: 'Menor de 18 anos', espera: true, menor: true }, { merge: true }); if (d.menor) return 'menor: com a equipe'; }
-      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha, adulto: d.adulto || quem.maior }), r = so ? { resposta: 'Olá! Já avisei a equipe da 3REX. Assim que possível, te respondem por aqui!', passar: true, motivo: 'Menor de 18 anos', interessado: false } : await pensar({ cfg, msgs: d.msgs, quem, tel, est, conv });
+      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha, saude: d.saude, adulto: d.adulto || quem.maior }), r = so ? { resposta: 'Olá! Já avisei a equipe da 3REX. Assim que possível, te respondem por aqui!', passar: true, motivo: 'Menor de 18 anos', interessado: false } : await pensar({ cfg, msgs: d.msgs, quem, tel, est, conv });
       // reserva a resposta: nao envia duas vezes, nem se a equipe assumiu ou chegou outra mensagem enquanto a IA pensava
       const vai = await db.runTransaction(async t => {
         const x = (await t.get(ref(conv))).data();
@@ -569,8 +633,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         t.set(ref(conv), { resp: id }, { merge: true }); return true;
       });
       if (!vai) return 'nao enviada';
-      const wid = await zap(d, r.resposta);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true, aprende: est.adulto && !est.menor ? em : 0 } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
+      const wid = await zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em);
+      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { st: 'equipe', ate: em + PAUSA, motivo: r.motivo || 'A IA pediu ajuda', espera: true, aprende: est.adulto && !est.menor ? em : 0 } : pausada(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
       if (r.opcoes) await zap(d, '', { tipo: 'enquete' }).catch(e => log('atendimento: enquete', String(e.message).slice(0, 200))); // sem ela, a pergunta escrita continua valendo
       for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));

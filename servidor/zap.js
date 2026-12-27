@@ -72,22 +72,23 @@ function criarLinha({ b, pasta, ao, dorme = ms => new Promise(f => setTimeout(f,
   };
 }
 
-/* Envio com ritmo de gente: um de cada vez, com "digitando" pelo tamanho do texto e pausa entre um e outro. Se o WhatsApp restringir o numero (463 ou 475), para tudo por 12 horas. */
+/* Envio com ritmo de gente: um de cada vez, com "digitando" e pausa entre um e outro. Se o WhatsApp restringir o numero (463 ou 475), para tudo por 12 horas. */
 /* conteudo(anexo): transforma a imagem ou a localizacao no formato do WhatsApp */
 function criarEnvio({ linha, conteudo, espera = ms => new Promise(f => setTimeout(f, ms)), acaso = Math.random, agora = Date.now }) {
   const meus = new Set(), lidas = new Map(); let fila = Promise.resolve(), parado = 0;
-  const um = async (chat, texto, anexo) => {
+  /* desde: hora da mensagem da pessoa. A resposta sai de 3 a 5 segundos depois dela; se a IA demorar mais que isso, sai logo. */
+  const um = async (chat, texto, anexo, desde) => {
     if (agora() < parado) throw new Error('whatsapp restringiu o numero: envio parado');
     const id = '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase(); meus.add(id); if (meus.size > 500) meus.delete(meus.values().next().value);
     const l = lidas.get(chat) || []; lidas.delete(chat); await linha.visto(l).catch(() => {}); const manda = anexo ? await conteudo(anexo) : texto;
     if (!anexo) await linha.digitando(chat, true).catch(() => {});
-    await espera(anexo ? 1000 + acaso() * 1500 : Math.min(15000, 2000 + texto.length * 35) + acaso() * 3000); if (!anexo) await linha.digitando(chat, false).catch(() => {});
+    await espera(anexo ? 800 + acaso() * 700 : Math.max(700, (desde || agora()) + 3000 + acaso() * 2000 - agora())); if (!anexo) await linha.digitando(chat, false).catch(() => {});
     try { await linha.enviar(chat, manda, id); } catch (e) { if (['463', '475'].includes(e.cod)) parado = agora() + RESTRITO; throw e; }
-    await espera(2000 + acaso() * 3000); return id;
+    await espera(1000 + acaso() * 1000); return id;
   };
   return { meu: id => meus.has(id), parado: () => agora() < parado, parar: ate => { parado = Math.max(parado, ate || agora() + RESTRITO); },
     chegou: (chat, chave) => lidas.set(chat, [...(lidas.get(chat) || []), chave].slice(-20)),
-    zap: (d, texto, anexo) => { const r = fila.then(() => um(d.chat, texto, anexo)); fila = r.catch(() => {}); return r; } };
+    zap: (d, texto, anexo, desde) => { const r = fila.then(() => um(d.chat, texto, anexo, desde)); fila = r.catch(() => {}); return r; } };
 }
 
 /* Imagem que a equipe cadastrou na tela, ou a localizacao da academia. */
@@ -139,8 +140,8 @@ function criar({ db, at, linha, envio, ler = null, ouve = null, agora = Date.now
   }
   async function testar(ref, x, em) {
     if (x.r || x.erro || agora() - em > 120e3) return;
-    const t0 = agora(); // de 5 a 10 segundos, contando o tempo da IA: na tela, o mesmo ritmo do WhatsApp
-    try { const r = await at.teste(x); await espera(Math.max(0, 5000 + acaso() * 5000 - (agora() - t0))); await ref.set({ r }, { merge: true }); } catch (e) { log('teste:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ erro: e.publico ? e.message : 'A IA não respondeu agora. Tente de novo.' }, { merge: true }); }
+    const t0 = agora(); // de 3 a 5 segundos, contando o tempo da IA: na tela, o mesmo ritmo do WhatsApp
+    try { const r = await at.teste(x); await espera(Math.max(0, 3000 + acaso() * 2000 - (agora() - t0))); await ref.set({ r }, { merge: true }); } catch (e) { log('teste:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ erro: e.publico ? e.message : 'A IA não respondeu agora. Tente de novo.' }, { merge: true }); }
   }
   /* Imagem nova na tela: a IA escreve o que ela mostra, e a equipe confere. */
   const lendo = new Set();
