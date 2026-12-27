@@ -131,7 +131,7 @@ test('duvida no meio do cadastro nao vira nome, mesmo sem interrogacao', async (
 });
 test('anexos: imagem e localizacao saem depois do texto; codigo inventado e ignorado; falha chama a equipe', async () => {
   const extra = { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua B, 2', ponto: '-20.15, -40.18' }, 'atendimentoFotos/f1': { nome: 'Planos', texto: 'Lite: R$ 120/mês', ord: 1 } }, x = monta({ extra, r: { ...OK, resposta: 'Claro! Vou te mandar a tabela. O Lite é R$ 120.', anexos: ['[anexo f1]', 'f9', 'local', 'f1'] } });
-  await diz(x, 'm1', 'quais os planos?'); assert.deepEqual(x.anx, [{ tipo: 'foto', id: 'f1', nome: 'Planos' }, { tipo: 'local', nome: 'Localização', lat: -20.15, lng: -40.18, endereco: 'Rua B, 2' }]); assert.match(x.ia[0].ctx, /\[anexo f1\] imagem "Planos"[^]*R\$ 120[^]*\[anexo local\]/); assert.match(x.ia[0].ctx, /<pilates>/);
+  await diz(x, 'm1', 'quais os planos e onde fica?'); assert.deepEqual(x.anx, [{ tipo: 'foto', id: 'f1', nome: 'Planos' }, { tipo: 'local', nome: 'Localização', lat: -20.15, lng: -40.18, endereco: 'Rua B, 2' }]); assert.match(x.ia[0].ctx, /\[anexo f1\] imagem "Planos"[^]*R\$ 120[^]*\[anexo local\]/); assert.match(x.ia[0].ctx, /<pilates>/);
   assert.deepEqual(x.conv().msgs.at(-1).anexos, ['Planos', 'Localização']); await diz(x, 'm2', 'e o plus?'); assert.match(x.ia[1].estado, /já mandados nesta conversa: Planos, Localização/);
   const y = monta({ extra: { 'atendimento/config': { ...extra['atendimento/config'], ponto: '', mapa: 'https://maps.app.goo.gl/abc' } }, r: { ...OK, anexos: ['local'] } }); y.anxFalha = true; await diz(y, 'm1', 'endereço'); assert.equal(y.conv().st, 'equipe'); assert.match(y.conv().motivo, /mandar: Localização/);
   const s = monta({ extra }), t = await s.at.teste({ msgs: [{ de: 'cliente', txt: 'menu' }], estado: { adulto: true } }); assert.deepEqual((await s.at.teste({ msgs: [{ de: 'cliente', txt: 'menu' }, { de: 'ia', txt: t.resposta, menu: true }, { de: 'cliente', txt: '5' }], estado: { adulto: true } })).anexos.map(a => a.tipo), ['local']);
@@ -247,6 +247,20 @@ test('so responde o que perguntaram: tira convite do fim, menos de quem tocou no
 });
 test('nome dela: resposta curta, sem a IA', async () => {
   const x = monta(); for (const [i, t] of ['qual seu nome mesmo?', 'Quem é você?', 'como vc se chama?'].entries()) assert.equal(await diz(x, 'm' + i, t), 'Eu sou a Duda, assistente virtual da 3REX Training Club 😊'); assert.equal(x.ia.length, 0);
+});
+test('oi horas depois: so cumprimento, sem repetir a localizacao', async () => {
+  const L = { ...OK, resposta: 'Rua B, 2. Vou te mandar a localização certinha.', anexos: ['local'] }, x = monta({ r: L, extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua B, 2', ponto: '-20.15, -40.18' } } });
+  const manda = async (id, t) => { const n = (x.anx || []).length, r = await diz(x, id, t); return [r, (x.anx || []).length - n]; };
+  assert.deepEqual(await manda('m1', 'qual o endereço?'), [L.resposta, 1]);
+  x.db.D['conversas/' + T].msgs.forEach(m => { m.em -= 5 * 3600e3; }); const n = x.ia.length; assert.deepEqual(await manda('m2', 'Oi'), ['Oi! Tudo bem? Como posso te ajudar?', 0]); assert.equal(x.ia.length, n);
+  for (const [i, t] of ['Pq me mandou a localização?', 'por quê?', 'obrigado', 'oi', 'qual o valor?', 'não pedi a localização', 'por que a localização?'].entries()) assert.deepEqual(await manda('n' + i, t), ['Rua B, 2.', 0], t);
+  for (const [i, t] of ['me manda a localização de novo', 'onde fica mesmo?', 'vc não mandou a localização', 'como chego aí?'].entries()) assert.equal((await manda('s' + i, t))[1], 1, t);
+});
+test('horarios: imagem da modalidade certa e horas no texto', async () => {
+  const foto = m => ({ nome: 'Horários', texto: `HORÁRIOS ${m} MANHÃ 5:20` }), extra = { 'modalidades/cx': { nome: 'Cross' }, 'modalidades/hx': { nome: 'HYROX' }, 'aulas/h1': { mod: 'hx', dias: [3, 5], hora: '05:20' }, 'aulas/h2': { mod: 'hx', dias: [3, 5], hora: '18:30' }, 'atendimentoFotos/fc': foto('CROSS'), 'atendimentoFotos/fh': foto('HYROX') };
+  const r = { ...OK, resposta: 'As aulas de HYROX rodam de quarta e sexta. Vou te mandar os horários detalhados.', anexos: ['fc'] }, x = monta({ r, extra }), t = await diz(x, 'm1', 'Quais os horários do HYROX?');
+  assert.deepEqual(x.anx.map(a => a.id), ['fh']); assert.match(t, /\*HYROX\*\nqua, sex: 05:20, 18:30/); assert.doesNotMatch(t, /Cross/);
+  const y = monta({ r, extra: { ...extra, 'atendimentoFotos/fh': { nome: 'Planos', texto: 'Cross e HYROX' } } }), u = await diz(y, 'm1', 'Quais os horários do HYROX?'); assert.equal((y.anx || []).length, 0); assert.doesNotMatch(u, /Vou te mandar/); assert.match(u, /05:20, 18:30/);
 });
 test('Pilates: antes de chamar a equipe, manda valores e horarios', async () => {
   const P = { ...OK, resposta: 'Vou passar pra equipe.', passar: true, motivo: 'Pilates' }, I = { ...OK, resposta: 'Claro! Vou te mandar os valores e horários.', anexos: ['f1'] }, x = monta({ usa: (_, a) => /ATENÇÃO/.test(a.estado) ? I : P, extra: { 'atendimentoFotos/f1': { nome: 'Pilates', texto: 'Pilates 2x R$ 210,00' } } });
