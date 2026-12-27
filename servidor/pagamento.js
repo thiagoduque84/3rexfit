@@ -2,7 +2,7 @@
 /* Pagamentos online pelo Checkout Integrado da InfinitePay: diaria da experimental de HYROX e de musculacao com serie (aqui) e mensalidades (mensalidade.js).
    O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
 const crypto = require('crypto');
-const { agoraBR } = require('./nucleo');
+const { agoraBR, aulaNoDia } = require('./nucleo');
 const VALOR = 20, SITE = 'https://thiagoduque84.github.io', VOLTA = SITE + '/3rexfit/agendar/';
 const BASE = 'https://api.checkout.infinitepay.io';
 const dig = s => String(s ?? '').replace(/\D/g, '');
@@ -136,12 +136,12 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (!/^\d{4}-\d\d-\d\d$/.test(data || '') || typeof aula !== 'string' || !/^[\w-]{1,60}$/.test(aula)) throw erro('Escolha o dia e o horário.');
     const t = agoraBR(agora()); if (data < t.dia || data > soma(t.dia, 7)) throw erro('Escolha um dia dos próximos 7 dias.');
     return db.runTransaction(async tr => {
-      const ref = db.doc('agenda/' + data); const [s0, a0, g0] = await Promise.all([tr.get(ped(id)), tr.get(db.doc('aulas/' + aula)), tr.get(ref)]);
+      const ref = db.doc('agenda/' + data); const [s0, a0, g0, e0] = await Promise.all([tr.get(ped(id)), tr.get(db.doc('aulas/' + aula)), tr.get(ref), tr.get(db.doc('diasEspeciais/' + data))]);
       const s = s0.data(), a = a0.data(); if (!s) throw erro('Pedido não encontrado.', 404);
       if (s.st === 'agendado') return { ok: true, data: s.data, hora: s.aulaHora };
       if (s.st !== 'pago') throw erro('O pagamento ainda não foi confirmado.', 402);
       const p = s.comCad ? s : pessoa(b), email = s.comCad ? '' : txt(b.email, 120), obj = s.comCad ? '' : txt(b.obj, 200); // com cadastro, valem os dados que ja foram pagos
-      if (!a || a.mod !== s.mod || !(a.dias || []).map(Number).includes(new Date(data + 'T12:00:00Z').getUTCDay()) || (s.mod === 'musc' ? !chegadaOk(a, b.chegada) : false) || (data === t.dia && (s.mod === 'musc' ? b.chegada : a.hora) <= t.hora)) throw erro('Este horário não está mais disponível. Escolha outro.', 409);
+      if (!a || a.mod !== s.mod || !aulaNoDia(aula, a, data, e0.data()) || (s.mod === 'musc' ? !chegadaOk(a, b.chegada) : false) || (data === t.dia && (s.mod === 'musc' ? b.chegada : a.hora) <= t.hora)) throw erro('Este horário não está mais disponível. Escolha outro.', 409);
       const hora = s.mod === 'musc' ? b.chegada : a.hora, serie = (MODS[s.mod] || MODS.hyrox).serie;
       const v = +a.vagas || 0, n = Object.values(g0.data()?.lista || {}).filter(x => x.aula === aula).length;
       if (v && n >= v) throw erro('Essa turma acabou de lotar. Escolha outro horário.', 409);

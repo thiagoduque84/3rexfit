@@ -2,14 +2,13 @@
 /* Reservas da TotalPass (Booking API): espelha a grade no app deles, recebe reservas e devolve cancelamentos.
    Rede e banco entram por parametro, para poder ser testado sozinho. */
 const crypto = require('crypto');
-const { agoraBR, dig, links } = require('./nucleo');
+const { agoraBR, aulaNoDia, dig, links } = require('./nucleo');
 const DIAS = 3;                          // hoje e os 2 dias seguintes
 const FORA = /pilates|muscula/i;         // pilates nao aceita TotalPass; musculacao nao tem agendamento
 const CANC = /cancel|denied|fail|expired/i;
 const HEX = /^[\w-]{6,64}$/;
 
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const semana = d => new Date(d + 'T12:00:00Z').getUTCDay();
 const mins = h => { const [a, b] = String(h || '0:0').split(':'); return +a * 60 + +b; };
 const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const ampm = h => { const m = mins(h), H = Math.floor(m / 60); return String(H % 12 || 12).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + (H < 12 ? ' AM' : ' PM'); };
@@ -39,7 +38,7 @@ function lerReserva(b) {
 }
 
 /* Descobre a aula e o dia: primeiro pelo codigo guardado; se nao houver, pelo nome, dia e hora. */
-function acharAula(r, ocor, aulas, mods) {
+function acharAula(r, ocor, aulas, mods, esp = {}) {
   for (const f of [o => r.uuid && o.uuid === r.uuid, o => r.eventId && String(o.eventId) === r.eventId]) {
     const k = Object.keys(ocor).filter(x => f(ocor[x]));
     if (k.length === 1) return { dia: k[0].slice(0, 10), aid: k[0].slice(11) };
@@ -49,7 +48,7 @@ function acharAula(r, ocor, aulas, mods) {
   if (m) { c.push([m[1], r.hora || m[2]]); const d = new Date(r.data); if (/Z|[+-]\d{2}:?\d{2}$/.test(r.data) && !isNaN(d)) { const x = agoraBR(d); c.push([x.dia, r.hora || x.hora]); } }
   const ach = new Set();
   for (const [dia, hora] of c) for (const [aid, a] of Object.entries(aulas))
-    if (a.hora === hora && (a.dias || []).map(Number).includes(semana(dia)) && norm(mods[a.mod]?.nome) === norm(r.titulo)) ach.add(chave(aid, dia));
+    if (a.hora === hora && aulaNoDia(aid, a, dia, esp[dia]) && norm(mods[a.mod]?.nome) === norm(r.titulo)) ach.add(chave(aid, dia));
   if (ach.size !== 1) return null;
   const k = [...ach][0]; return { dia: k.slice(0, 10), aid: k.slice(11) };
 }
@@ -57,7 +56,7 @@ function acharAula(r, ocor, aulas, mods) {
 function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora = () => new Date() }) {
   const todos = async c => Object.fromEntries((await db.collection(c).get()).docs.map(d => [d.id, d.data()]));
   const ler = async p => { const s = await db.doc(p).get(); return s.exists ? s.data() : null; };
-  const ctx = async () => { const [aulas, mods, o] = await Promise.all([todos('aulas'), todos('modalidades'), ler('integracoes/tpAulas')]); return { aulas, mods, ocor: o?.ocor || {} }; };
+  const ctx = async () => { const [aulas, mods, esp, o] = await Promise.all([todos('aulas'), todos('modalidades'), todos('diasEspeciais'), ler('integracoes/tpAulas')]); return { aulas, mods, esp, ocor: o?.ocor || {} }; };
 
   async function cliente(r, dia) {
     if (r.cpf.length !== 11) return { cid: '', nome: r.nome };
@@ -100,13 +99,14 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
     const r = lerReserva(corpo);
     if (!HEX.test(r.id)) return 'reserva sem codigo';
     c = c || await ctx();
-    const onde = acharAula(r, c.ocor, c.aulas, c.mods), a = onde && c.aulas[onde.aid], t0 = agoraBR(agora());
+    const onde = acharAula(r, c.ocor, c.aulas, c.mods, c.esp), a = onde && c.aulas[onde.aid], t0 = agoraBR(agora());
     const passou = onde && (onde.dia < t0.dia || (onde.dia === t0.dia && (a?.hora || '') <= t0.hora));
     if (CANC.test(r.status)) { if (!onde || passou) return 'ignorada'; return await tirar(r.id, onde.dia) ? 'cancelada' : 'ignorada'; }
     if (passou) return 'ignorada';
     const lp = (await ler('agenda/' + (onde?.dia || t0.dia)))?.lista || {}, kp = itemDe(lp, r.id);
     if (kp && lp[kp].tpOk) return 'ja estava na agenda';
     if (await ler('tpFila/' + r.id)) return 'ja cancelada pela academia';
+    if (onde && a && !aulaNoDia(onde.aid, a, onde.dia, c.esp[onde.dia])) return /^confirmed$/i.test(r.status) ? 'ignorada' : recusar(r, 'canceled_event'); // o dia fechou ou mudou de horario
     if (!onde || !a) {
       if (/^confirmed$/i.test(r.status)) return 'ignorada';
       log(`reserva sem aula correspondente: "${r.titulo.slice(0, 40)}" ${r.data.slice(0, 25)} status ${r.status.slice(0, 20)}`);
@@ -154,7 +154,7 @@ function criar({ db, api, APAGA, segredo, teste = false, log = () => {}, agora =
         const lista = Object.values((await ler('agenda/' + d))?.lista || {});
         for (const [aid, a] of Object.entries(c.aulas)) {
           const nome = c.mods[a.mod]?.nome, v = +a.vagas || 0;
-          if (!nome || !v || FORA.test(nome) || !(a.dias || []).map(Number).includes(semana(d))) continue;
+          if (!nome || !v || FORA.test(nome) || !aulaNoDia(aid, a, d, c.esp[d])) continue;
           const k = chave(aid, d); vale.add(k);
           if (d === hoje && mins(a.hora) - 1 <= mins(hora)) continue;
           const da = lista.filter(x => x.aula === aid), tp = da.filter(x => x.tp).length, slots = Math.max(tp, v - (da.length - tp)), o = c.ocor[k];
