@@ -23,7 +23,7 @@ function inscricaoOk(s) {
 
 /* ---- mesmas contas do sistema ---- */
 const cancOk = (k, t) => !!(k.cancelado && k.cancelado.data <= t);
-const kAct = (k, t) => !cancOk(k, t) && t <= soma(k.fim, 1);
+const kAct = (k, t) => !cancOk(k, t) && (k.diaria ? k.inicio <= t && t <= k.fim : t <= soma(k.fim, 1)); // diaria: so no dia
 const suspHoje = (k, t) => (k.susp || []).some(s => s.ini <= t && s.fim >= t);
 const kList = c => {
   const m = { ...(c.contratos || {}) }; if (c.contrato?.venda && !m[c.contrato.venda]) m[c.contrato.venda] = c.contrato;
@@ -54,7 +54,7 @@ function texto(s, c, k, t) {
 }
 function ocorr(a, cid, c, x) {
   const o = [], t = x.hoje, cr = String(a.criado || '2000-01-01').slice(0, 10), dias = +a.dias || 0, poe = (key, d, k) => { if (d >= cr) o.push({ key, d, k }); };
-  const l = kList(c).filter(k => !k.cancelado), ks = l.filter(k => !l.some(k2 => k2 !== k && k2.planoId === k.planoId && k2.fim > k.fim));
+  const l = kList(c).filter(k => !k.cancelado), ks = l.filter(k => !k.diaria && !l.some(k2 => k2 !== k && k2.planoId === k.planoId && k2.fim > k.fim));
   if (a.gat === 'cadastro' && c.criado) poe('c', soma(String(c.criado).slice(0, 10), dias));
   if (a.gat === 'aniv' && c.nascimento) [+t.slice(0, 4) - 1, +t.slice(0, 4)].forEach(y => poe('a' + y, y + c.nascimento.slice(4)));
   if (a.gat === 'vence') ks.filter(k => kAct(k, t)).forEach(k => poe('v' + k.fim, soma(k.fim, -dias), k));

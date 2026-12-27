@@ -128,6 +128,10 @@ test('visita nao marca HYROX sem pagar nem se diz paga', async () => {
   }
   await ok(por(prof, 'agenda/' + A, { n: X({ aula: 'hyrox7', valor: 20, via: 'recepção' }) }));
 });
+test('aluno nao cancela aula com diaria paga, mas marca presenca', async () => {
+  await por(dono, 'agenda/' + H, { pg: { ...X({ cid: 'ana', aula: 'hyrox7', valor: 20, pago: true }) } });
+  await nao(tira(ana, 'agenda/' + H, 'pg')); await ok(por(ana, 'agenda/' + H, { pg: { pres: '07:00' } }));
+});
 test('conta que o servidor nao conferiu nao le nem grava nada', async () => {
   const db = naoConferida;
   await nao(getDocs(query(collection(db, 'clientes'), where('cpf', '==', CPF), limit(1)))); await nao(getDoc(doc(db, 'clientes/ana')));
