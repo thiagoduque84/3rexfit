@@ -90,9 +90,9 @@ public class Servico extends Service {
     nm.createNotificationChannel(new NotificationChannel("aviso", "Duda parou", NotificationManager.IMPORTANCE_HIGH));
   }
   private static PendingIntent tela(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, Tela.class), PendingIntent.FLAG_IMMUTABLE); }
-  private Notification fixo(String t) { return new Notification.Builder(this, "duda").setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(valer(this).exists() ? "Duda ligada" : "Duda em teste").setContentText(t).setContentIntent(tela(this)).setOngoing(true).setOnlyAlertOnce(true).build(); }
+  private Notification fixo(String t) { return new Notification.Builder(this, "duda").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setContentTitle(valer(this).exists() ? "Duda ligada" : "Duda em teste").setContentText(t).setContentIntent(tela(this)).setOngoing(true).setOnlyAlertOnce(true).build(); }
   private static void avisa(Context c, String t, String x) {
-    canais(c); c.getSystemService(NotificationManager.class).notify(2, new Notification.Builder(c, "aviso").setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setContentIntent(tela(c)).setAutoCancel(true).build());
+    canais(c); c.getSystemService(NotificationManager.class).notify(2, new Notification.Builder(c, "aviso").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setContentIntent(tela(c)).setAutoCancel(true).build());
   }
 
   /* A cada minuto: se a Duda ja atendia e ficou 5 minutos sem conseguir, avisa no celular uma vez por problema. */
@@ -100,28 +100,28 @@ public class Servico extends Service {
     if (!vivo) return; vigia.postDelayed(this::olha, 60_000);
     if (!valer(this).exists()) { ruim = 0; return; }
     JSONObject e = estado(this); String x = problema(e); NotificationManager nm = getSystemService(NotificationManager.class);
-    nm.notify(1, fixo(x.isEmpty() ? "Atendendo o WhatsApp" : x));
+    nm.notify(1, fixo(x.isEmpty() ? "Atendendo o WhatsApp" : x.split("\n")[0]));
     if (x.isEmpty()) { ruim = 0; if (!avisado.isEmpty()) { avisado = ""; nm.cancel(2); } return; }
     long t = SystemClock.elapsedRealtime(); if (ruim == 0) ruim = t;
-    if (e != null && e.optBoolean("conectou") && t - ruim >= 5 * 60_000L && !x.equals(avisado)) { avisado = x; avisa(this, "A Duda não está atendendo", x); }
+    if (e != null && e.optBoolean("conectou") && t - ruim >= 5 * 60_000L && !x.equals(avisado)) { avisado = x; avisa(this, "A Duda não está atendendo", x.replace("\n", ". ")); }
   }
   static JSONObject estado(Context c) { try { return new JSONObject(new String(Files.readAllBytes(new File(c.getFilesDir(), ESTADO).toPath()), StandardCharsets.UTF_8)); } catch (Exception e) { return null; } }
-  /* Vazio quando esta atendendo. */
+  /* Vazio quando esta atendendo. Senao, titulo curto e o que fazer, separados por uma quebra de linha. */
   static String problema(JSONObject e) {
-    if (e == null || !"valer".equals(e.optString("modo"))) return "Ligando...";
-    if (System.currentTimeMillis() - e.optLong("em") > 150_000 && !"erro".equals(e.optString("st"))) return "O programa parou de responder.";
+    if (e == null || !"valer".equals(e.optString("modo"))) return "Ligando\nLeva alguns segundos.";
+    if (System.currentTimeMillis() - e.optLong("em") > 150_000 && !"erro".equals(e.optString("st"))) return "Parou de responder\nEstou tentando ligar de novo.";
     switch (e.optString("st")) {
-      case "conectado": return "";
-      case "espera": return "A Duda ainda está ligada no notebook. No sistema, toque em Desconectar. Se continuar assim, desligue o notebook e espere 3 minutos.";
-      case "erro": return "Não conseguiu ligar: " + e.optString("erro");
-      case "ligando": return "Sem conexão com o WhatsApp. Tentando de novo...";
-      case "qr": return "Esperando você colocar o código no WhatsApp.";
-      default: return "Falta conectar o WhatsApp. Abra o sistema em Atendimento WhatsApp e toque em Conectar.";
+      case "conectado": return e.optString("erro").isEmpty() ? "" : "Respostas paradas\n" + e.optString("erro");
+      case "espera": return "Esperando o notebook\nA Duda ainda está ligada nele. No sistema, toque em Desconectar. Se continuar assim, desligue o notebook e espere 3 minutos.";
+      case "erro": return "Não consegui ligar\n" + e.optString("erro");
+      case "ligando": return "Reconectando\nSem conexão com o WhatsApp. Estou tentando de novo.";
+      case "qr": return "Falta o código\nColoque no WhatsApp o código que aparece no sistema.";
+      default: return "Falta conectar o WhatsApp\nAbra o sistema, entre em Atendimento WhatsApp e toque em Conectar.";
     }
   }
 
   @Override public void onDestroy() {
-    vivo = false; eu = null; vigia.removeCallbacksAndMessages(null); if (p != null) p.destroy(); if (t != null) t.interrupt();
+    vivo = false; eu = null; vigia.removeCallbacksAndMessages(null); Process x = p; if (x != null) x.destroy(); if (t != null) t.interrupt();
     if (acordado != null) acordado.release(); if (wifi != null) wifi.release();
     fase = ""; super.onDestroy();
   }
@@ -141,9 +141,9 @@ public class Servico extends Service {
         e.put("DUDA_ESTADO", new File(getFilesDir(), ESTADO).getPath());
         e.put("DUDA_APARELHO", nome()); e.put("DUDA_ESCUTA", new File(lib, "libduda_escuta.so").getPath()); e.put("ZAP_PASTA", new File(getFilesDir(), "whatsapp").getPath());
         b.directory(app).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(diario));
-        p = b.start(); if (!vivo) p.destroy();
-        Log.i("duda", "programa saiu: " + p.waitFor());
-      } catch (InterruptedException e) { if (jaVolta && vivo) { jaVolta = false; continue; } break; }
+        p = b.start(); if (!vivo) { p.destroy(); break; }
+        Log.i("duda", "programa saiu: " + p.waitFor()); p = null;
+      } catch (InterruptedException e) { Process x = p; p = null; if (x != null) x.destroy(); if (jaVolta && vivo) { jaVolta = false; continue; } break; }
       catch (Exception e) { Log.e("duda", "nao ligou", e); fase = "Não consegui ligar: " + e.getMessage(); }
       if (jaVolta) { jaVolta = false; espera = 5_000; continue; }
       if (SystemClock.elapsedRealtime() - ini > 10 * 60_000L) espera = 5_000;

@@ -35,8 +35,8 @@ P="$W/programa"; rm -rf "$P"; mkdir "$P"; cp "$AQUI"/../servidor/*.js "$AQUI/../
 # Aplicativo
 B="$W/obra"; rm -rf "$B"; mkdir -p "$B/classes" "$B/dex"
 "$F/aapt2" compile --dir "$AQUI/res" -o "$B/res.zip"
-"$F/aapt2" link -o "$B/base.apk" -I "$J" --manifest "$AQUI/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSAO --version-name $VERSAO "$B/res.zip"
-javac -nowarn -source 11 -target 11 -classpath "$J" -d "$B/classes" "$AQUI"/java/br/com/trexfit/duda/*.java 2> >(grep -v 'warning\|Picked up' >&2)
+"$F/aapt2" link -o "$B/base.apk" -I "$J" --manifest "$AQUI/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSAO --version-name $VERSAO --java "$B/gen" "$B/res.zip"
+javac -nowarn -source 11 -target 11 -classpath "$J" -d "$B/classes" "$AQUI"/java/br/com/trexfit/duda/*.java "$B"/gen/br/com/trexfit/duda/R.java 2> >(grep -v 'warning\|Picked up' >&2)
 "$F/d8" --release --min-api 26 --lib "$J" --output "$B/dex" $(find "$B/classes" -name '*.class')
 (cd "$B/dex" && zip -q ../base.apk classes.dex); (cd "$W/apk" && zip -qr "$B/base.apk" lib assets)
 "$F/zipalign" -f 4 "$B/base.apk" "$B/alinhado.apk"

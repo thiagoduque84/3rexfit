@@ -9,7 +9,7 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <!-- extractNativeLibs: o programa base precisa virar arquivo no aparelho para poder ser executado. allowBackup: as chaves nao vao para o backup do Google. -->
-  <application android:label="@string/app" android:icon="@mipmap/icone" android:extractNativeLibs="true" android:allowBackup="false" android:fullBackupContent="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+  <application android:label="@string/app" android:icon="@mipmap/icone" android:extractNativeLibs="true" android:allowBackup="false" android:fullBackupContent="false" android:theme="@style/Duda">
     <activity android:name=".Tela" android:exported="true" android:launchMode="singleTask">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
