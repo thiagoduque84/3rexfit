@@ -11,7 +11,12 @@ const MODELO = 'claude-opus-5-6', SITE = 'https://thiagoduque84.github.io/3rexfi
 const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_6H = 40, JUNTA = 2500, PASSOS = 6;
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const JA_ASSUMIDA = /^(A equipe respondeu pelo celular|Assumida pela tela)/;
-const PASSOU = 'Vou chamar alguém da equipe pra te ajudar com isso, tá? Assim que der, te respondem por aqui!';
+const PASSOU = 'Vou passar o seu atendimento pra alguém da equipe, tá? Aguarda um pouquinho, que já te respondem por aqui.';
+const AGUARDE = 'Já chamei a equipe, tá? Aguarda só mais um pouquinho, que te respondem por aqui.';
+/* Ninguem da equipe respondeu nesse tempo: a Duda reassume sozinha. */
+const REASSUME = 5 * 60e3;
+const RETOMEI = nome => `Oi${nome ? ', ' + nome : ''}! O pessoal ainda não conseguiu te responder, mas o seu pedido continua anotado com eles. Enquanto isso, pode falar comigo, que eu te ajudo no que souber.`;
+const comAviso = r => !r.passar || r.priv || /\b(?:aguard\w*|espera (?:um|so|ai))\b/.test(norm(r.resposta)) ? r : { ...r, resposta: r.resposta + '\n\n' + (/\bequipe\b/i.test(r.resposta) ? 'Aguarda um pouquinho, que já te respondem por aqui.' : PASSOU) };
 const dig = s => String(s ?? '').replace(/\D/g, '');
 const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n);
 const linha = (s, n) => txt(s, n).replace(/[<>\n]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -152,7 +157,7 @@ O que você pode afirmar
 - <dias_especiais> são os feriados e dias com horário diferente. Nesses dias vale só o que está ali, no lugar dos horários normais, das informações da academia, das respostas da equipe e das imagens. Se a pessoa perguntar por um desses dias, ou por um período que inclua algum deles, conte o que muda. Se perguntar por um feriado que não está ali, passe para a equipe.
 - Saúde: quem responde sobre dor, lesão, doença, remédio, gravidez e cirurgia é o sistema, com textos conferidos. Onde aparece [falou de uma questão de saúde], isso já foi respondido: não comente, não pergunte o que é e não dê opinião. Se a pessoa falar de saúde e o sistema não tiver respondido, passe para a equipe.
 
-Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Na resposta, avise com gentileza que alguém da equipe vai continuar por ali, sem prometer prazo.
+Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Na resposta, avise com gentileza que você vai passar o atendimento para alguém da equipe e peça para a pessoa aguardar, sem prometer prazo. Agradecimento, brincadeira, teste ou pedido de dado de outra pessoa não é motivo: responda e siga a conversa. Não escreva que vai chamar ou passar para a equipe se passar for false.
 
 Anexos (campo "anexos")
 - Só mande anexo quando a última mensagem da pessoa pedir aquilo. Um cumprimento, um agradecimento ou um assunto antigo da conversa não é pedido.
@@ -559,7 +564,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   async function situacao(est, { aluno, eu, varios }, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
-    return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', !eu && est.chamar && 'O nome dela é conhecido: use [nome] de vez em quando, sem repetir em toda resposta.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.horas >= 1 && `A última resposta foi há ${est.horas} h: o assunto antigo terminou. Responda só à última mensagem.`, est.aberta && 'A equipe já foi chamada nesta conversa e vai responder por aqui o que ficou pendente. Enquanto isso, responda normalmente a tudo o que você souber, sem repetir que a equipe foi chamada. Use passar só se a última mensagem pedir algo que só a equipe resolve.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
+    return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', !eu && est.chamar && 'O nome dela é conhecido: use [nome] de vez em quando, sem repetir em toda resposta.', est.exp && `Experimental já marcada: ${br(est.exp.data)} às ${est.exp.hora}.`, est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.horas >= 1 && `A última resposta foi há ${est.horas} h: o assunto antigo terminou. Responda só à última mensagem.`, est.retoma === 'devolvida' && 'A equipe devolveu a conversa para você. Responda agora às últimas mensagens da pessoa.', est.retoma === 'sozinha' && 'Ninguém da equipe conseguiu responder ainda, e você reassumiu a conversa. Responda agora às últimas mensagens da pessoa, sem passar para a equipe.', est.aberta && 'A equipe já foi chamada nesta conversa e vai responder por aqui o que ficou pendente. Enquanto isso, responda normalmente a tudo o que você souber, sem repetir que a equipe foi chamada. Use passar só se a última mensagem pedir algo que só a equipe resolve.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
       est.ped && 'Não fale de matrícula nem de pagamento se ela não tocar no assunto.', est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
@@ -604,7 +609,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (f.erros >= 2) return equipe('Precisa de ajuda para completar o cadastro');
     await guarda({ ficha: { ...f, dados, erros: f.erros + 1 } }); return sai(DENOVO[f.passo] + ' ' + PERGUNTA[f.passo]);
   }
-  async function pensar(p) { return pedeNome(await pensa(p), p); }
+  async function pensar(p) { return comAviso(pedeNome(await pensa(p), p)); }
   async function pensa({ cfg, msgs, quem, tel, est, conv, simula }) {
     const fer0 = async x => { Object.assign(est, x); if (!simula) await ref(conv).set(x, { merge: true }); };
     const { eu } = quem, ult = msgs.filter(m => m.de === 'ia').at(-1)?.txt || '', disse = !eu && est.adulto && !est.ficha ? lerNome(msgs.at(-1).txt, CHAMAR.test(ult), quem.zap) : ''; if (disse) await fer0({ chamar: disse });
@@ -692,7 +697,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const aberta = d => d.st === 'equipe' && d.espera === true && !d.nunca && !d.menor && !d.humano && !JA_ASSUMIDA.test(d.motivo || '');
   /* Alguem da equipe esta cuidando (ou o contato e so da equipe): a Duda fica quieta. */
   const assumida = d => pausada(d) && !aberta(d);
-  const chamou = (d, motivo, em) => ({ st: 'equipe', ate: em + PAUSA, espera: true, humano: assumida(d), chamou: em, motivo: aberta(d) && d.motivo ? (d.motivo.includes(motivo) ? d.motivo : `${motivo}; antes: ${d.motivo}`.slice(0, 200)) : motivo });
+  const chamou = (d, motivo, em) => ({ st: 'equipe', ate: em + PAUSA, espera: true, humano: assumida(d), chamou: em, vigia: true, retomou: false, desde: aberta(d) && d.desde && !d.retomou ? d.desde : em, motivo: aberta(d) && d.motivo ? (d.motivo.includes(motivo) ? d.motivo : `${motivo}; antes: ${d.motivo}`.slice(0, 200)) : motivo });
   /* m: { conv, chat, tel, id, txt, nome, de: 'cliente' | 'equipe' }. Devolve true se precisa de resposta. */
   const guardar = m => db.runTransaction(async t => {
     const d = (await t.get(ref(m.conv))).data() || {}, em = agora().getTime();
@@ -700,7 +705,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (m.voto && d.adulto && seDiz(m.txt) === 'adulto') return false; // ja tinha respondido escrevendo
     const nunca = pausada(d) && d.nunca;
     t.set(ref(m.conv), { ...d, chat: m.chat || d.chat || '', tel: m.tel || d.tel || '', nome: m.nome || d.nome || '', st: d.st || 'ia', msgs: junta(d, { id: m.id, de: m.de, txt: m.txt, em, ...(m.audio ? { audio: true } : {}) }), ult: em,
-      ...(m.de === 'equipe' && !nunca ? { st: 'equipe', ate: em + PAUSA, motivo: 'A equipe respondeu pelo celular', espera: false, humano: true } : {}) });
+      ...(m.de === 'equipe' && !nunca ? { st: 'equipe', ate: em + PAUSA, motivo: 'A equipe respondeu pelo celular', espera: false, humano: true, pend: '', vigia: false } : {}) });
     return m.de === 'cliente';
   });
   /* A equipe respondeu o que a IA nao sabia: vira sugestao na tela, sem nome nem dados pessoais. So vale depois de aprovada. Nada de menor de idade. */
@@ -731,33 +736,56 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const x = (await t.get(ref(conv))).data() || {}, em = agora().getTime(), base = privCli ? { ...x, msgs: marcaPriv(x.msgs) } : x, msgs = junta(base, { id: wid || 'ia' + em, de: 'ia', txt: texto, em, ...marca });
     t.set(ref(conv), { ...x, msgs: x.cad ? semCpf(msgs) : msgs, ult: em, ...extra(x, em) });
   });
-  async function responder(conv, id) {
+  /* Conversas em que falta alguma coisa (campo vigia). A cada volta do relogio, ou quando a tela muda a conversa:
+     - devolvida para a IA na tela: responde na hora o que ficou sem resposta;
+     - a equipe foi chamada e ninguem respondeu em 5 minutos: a Duda reassume, e o pedido continua marcado. */
+  const venceu = d => d.vigia === true && (d.st !== 'equipe' || !!d.nunca || !!d.menor || (aberta(d) && !d.retomou && agora().getTime() - (d.desde || d.chamou || 0) >= REASSUME));
+  async function vigiar(conv) {
+    const d = (await ref(conv).get()).data(), em = agora().getTime(); if (!d?.vigia) return '';
+    if (d.nunca || d.menor) { await ref(conv).set({ vigia: false, pend: '' }, { merge: true }); return ''; }
+    const l = d.msgs || [], u = l.filter(m => m.de !== 'ia').at(-1), p = u?.de === 'cliente' && em - u.em < 3 * HORA && (d.pend === u.id || (l.at(-1) === u && (d.resp !== u.id || em - u.em > 60e3))) ? u : null; // o que ficou sem resposta
+    if (d.st !== 'equipe') { await ref(conv).set({ vigia: false, pend: p ? p.id : '' }, { merge: true }); return p ? responder(conv, p.id, 'devolvida') : ''; }
+    if (!venceu(d)) return '';
+    if ((await config()).ligado !== true) { await ref(conv).set({ vigia: false }, { merge: true }); return ''; }
+    const foi = await db.runTransaction(async t => { const x = (await t.get(ref(conv))).data(); if (!x || !aberta(x) || x.retomou) return false; t.set(ref(conv), { retomou: true, vigia: false, pend: p ? p.id : '' }, { merge: true }); return true; });
+    if (!foi || em - (d.desde || d.chamou) > HORA || /^URGENTE|limite grátis|muito longa/.test(d.motivo || '')) return ''; // ficou desligada muito tempo, ou nao e caso para a IA
+    if (p) return responder(conv, p.id, 'sozinha');
+    if (!l.filter(m => m.de === 'ia').at(-1)?.passou || l.at(-1)?.de !== 'ia') return ''; // ja seguiu conversando
+    const quem = await identifica(telBR(d.tel), d), texto = RETOMEI(quem.nome || primeiro(d.cad?.nome || d.chamar || '')); await registra(conv, await zap(d, texto), texto); return 'reassumiu';
+  }
+  /* A IA ou a internet falhou: avisa a pessoa, e a mensagem dela fica para quando a Duda reassumir. */
+  async function avisaFalha(d, conv, id) {
+    const vai = await db.runTransaction(async t => { const x = (await t.get(ref(conv))).data(); if (!x || x.resp === id || assumida(x) || (x.msgs || []).filter(m => m.de !== 'ia').pop()?.id !== id) return false; t.set(ref(conv), { resp: id, pend: id }, { merge: true }); return !(x.msgs || []).filter(m => m.de === 'ia').at(-1)?.passou; });
+    if (vai) await registra(conv, await zap(d, PASSOU), PASSOU, () => ({}), { passou: 2 });
+  }
+  async function responder(conv, id, retoma = '') {
     await espera(JUNTA); // muita gente escreve em varias mensagens seguidas: so a ultima gera resposta
     const ultima = d => (d.msgs || []).filter(m => m.de !== 'ia').pop()?.id === id;
     const d = (await ref(conv).get()).data(); if (!d || !ultima(d)) return 'chegou outra mensagem';
-    if (assumida(d)) { if (!d.nunca) await ref(conv).set({ espera: true }, { merge: true }); return 'com a equipe'; }
+    if (assumida(d)) { if (!d.nunca) await ref(conv).set({ espera: true, pend: id, vigia: true }, { merge: true }); return 'com a equipe'; }
     const cfg = await config(); if (cfg.ligado !== true) return 'desligado';
     try {
-      if (d.msgs.filter(m => m.de === 'ia' && m.em > agora().getTime() - 6 * HORA).length >= MAX_6H) { await passar(conv, 'Conversa muito longa'); return 'limite de respostas'; }
+      if (d.msgs.filter(m => m.de === 'ia' && m.em > agora().getTime() - 6 * HORA).length >= MAX_6H) { if (!/muito longa/.test(d.motivo || '') || !aberta(d)) { await passar(conv, 'Conversa muito longa'); await avisaFalha(d, conv, id); } return 'limite de respostas'; }
       const tel = telBR(d.tel), quem = { ...await identifica(tel, d), zap: d.nome }, { aluno, so } = quem;
       if (d.menor || so) { await ref(conv).set({ st: 'equipe', ate: agora().getTime() + PAUSA, motivo: 'Menor de 18 anos', espera: true, menor: true }, { merge: true }); if (d.menor) return 'menor: com a equipe'; }
-      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha, saude: d.saude, aberta: aberta(d), chamar: d.chamar, adulto: d.adulto || quem.maior }), r = so ? { resposta: 'Olá! Já avisei a equipe da 3REX. Assim que possível, te respondem por aqui!', passar: true, motivo: 'Menor de 18 anos', interessado: false } : await pensar({ cfg, msgs: d.msgs, quem, tel, est, conv });
-      // a equipe ja foi chamada e a ultima resposta ja disse isso: marca o novo pedido, sem repetir o aviso
-      const repete = est.aberta && r.passar && !r.priv && r.motivo !== 'Menor de 18 anos' && /\bequipe\b/i.test(d.msgs.filter(m => m.de === 'ia').at(-1)?.txt || '');
+      const est = structuredClone({ exp: d.exp, cad: d.cad, ped: d.ped, ficha: d.ficha, saude: d.saude, aberta: aberta(d), retoma, chamar: d.chamar, adulto: d.adulto || quem.maior }), nova = m => !(retoma && m.de === 'ia' && m.passou === 2); let r = so ? { resposta: 'Olá! Já avisei a equipe da 3REX. Assim que possível, te respondem por aqui!', passar: true, motivo: 'Menor de 18 anos', interessado: false } : await pensar({ cfg, msgs: d.msgs.filter(nova), quem, tel, est, conv });
+      if (retoma === 'sozinha' && r.passar && !r.priv && !est.menor) r = { resposta: RETOMEI(quem.nome || primeiro(est.cad?.nome || est.chamar || '')), passar: false, motivo: '', interessado: false };
+      // a equipe ja foi chamada e a pessoa insiste: pede para aguardar uma vez; depois fica marcado, e a Duda volta ao assunto quando reassumir
+      const avisou = est.aberta && r.passar && !r.priv && r.motivo !== 'Menor de 18 anos' ? d.msgs.filter(m => m.de === 'ia').at(-1)?.passou || 0 : 0, repete = avisou >= 2; if (avisou === 1) r = { ...r, resposta: AGUARDE, anexos: [] };
       // reserva a resposta: nao envia duas vezes, nem se a equipe assumiu ou chegou outra mensagem enquanto a IA pensava
       const vai = await db.runTransaction(async t => {
         const x = (await t.get(ref(conv))).data();
-        if (!x || !ultima(x) || x.resp === id || (assumida(x) && !so)) return false;
-        const quieta = repete && aberta(x); t.set(ref(conv), { resp: id, ...(quieta ? chamou(x, r.motivo || 'A IA pediu ajuda', agora().getTime()) : {}) }, { merge: true }); return quieta ? 'quieta' : true;
+        if (!x || !ultima(x) || (x.resp === id && !(retoma && x.pend === id)) || (assumida(x) && !so)) return false;
+        const quieta = repete && aberta(x); t.set(ref(conv), { resp: id, pend: avisou ? id : '', ...(quieta ? chamou(x, r.motivo || 'A IA pediu ajuda', agora().getTime()) : {}) }, { merge: true }); return quieta ? 'quieta' : true;
       });
       if (!vai) return 'nao enviada'; if (vai === 'quieta') return 'a equipe ja foi chamada';
       const wid = await zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || aberta(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota }, { ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
+      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || aberta(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota, vigia: false }, { ...(r.passar ? { passou: avisou + 1 } : {}), ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
       if (r.opcoes) await zap(d, '', { tipo: 'enquete' }).catch(e => log('atendimento: enquete', String(e.message).slice(0, 200))); // sem ela, a pergunta escrita continua valendo
       for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
-    } catch (e) { await passar(conv, 'Falha ao responder'); throw e; }
+    } catch (e) { await passar(conv, 'Falha ao responder'); await avisaFalha(d, conv, id).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); throw e; }
   }
   /* Pagamento aprovado: avisa na mesma conversa e explica o app. Texto fixo, uma vez so por pedido. */
   async function boasVindas(id) {
@@ -782,6 +810,6 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   }
   /* contato que a equipe marcou para nao responder tambem nao tem o audio ouvido */
   const podeOuvir = async conv => { const d = (await ref(conv).get()).data() || {}; return !(d.nunca && pausada(d)); };
-  return { podeOuvir, aprender, guardar, responder, boasVindas, teste, config };
+  return { podeOuvir, aprender, guardar, responder, vigiar, venceu, boasVindas, teste, config };
 }
 module.exports = { JA_ASSUMIDA, semConvite, ENQUETE, criar, criarIA, lerIdade, lerNome, seDiz, duvida, querMatricula, anexar, textoPlano, textoTreino, semNome, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };

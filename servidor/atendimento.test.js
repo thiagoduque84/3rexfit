@@ -65,7 +65,7 @@ test('passa para a equipe quando a IA pede, inventa preco ou nao responde', asyn
 test('falha no envio avisa a equipe; limite diario; desligado', async () => {
   const x = monta({ falhaZap: true }); await x.at.guardar(msg('m1')); await assert.rejects(x.at.responder(T, 'm1')); assert.equal(x.conv().motivo, 'Falha ao responder');
   const y = monta(); y.db.D['conversas/' + T] = { adulto: true, st: 'ia', msgs: Array.from({ length: 40 }, (_, i) => ({ id: 'i' + i, de: 'ia', txt: 'a', em: y.t })) }; await y.at.guardar(msg('m1'));
-  assert.equal(await y.at.responder(T, 'm1'), 'limite de respostas'); assert.equal(y.env.length, 0); y.t += 7 * 3600e3; assert.match(await diz(y, 'm2', 'qual o horário?'), /./);
+  assert.equal(await y.at.responder(T, 'm1'), 'limite de respostas'); assert.equal(y.env.length, 1); assert.match(y.env[0][1], /Aguarda/); await y.at.guardar(msg('m1b')); await y.at.responder(T, 'm1b'); assert.equal(y.env.length, 1); y.t += 7 * 3600e3; assert.match(await diz(y, 'm2', 'qual o horário?'), /./);
   const z = monta({ extra: { 'atendimento/config': {} } }); await z.at.guardar(msg('m1')); assert.equal(await z.at.responder(T, 'm1'), 'desligado');
 });
 test('chamou a equipe e ninguem respondeu: segue respondendo o que sabe, com o pedido marcado', async () => {
@@ -77,10 +77,38 @@ test('chamou a equipe e ninguem respondeu: segue respondendo o que sabe, com o p
   const e = msg('e1', 'Tem sim, fica do lado da recepção.', 'equipe'); await x.at.guardar(e); x.db.D['conversas/' + T].aprende = x.t; assert.equal(await x.at.aprender(e), true); assert.equal(Object.entries(x.db.D).find(([k]) => k.startsWith('atendimentoAprender/'))[1].q, 'tem bicicletário?');
   const n = x.env.length; await x.at.guardar(msg('m5', 'e o horário?')); assert.equal(await x.at.responder(T, 'm5'), 'com a equipe'); assert.equal(x.env.length, n); // alguem da equipe assumiu
 });
-test('equipe ja chamada: nao repete o aviso, soma o motivo; menor de idade continua so com a equipe', async () => {
+test('equipe ja chamada: pede para aguardar uma vez, soma o motivo; menor de idade continua so com a equipe', async () => {
   let r = { ...OK, resposta: 'Vou chamar a equipe.', passar: true, motivo: 'Quer cancelar' }; const x = monta({ usa: () => r }); await diz(x, 'm1', 'quero cancelar'); r = { ...r, motivo: 'Pediu desconto' }; x.t += 1000; await x.at.guardar(msg('m2', 'e tem desconto?'));
-  assert.equal(await x.at.responder(T, 'm2'), 'a equipe ja foi chamada'); assert.equal(x.env.length, 1); assert.equal(x.conv().motivo, 'Pediu desconto; antes: Quer cancelar'); assert.equal(x.conv().chamou, x.t); assert.equal(await x.at.responder(T, 'm2'), 'nao enviada');
+  assert.match(x.env[0][1], /Aguarda um pouquinho/); await x.at.responder(T, 'm2'); assert.equal(x.env.length, 2); assert.match(x.env[1][1], /Já chamei a equipe.*Aguarda/); assert.equal(x.conv().motivo, 'Pediu desconto; antes: Quer cancelar');
+  await x.at.guardar(msg('m2b', 'tai?')); assert.equal(await x.at.responder(T, 'm2b'), 'a equipe ja foi chamada'); assert.equal(x.env.length, 2); assert.equal(x.conv().chamou, x.t); assert.equal(await x.at.responder(T, 'm2b'), 'nao enviada');
   const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); await diz(y, 'm2', 'tenho 15'); const n = y.env.length; await diz(y, 'm3', 'quais os horários?'); assert.equal(y.env.length, n); assert.equal(y.ia.length, 0);
+});
+const PASSA = { ...OK, resposta: 'Vou chamar a equipe.', passar: true, motivo: 'Quer cancelar' };
+test('ninguem da equipe respondeu em 5 minutos: a Duda reassume e responde o que ficou parado', async () => {
+  let r = PASSA; const x = monta({ usa: () => r }); await diz(x, 'm1', 'quero cancelar'); await diz(x, 'm2', 'consegue ver?'); await x.at.guardar(msg('m3', 'está me ouvindo?')); await x.at.responder(T, 'm3'); assert.equal(x.env.length, 2);
+  x.t += 4 * 60e3; assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, 2);
+  r = { ...OK, resposta: 'Estou aqui, sim!' }; x.t += 61e3; assert.equal(await x.at.vigiar(T), 'respondida'); assert.equal(x.env.length, 3); assert.match(x.env[2][1], /Estou aqui/); assert.match(x.ia.at(-1).estado, /reassumiu/);
+  assert.equal(x.conv().espera, true); assert.match(x.conv().motivo, /Quer cancelar/); x.t += 6 * 60e3; assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, 3); // uma vez so; o pedido continua marcado
+});
+test('reassumir: a IA ainda quer passar, ou a pessoa ficou esperando calada: recado proprio, sem novo aviso', async () => {
+  for (const cala of [false, true]) { const x = monta({ r: PASSA }); await diz(x, 'm1', 'quero cancelar'); if (!cala) { await diz(x, 'm2', 'consegue ver?'); await x.at.guardar(msg('m3', 'está me ouvindo?')); await x.at.responder(T, 'm3'); }
+    const n = x.env.length; x.t += 5 * 60e3; await x.at.vigiar(T); assert.equal(x.env.length, n + 1); assert.match(x.env[n][1], /ainda não conseguiu te responder/); assert.equal(x.conv().espera, true); await x.at.vigiar(T); assert.equal(x.env.length, n + 1); }
+});
+test('devolvida pela tela: responde na hora o que ficou pendente, uma vez', async () => {
+  const volta = { st: 'ia', ate: 0, nunca: false, motivo: '', espera: false, vigia: true };
+  const x = monta(); await diz(x, 'm1', 'quanto custa?'); await x.at.guardar(msg('e1', 'Já te falo', 'equipe')); await x.at.guardar(msg('m2', 'está aí?')); assert.equal(await x.at.responder(T, 'm2'), 'com a equipe'); const n = x.env.length;
+  x.t += 20 * 60e3; assert.equal(x.at.venceu(x.conv()), false); assert.equal(await x.at.vigiar(T), ''); // a equipe esta na conversa: nao interrompe
+  Object.assign(x.conv(), volta); assert.equal(x.at.venceu(x.conv()), true); assert.equal(await x.at.vigiar(T), 'respondida'); assert.equal(x.env.length, n + 1); assert.equal(await x.at.vigiar(T), '');
+  Object.assign(x.conv(), volta); assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, n + 1); // nada pendente: nao manda nada
+  /* conversa muda da versao anterior: ja reservada (resp) e sem resposta */
+  const y = monta(); y.db.D['conversas/' + T] = { ...volta, adulto: true, chat: 'c', tel: T, resp: 'v1', msgs: [{ id: 'v1', de: 'cliente', txt: 'Tai?', em: y.t - 600e3 }] }; assert.equal(await y.at.vigiar(T), 'respondida'); assert.equal(y.env.length, 1);
+});
+test('reassumir nunca vale para menor de idade nem para contato so da equipe', async () => {
+  for (const z of [{ menor: true }, { nunca: true }]) { const x = monta({ r: PASSA }); await diz(x, 'm1', 'quero cancelar'); Object.assign(x.conv(), z); const n = x.env.length; x.t += 6 * 60e3; assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, n); assert.equal(x.conv().vigia, false); }
+});
+test('falha da IA: a pessoa recebe o aviso para aguardar e depois a resposta', async () => {
+  let cai = true; const x = monta({ usa: () => { if (cai) throw new Error('fora do ar'); return { ...OK, resposta: 'Voltei!' }; } }); await x.at.guardar(msg('m1', 'tem estacionamento?')); await assert.rejects(x.at.responder(T, 'm1')); assert.match(x.env[0][1], /Aguarda/);
+  cai = false; x.t += 5 * 60e3; assert.equal(await x.at.vigiar(T), 'respondida'); assert.match(x.env.at(-1)[1], /Voltei/);
 });
 test('falha passageira da IA: tenta de novo antes de chamar a equipe', async () => {
   let n = 0; const x = monta({ usa: () => { if (!n++) throw new Error('caiu'); return OK; } }); assert.equal(await diz(x, 'm1', 'tem estacionamento?'), OK.resposta + '\n\nE como posso te chamar?'); assert.equal(n, 2); assert.equal(x.conv().st, 'ia');

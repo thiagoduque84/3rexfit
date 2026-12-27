@@ -158,7 +158,14 @@ function criar({ db, at, linha, envio, vez = null, ler = null, ouve = null, agor
       if ((await ref.get()).data()?.ler === true) await ref.set(r ? { ler: false, erro: '', texto: r.texto, nome: x.nome || r.nome } : { ler: false, erro: falha }, { merge: true });
     } catch (e) { log('imagem:', e.status || '', String(e.message).slice(0, 200)); await ref.set({ ler: false, erro: falha }, { merge: true }); } finally { lendo.delete(id); }
   }
-  return { mudou, bater, pedido, mensagem, chega, retomar, testar, lerFoto };
+  /* Conversas com algo pendente: uma de cada vez por conversa. */
+  const vigiando = new Set();
+  async function vigiar(docs) {
+    const ids = docs.filter(c => at.venceu(c.d)).map(c => c.id); // so le o banco quando ha o que fazer
+    if (linha.st() !== 'conectado' || envio.parado()) return;
+    await Promise.all(ids.filter(c => !vigiando.has(c)).map(async c => { vigiando.add(c); try { const r = await at.vigiar(c); if (r) log('atendimento reassumiu:', r); } catch (e) { log('atendimento reassumir:', String(e.message).slice(0, 200)); } finally { vigiando.delete(c); } }));
+  }
+  return { mudou, bater, pedido, mensagem, chega, retomar, testar, lerFoto, vigiar };
 }
 /* Conversas marcadas como "Precisa de voce", para o aplicativo do celular avisar. em: a hora em que a Duda chamou a equipe; se a equipe ja tinha assumido, a ultima mensagem da pessoa. O texto dela nao vai junto. */
 const esperando = docs => docs.map(c => { const d = c.data(); return { id: c.id, nome: txt(d.nome, 80), tel: /^\d{10,15}$/.test(d.tel || '') ? d.tel : '', motivo: !d.motivo || JA_ASSUMIDA.test(d.motivo) ? 'Mandou mensagem e espera a equipe' : txt(d.motivo, 160), em: (!d.humano && !JA_ASSUMIDA.test(d.motivo || '') && d.chamou) || (d.msgs || []).findLast(m => m.de === 'cliente')?.em || d.ult || 0 }; }).sort((a, b) => b.em - a.em).slice(0, 30);
@@ -192,6 +199,7 @@ async function principal() {
   db.doc('atendimento/pedido').onSnapshot(s => { if (s.exists) z.pedido(s.data(), s.updateTime.toMillis()); }, cai);
   db.collection('atendimentoTeste').onSnapshot(q => q.docChanges().forEach(c => { if (c.type === 'added') z.testar(c.doc.ref, c.doc.data(), c.doc.createTime.toMillis()); }), cai);
   db.collection('atendimentoFotos').onSnapshot(q => q.docChanges().forEach(c => { if (c.type !== 'removed') z.lerFoto(c.doc.id, c.doc.data()); }), cai);
+  let pendentes = []; db.collection('conversas').where('vigia', '==', true).onSnapshot(q => { pendentes = q.docs.map(c => ({ id: c.id, d: c.data() })); z.vigiar(pendentes); }, cai); setInterval(() => z.vigiar(pendentes), 15000); // devolvida na tela, ou ninguem da equipe respondeu
   setInterval(() => z.bater().catch(e => console.error('estado:', e.message)), 60000);
   if (reg) { const conta = () => { const st = linha.st(); reg.bate({ modo: 'valer', st, erro: '', audio: ouvido.pronto(), matricula: !!matricula, ...(st === 'conectado' ? { conectou: true } : {}) }); }; conta(); setInterval(conta, 15000); }
   if (reg) db.collection('conversas').where('espera', '==', true).onSnapshot(q => { try { gravaJson(path.join(path.dirname(DUDA_ESTADO), 'esperando.json'), esperando(q.docs)); } catch (e) { console.error('aviso:', e.message); } }, cai); // o aplicativo avisa no celular
