@@ -2,7 +2,7 @@
 /* Ligacao do atendimento com o WhatsApp como aparelho conectado (biblioteca Baileys, nao oficial). Roda no computador Windows da academia, sempre ligado, sem abrir nada para a internet.
    A tela do sistema conversa com ele pelo banco: atendimento/pedido (conectar), atendimento/estado (QR e situacao) e atendimentoTeste (conversa de teste). */
 const crypto = require('crypto'), fs = require('node:fs'), path = require('node:path');
-const { txt, ENQUETE } = require('./atendimento');
+const { txt, ENQUETE, JA_ASSUMIDA } = require('./atendimento');
 const VELHA = 10 * 60e3, RESTRITO = 12 * 3600e3;
 const MIDIA = { imageMessage: 'uma imagem', audioMessage: 'um áudio', videoMessage: 'um vídeo', ptvMessage: 'um vídeo', stickerMessage: 'uma figurinha', documentMessage: 'um arquivo', locationMessage: 'uma localização', liveLocationMessage: 'uma localização', contactMessage: 'um contato', contactsArrayMessage: 'um contato' };
 const CAIXAS = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage'];
@@ -160,9 +160,8 @@ function criar({ db, at, linha, envio, vez = null, ler = null, ouve = null, agor
   }
   return { mudou, bater, pedido, mensagem, chega, retomar, testar, lerFoto };
 }
-/* Conversas marcadas como "Precisa de voce", para o aplicativo do celular avisar. em: a ultima mensagem da pessoa. O texto dela nao vai junto. */
-const JA_ASSUMIDA = /^(A equipe respondeu pelo celular|Assumida pela tela)/;
-const esperando = docs => docs.map(c => { const d = c.data(); return { id: c.id, nome: txt(d.nome, 80), tel: /^\d{10,15}$/.test(d.tel || '') ? d.tel : '', motivo: !d.motivo || JA_ASSUMIDA.test(d.motivo) ? 'Mandou mensagem e espera a equipe' : txt(d.motivo, 160), em: (d.msgs || []).findLast(m => m.de === 'cliente')?.em || d.ult || 0 }; }).sort((a, b) => b.em - a.em).slice(0, 30);
+/* Conversas marcadas como "Precisa de voce", para o aplicativo do celular avisar. em: a hora em que a Duda chamou a equipe; se a equipe ja tinha assumido, a ultima mensagem da pessoa. O texto dela nao vai junto. */
+const esperando = docs => docs.map(c => { const d = c.data(); return { id: c.id, nome: txt(d.nome, 80), tel: /^\d{10,15}$/.test(d.tel || '') ? d.tel : '', motivo: !d.motivo || JA_ASSUMIDA.test(d.motivo) ? 'Mandou mensagem e espera a equipe' : txt(d.motivo, 160), em: (!d.humano && !JA_ASSUMIDA.test(d.motivo || '') && d.chamou) || (d.msgs || []).findLast(m => m.de === 'cliente')?.em || d.ult || 0 }; }).sort((a, b) => b.em - a.em).slice(0, 30);
 const gravaJson = (arq, x) => { fs.writeFileSync(arq + '.novo', JSON.stringify(x)); fs.renameSync(arq + '.novo', arq); };
 module.exports = { criar, criarLinha, criarEnvio, criarConteudo, chatDe, textoDe, votoDe, esperando };
 

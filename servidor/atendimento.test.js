@@ -65,8 +65,25 @@ test('passa para a equipe quando a IA pede, inventa preco ou nao responde', asyn
 test('falha no envio avisa a equipe; limite diario; desligado', async () => {
   const x = monta({ falhaZap: true }); await x.at.guardar(msg('m1')); await assert.rejects(x.at.responder(T, 'm1')); assert.equal(x.conv().motivo, 'Falha ao responder');
   const y = monta(); y.db.D['conversas/' + T] = { adulto: true, st: 'ia', msgs: Array.from({ length: 40 }, (_, i) => ({ id: 'i' + i, de: 'ia', txt: 'a', em: y.t })) }; await y.at.guardar(msg('m1'));
-  assert.equal(await y.at.responder(T, 'm1'), 'limite do dia'); assert.equal(y.env.length, 0);
+  assert.equal(await y.at.responder(T, 'm1'), 'limite de respostas'); assert.equal(y.env.length, 0); y.t += 7 * 3600e3; assert.match(await diz(y, 'm2', 'qual o horário?'), /./);
   const z = monta({ extra: { 'atendimento/config': {} } }); await z.at.guardar(msg('m1')); assert.equal(await z.at.responder(T, 'm1'), 'desligado');
+});
+test('chamou a equipe e ninguem respondeu: segue respondendo o que sabe, com o pedido marcado', async () => {
+  const P = { ...OK, resposta: 'Vou chamar a equipe.', passar: true, motivo: 'Pergunta sobre bicicletário' }; let r = P; const x = monta({ usa: () => r });
+  assert.match(await diz(x, 'm1', 'tem bicicletário?'), /chamar a equipe/); const c1 = x.conv().chamou; assert(c1);
+  x.t += 60e3; assert.match(await diz(x, 'm2', 'oi'), /Como posso te ajudar/); r = { ...OK, resposta: 'De segunda a sexta, das 5h às 11h.' }; assert.match(await diz(x, 'm3', 'quais os horários da musculação?'), /5h às 11h/); assert.match(x.ia.at(-1).estado, /equipe já foi chamada/);
+  let c = x.conv(); assert.deepEqual([c.st, c.espera, c.motivo, c.chamou], ['equipe', true, 'Pergunta sobre bicicletário', c1]);
+  x.t += 13 * 3600e3; assert.match(await diz(x, 'm4', 'e no sábado?'), /5h/); assert.equal(x.conv().espera, true); // depois de 12 horas o pedido nao se perde
+  const e = msg('e1', 'Tem sim, fica do lado da recepção.', 'equipe'); await x.at.guardar(e); x.db.D['conversas/' + T].aprende = x.t; assert.equal(await x.at.aprender(e), true); assert.equal(Object.entries(x.db.D).find(([k]) => k.startsWith('atendimentoAprender/'))[1].q, 'tem bicicletário?');
+  const n = x.env.length; await x.at.guardar(msg('m5', 'e o horário?')); assert.equal(await x.at.responder(T, 'm5'), 'com a equipe'); assert.equal(x.env.length, n); // alguem da equipe assumiu
+});
+test('equipe ja chamada: nao repete o aviso, soma o motivo; menor de idade continua so com a equipe', async () => {
+  let r = { ...OK, resposta: 'Vou chamar a equipe.', passar: true, motivo: 'Quer cancelar' }; const x = monta({ usa: () => r }); await diz(x, 'm1', 'quero cancelar'); r = { ...r, motivo: 'Pediu desconto' }; x.t += 1000; await x.at.guardar(msg('m2', 'e tem desconto?'));
+  assert.equal(await x.at.responder(T, 'm2'), 'a equipe ja foi chamada'); assert.equal(x.env.length, 1); assert.equal(x.conv().motivo, 'Pediu desconto; antes: Quer cancelar'); assert.equal(x.conv().chamou, x.t); assert.equal(await x.at.responder(T, 'm2'), 'nao enviada');
+  const y = monta({ adulto: false }); await diz(y, 'm1', 'oi'); await diz(y, 'm2', 'tenho 15'); const n = y.env.length; await diz(y, 'm3', 'quais os horários?'); assert.equal(y.env.length, n); assert.equal(y.ia.length, 0);
+});
+test('falha passageira da IA: tenta de novo antes de chamar a equipe', async () => {
+  let n = 0; const x = monta({ usa: () => { if (!n++) throw new Error('caiu'); return OK; } }); assert.equal(await diz(x, 'm1', 'tem estacionamento?'), OK.resposta); assert.equal(n, 2); assert.equal(x.conv().st, 'ia');
 });
 test('interessado vira oportunidade uma vez; aluno nao vira', async () => {
   const r = { ...OK, interessado: true }, x = monta({ r }); await x.at.guardar(msg('m1')); await x.at.responder(T, 'm1'); await x.at.guardar(msg('m2')); await x.at.responder(T, 'm2');
@@ -197,7 +214,7 @@ test('colhe dados soltos e esconde dados pessoais da IA', () => {
 test('menu de 1 a 6 responde sem a IA; numero solto fora do menu vai para a IA', async () => {
   const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], endereco: 'Rua A, 1', funciona: 'seg a sex, 5h às 22h' } } }); assert.match(await diz(x, 'm1', 'Oi, boa tarde!'), /^Boa tarde! Tudo bem\? Eu sou a Duda, assistente virtual[^*]*$/); assert.match(await diz(x, 'm1b', 'menu'), /\*6\*/);
   assert.match(await diz(x, 'm2', '1'), /5h às 22h[^]*\*Cross\*\nseg, qua: 18:30-19:20/); const p = await diz(x, 'm3', '2'); assert.match(p, /Cross 3x\*: R\$ 1\.189,90/); assert.doesNotMatch(p, /secreto/); assert.match(await diz(x, 'm4', '5'), /Rua A, 1/); assert.match(await diz(x, 'm5', '4'), /HYROX.*R\$ 20,00/); assert.equal(x.ia.length, 0);
-  await diz(x, 'm6', '3'); assert.equal(x.ia.length, 1); await diz(x, 'm7', 'oi'); assert.equal(x.ia.length, 2); await diz(x, 'm8', 'menu'); assert.match(await diz(x, 'm9', '6'), /equipe/); assert.equal(x.conv().st, 'equipe'); assert.equal(x.ia.length, 2);
+  await diz(x, 'm6', '3'); assert.equal(x.ia.length, 1); assert.equal(await diz(x, 'm7', 'oi'), 'Oi! Tudo bem? Como posso te ajudar?'); await diz(x, 'm7b', 'tudo bem'); assert.equal(x.ia.length, 2); await diz(x, 'm8', 'menu'); assert.match(await diz(x, 'm9', '6'), /equipe/); assert.equal(x.conv().st, 'equipe'); assert.equal(x.ia.length, 2);
 });
 test('nome da assistente vem da tela', async () => {
   const x = monta({ extra: { 'atendimento/config': { ...ini['atendimento/config'], nome: 'Bia' } } }); assert.match(await diz(x, 'm1', 'oi'), /Eu sou a Bia,/); await diz(x, 'm2', 'quanto custa?'); assert.match(x.ia[0].ctx, /^Seu nome: Bia,/);
@@ -253,7 +270,7 @@ test('oi horas depois: so cumprimento, sem repetir a localizacao', async () => {
   const manda = async (id, t) => { const n = (x.anx || []).length, r = await diz(x, id, t); return [r, (x.anx || []).length - n]; };
   assert.deepEqual(await manda('m1', 'qual o endereço?'), [L.resposta, 1]);
   x.db.D['conversas/' + T].msgs.forEach(m => { m.em -= 5 * 3600e3; }); const n = x.ia.length; assert.deepEqual(await manda('m2', 'Oi'), ['Oi! Tudo bem? Como posso te ajudar?', 0]); assert.equal(x.ia.length, n);
-  for (const [i, t] of ['Pq me mandou a localização?', 'por quê?', 'obrigado', 'oi', 'qual o valor?', 'não pedi a localização', 'por que a localização?'].entries()) assert.deepEqual(await manda('n' + i, t), ['Rua B, 2.', 0], t);
+  for (const [i, t] of ['Pq me mandou a localização?', 'por quê?', 'obrigado', 'qual o valor?', 'não pedi a localização', 'por que a localização?'].entries()) assert.deepEqual(await manda('n' + i, t), ['Rua B, 2.', 0], t);
   for (const [i, t] of ['me manda a localização de novo', 'onde fica mesmo?', 'vc não mandou a localização', 'como chego aí?'].entries()) assert.equal((await manda('s' + i, t))[1], 1, t);
 });
 test('horarios: imagem da modalidade certa e horas no texto', async () => {
