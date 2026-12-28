@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="fundo">#0B0D12</color>
+  <color name="fundo">#060A14</color>
   <style name="Duda" parent="@android:style/Theme.Material.NoActionBar">
-    <item name="android:windowBackground">@color/fundo</item><item name="android:statusBarColor">@color/fundo</item><item name="android:navigationBarColor">@color/fundo</item><item name="android:colorAccent">#2BD071</item>
+    <item name="android:windowBackground">@color/fundo</item><item name="android:statusBarColor">@android:color/transparent</item><item name="android:navigationBarColor">@android:color/transparent</item><item name="android:colorAccent">#5FE3F0</item><item name="android:fontFamily">@font/montserrat_500</item>
+    <item name="android:alertDialogTheme">@style/Janela</item>
+  </style>
+  <style name="Janela" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:windowBackground">@drawable/janela</item><item name="android:colorAccent">#5FE3F0</item><item name="android:fontFamily">@font/montserrat_500</item><item name="android:textColorPrimary">#FFFFFF</item><item name="android:textColorSecondary">#C3CAD8</item>
   </style>
 </resources>
