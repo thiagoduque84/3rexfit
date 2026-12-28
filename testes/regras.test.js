@@ -32,7 +32,7 @@ beforeEach(async () => {
     await s('equipe/p1', { nome: 'Prof' });
     await s('aulas/cross6', { mod: 'cross', hora: '06:00' }); await s('aulas/hyrox7', { mod: 'hyrox', hora: '07:00' }); await s('aulas/musc', { mod: 'musc', hora: '05:00', fim: '22:00' });
     await s('acessos/u1', { cid: 'ana' }); await s('acessos/u2', { cid: 'bia' }); await s('acessos/u3', { cid: 'x' });
-    const l = { a1: R('ana', 'Ana'), b1: R('bia', 'Bia'), tp1: { aula: 'cross6', cid: 'ana', nome: 'Ana', tp: 'z', via: 'totalpass' } };
+    const l = { a1: R('ana', 'Ana'), b1: R('bia', 'Bia'), tp1: { aula: 'cross6', cid: 'ana', nome: 'Ana', tp: 'z', via: 'totalpass' }, wh1: { aula: 'cross6', cid: 'ana', nome: 'Ana', wh: 'BK_1', via: 'wellhub' } };
     for (const d of [H, A, dia(-30)]) await s('agenda/' + d, { lista: l });
     await s('checkins/' + H, { lista: { b1: C('bia', 'Bia') } }); await s('checkins/' + dia(-30), { lista: { b1: C('bia', 'Bia') } });
     await s('assinaturas/ana', { cid: 'ana', planoId: 'p', valor: 199, st: 'pendente', cob: {}, log: [{ t: 'criada' }] });
@@ -103,7 +103,7 @@ test('nao cria check-in de outro, de outro dia, nem apaga', async () => {
   await nao(por(ana, 'negados/' + H, { n: { cid: 'bia', nome: 'Bia', hora: '1', msg: 'x' } }));
 });
 test('nao se passa por TotalPass nem cancela reserva da TotalPass', async () => {
-  await nao(por(ana, 'agenda/' + A, { n: R('ana', 'Ana', { tp: 'q' }) })); await nao(tira(ana, 'agenda/' + A, 'tp1'));
+  await nao(por(ana, 'agenda/' + A, { n: R('ana', 'Ana', { tp: 'q' }) })); await nao(tira(ana, 'agenda/' + A, 'tp1')); await nao(por(ana, 'agenda/' + A, { n: R('ana', 'Ana', { wh: 'q' }) })); await nao(tira(ana, 'agenda/' + A, 'wh1'));
 });
 test('nao le o historico antigo nem baixa tudo', async () => {
   for (const c of ['agenda', 'checkins', 'negados']) { await nao(getDoc(doc(ana, c + '/' + dia(-30)))); await nao(getDocs(collection(ana, c))); }
