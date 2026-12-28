@@ -125,7 +125,9 @@ const mn=m=>V.mods[m]?.nome||m,junta=l=>l.length<2?l.join(''):l.slice(0,-1).join
 /* "PLANO LITE (MUSCULAÇÃO)" vira "Lite"; o que está entre parênteses é a opção */
 const base=n=>{const s=String(n).replace(/\s*\(.*$/,'').split(' - ')[0].replace(/^\s*(?:plano|3rex)\s+/i,'').replace(/^\s*(?:plano|3rex)\s+/i,'').trim()||String(n);return s===s.toUpperCase()?s.toLowerCase().replace(/(^|\s)(\p{L})/gu,(x,a,b)=>a+b.toUpperCase()):s};
 const opNome=p=>p.mods.length?p.mods.map(mn).join(' + '):p.nome;
-const pmes=g=>g.valor/(MESES[g.per]||1),livre=(p,m)=>!p.lim[m];
+const pmes=g=>g.valor/(MESES[g.per]||1),diasDe=m=>new Set((V.mods[m]?.grade||[]).flatMap(x=>x.dias)).size||7,livre=(p,m)=>!p.lim[m]||p.lim[m]>=diasDe(m);
+/* limite igual ao número de dias com aula é o mesmo que livre: diz as duas coisas, para não parecer restrição nem prometer aula que não existe */
+const vezes=(p,m)=>!p.lim[m]?'quantas vezes quiser':livre(p,m)?`todos os dias${/muscula/i.test(mn(m))?'':' de aula'} (${p.lim[m]}x por semana)`:'até '+p.lim[m]+'x por semana',cap=t=>t[0].toUpperCase()+t.slice(1);
 function monta(){
   const l=V.planos.filter(p=>p.compra).sort((a,b)=>a.valor-b.valor),g={};l.forEach(p=>{P[p.id]=p;const k=base(p.nome).toLowerCase()+p.valor+p.periodo;(g[k]=g[k]||{nome:base(p.nome),valor:p.valor,per:p.periodo,ops:[]}).ops.push(p)});
   Object.values(g).forEach(x=>x.ops.sort((a,b)=>ordem(opNome(a),opNome(b))||a.mods.length-b.mods.length));
@@ -134,7 +136,7 @@ function monta(){
   if(G.length>1){const n=x=>pmes(x)/Math.max(.5,...x.ops.map(p=>p.mods.reduce((s,m)=>s+(livre(p,m)?1:.5),0)));G.reduce((a,b)=>n(b)<n(a)?b:a).top=true}}
 const todasM=()=>[...new Set(V.planos.filter(p=>p.compra).flatMap(p=>p.mods))].sort((a,b)=>ordem(mn(a),mn(b)));
 const temPil=()=>V.planos.some(p=>p.pilates);
-function incl(p){return todasM().map(m=>{const s=p.mods.includes(m);return `<li class="${s?'':'n'}">${s?I.ok:I.no}<span>${esc(mn(m))}<small>${s?(livre(p,m)?'Quantas vezes quiser':'Até '+p.lim[m]+'x por semana'):'Não incluso'}</small></span></li>`}).join('')+(temPil()?`<li class="n">${I.no}<span>Pilates<small>Não incluso, tem plano próprio</small></span></li>`:'')}
+function incl(p){return todasM().map(m=>{const s=p.mods.includes(m);return `<li class="${s?'':'n'}">${s?I.ok:I.no}<span>${esc(mn(m))}<small>${s?cap(vezes(p,m)):'Não incluso'}</small></span></li>`}).join('')+(temPil()?`<li class="n">${I.no}<span>Pilates<small>Não incluso, tem plano próprio</small></span></li>`:'')}
 const preco=(v,per)=>`<p class="prc"><b><small>R$</small> ${esc(brl(v).slice(3))}</b>${esc(PER[per]||per.toLowerCase())}</p>`;
 function cartao(g,i){const ant=G.filter(x=>x.per===g.per&&x.valor<g.valor).at(-1),p=P[SEL[i]];
   return `<article class="pl${g.top?' top':''}">${g.top?'<span class="selo">Melhor custo-benefício</span>':''}<h3>${esc(g.nome)}</h3>${preco(g.valor,g.per)}
@@ -146,7 +148,6 @@ function lista(){
   $('lista').querySelectorAll('.pl').forEach((el,i)=>{el.querySelectorAll('input').forEach(r=>r.onchange=()=>{SEL[i]=r.value;el.querySelector('.inc').innerHTML=incl(P[r.value])});el.querySelector('[data-c]').onclick=()=>compra(SEL[i])})}
 
 /* ---- ajuda para escolher ---- */
-const diasDe=m=>new Set((V.mods[m]?.grade||[]).flatMap(x=>x.dias)).size||7;
 function quiz(){const ms=[...todasM(),...(temPil()?['pilates']:[])],N=m=>m==='pilates'?'Pilates':mn(m);
   $('qz').innerHTML=`<fieldset class="op"><legend>O que você quer treinar? Pode marcar mais de uma.</legend><div>${ms.map(m=>`<label><input type="checkbox" name="m" value="${esc(m)}"><span>${esc(N(m))}</span></label>`).join('')}</div></fieldset><fieldset class="op"><legend>Quantas vezes por semana?</legend><div><label><input type="radio" name="f" value="3" checked><span>Até 3 vezes</span></label><label><input type="radio" name="f" value="7"><span>4 vezes ou mais</span></label></div></fieldset>`;
   $('qz').onsubmit=e=>e.preventDefault();$('qz').onchange=()=>{const d=new FormData($('qz'));Q={m:d.getAll('m'),f:d.get('f')};resposta()};resposta()}
@@ -154,23 +155,22 @@ function resposta(){const r=$('res'),pil=Q.m.includes('pilates'),m=Q.m.filter(x=
   if(!Q.m.length){r.innerHTML='<h3>Marque o que você quer treinar</h3><p class="sv">O plano que sai mais em conta para você aparece aqui.</p>';return}
   const av=pil?`<p class="sv">O Pilates tem plano próprio, à parte. <a href="#outros">Ver o Pilates</a></p>`:'';
   if(!m.length){r.innerHTML=`<h3>Pilates</h3><p class="sv">Tem plano próprio, com horário marcado.</p><a class="b" href="#outros">Ver os planos de Pilates</a>`;return}
-  const serve=p=>m.every(x=>p.mods.includes(x)&&(livre(p,x)||(Q.f==='3'?true:p.lim[x]>=diasDe(x)))),c=G.flatMap((g,i)=>g.ops.filter(serve).map(p=>({g,i,p}))).sort((a,b)=>pmes(a.g)-pmes(b.g)),a=c[0];
+  const serve=p=>m.every(x=>p.mods.includes(x)&&(livre(p,x)||Q.f==='3')),c=G.flatMap((g,i)=>g.ops.filter(serve).map(p=>({g,i,p}))).sort((a,b)=>pmes(a.g)-pmes(b.g)),a=c[0];
   if(!a){r.innerHTML=`<h3>Fale com a equipe</h3><p class="sv">Nenhum plano do site cobre essa combinação. A gente te ajuda pelo WhatsApp.</p><a class="b" target="_blank" rel="noopener" href="${esc(zap('Olá! Quero treinar '+junta(m.map(mn))+'. Qual plano combina comigo?'))}">Chamar no WhatsApp</a>`;return}
   const t=G.find(g=>g.top),sobe=t&&t!==a.g&&t.per===a.g.per&&t.valor>a.g.valor&&t.valor<=a.g.valor*1.25?t:null;
-  const poucos=Q.f==='7'?m.filter(x=>!livre(a.p,x)):[];
-  r.innerHTML=`<p class="sv">O mais em conta para você é o</p><h3 style="font-size:38px">${esc(a.g.nome)}</h3>${preco(a.g.valor,a.g.per)}<p>${esc(junta(a.p.mods.map(x=>mn(x)+(livre(a.p,x)?' quantas vezes quiser':' até '+a.p.lim[x]+'x por semana'))))}.${poucos.length?' '+esc(poucos.map(x=>`O ${mn(x)} tem aula ${diasDe(x)} dias por semana.`).join(' ')):''}</p><button class="b" id="rq">Quero o ${esc(a.g.nome)}</button>${sobe?`<p class="dif">Por mais ${brl(sobe.valor-a.g.valor)}, o ${esc(sobe.nome)} inclui ${esc(junta(sobe.ops[0].mods.map(mn)))}. <a href="#planos">Comparar</a></p>`:''}${av}`;
+  r.innerHTML=`<p class="sv">O mais em conta para você é o</p><h3 style="font-size:38px">${esc(a.g.nome)}</h3>${preco(a.g.valor,a.g.per)}<p>${esc(junta(a.p.mods.map(x=>mn(x)+' '+vezes(a.p,x))))}.</p><button class="b" id="rq">Quero o ${esc(a.g.nome)}</button>${sobe?`<p class="dif">Por mais ${brl(sobe.valor-a.g.valor)}, o ${esc(sobe.nome)} inclui ${esc(junta(sobe.ops[0].mods.map(mn)))}. <a href="#planos">Comparar</a></p>`:''}${av}`;
   $('rq').onclick=()=>compra(a.p.id)}
 
 /* ---- Pilates, dia avulso, horários, perguntas ---- */
 function resto(){
-  const pi=V.planos.filter(p=>p.pilates&&p.periodo!=='Diária').sort((a,b)=>a.valor-b.valor),di=V.planos.filter(p=>p.periodo==='Diária'&&!p.pilates);
-  $('pil').innerHTML=pi.map(p=>{const v=Math.max(0,...Object.values(p.lim)),n=base(p.nome);return `<div><b class="t">${esc(v?'Pilates '+v+'x por semana':n)}</b>${preco(p.valor,p.periodo)}<p class="sv">Horário marcado, com vagas limitadas. A equipe confirma a sua vaga antes do pagamento.</p><a class="b v" target="_blank" rel="noopener" href="${esc(zap('Olá! Quero o plano '+p.nome+' ('+brl(p.valor)+'). Tem vaga?'))}">Ver vaga no WhatsApp</a></div>`}).join('')
+  const pi=Object.values(V.planos.filter(p=>p.pilates&&p.periodo!=='Diária').reduce((o,p)=>{const k=base(p.nome)+p.valor+p.periodo,t=(String(p.nome).split(' - ')[1]||'').trim().toLowerCase();o[k]=o[k]||{...p,tur:[]};if(t)o[k].tur.push(t);return o},{})).sort((a,b)=>a.valor-b.valor),di=V.planos.filter(p=>p.periodo==='Diária'&&!p.pilates);
+  $('pil').innerHTML=pi.map(p=>{const v=Math.max(0,...Object.values(p.lim)),n=base(p.nome);return `<div><b class="t">${esc(v?'Pilates '+v+'x por semana':n)}</b>${preco(p.valor,p.periodo)}<p class="sv">${p.tur.length?'Turmas: '+esc(junta(p.tur))+'. ':''}Horário marcado, com vagas limitadas. A equipe confirma a sua vaga antes do pagamento.</p><a class="b v" target="_blank" rel="noopener" href="${esc(zap('Olá! Quero o plano '+base(p.nome)+' ('+brl(p.valor)+'). Tem vaga?'))}">Ver vaga no WhatsApp</a></div>`}).join('')
    +`<div><b class="t">Quer conhecer antes?</b>${di.length?`<p class="sv">A diária custa ${brl(Math.min(...di.map(p=>p.valor)))}. `:'<p class="sv">'}A aula experimental de Cross é grátis.</p><a class="b v" href="../agendar/${DE==='whatsapp'?'?de=whatsapp':''}">Agendar aula experimental</a></div>`;
   if(!pi.length)$('outros').querySelector('h2').innerHTML='Quer <b>conhecer antes?</b>';
   const D=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'],dias=l=>{const s=l.join('');return s==='12345'?'Segunda a sexta':s==='1234'?'Segunda a quinta':s==='123456'?'Segunda a sábado':l.length===1&&(l[0]===0||l[0]===6)?D[l[0]]:junta(l.map((d,i)=>i?D[d].toLowerCase():D[d]))};
   const gr=Object.values(V.mods).filter(m=>m.grade.length).sort((a,b)=>ordem(a.nome,b.nome));
   $('hr').innerHTML=gr.map(m=>`<div><h3>${esc(m.nome)}</h3>${m.grade.map(x=>`<p><b>${esc(dias(x.dias))}</b>${x.horas.map(h=>esc(h.replace(/^0/,'').replace(/-0?/,' às '))).join(m.grade.some(y=>y.horas.some(h=>h.includes('-')))?'<br>':' · ')}</p>`).join('')}</div>`).join('');if(!gr.length)$('horarios').hidden=true;
-  if(V.mapa)$('end').innerHTML=`<a href="${esc(V.mapa)}" target="_blank" rel="noopener">${esc($('end').textContent)}</a>`;
+  $('end').innerHTML=`<a href="${esc(V.mapa||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('3REX Training Club, '+$('end').textContent))}" target="_blank" rel="noopener">${esc($('end').textContent)}</a>`;
   const mais=Math.min(...G.filter(g=>g.per==='Mensal').map(g=>g.valor));if(isFinite(mais))$('sub').textContent=junta(todasM().map(mn))+' em Jacaraípe, a partir de '+brl(mais)+' por mês. Você se matricula por aqui e paga com Pix ou cartão.'}
 $('pg').innerHTML=[['Como pago?','Com Pix ou cartão, no site da InfinitePay. A 3REX não vê nem guarda os dados do seu cartão.'],
  ['Quando posso começar?','Assim que o pagamento é aprovado, o plano fica ativo e começa a contar. Na maioria das vezes leva poucos segundos.'],
@@ -191,7 +191,7 @@ let F={};
 const cpfOk=d=>/^\d{11}$/.test(d)&&!/^(\d)\1+$/.test(d)&&[9,10].every(n=>{let t=0;for(let i=0;i<n;i++)t+=+d[i]*(n+1-i);return t*10%11%10===+d[n]});
 const mCpf=v=>dig(v).slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1-$2'),mData=v=>dig(v).slice(0,8).replace(/^(\d\d)(\d)/,'$1/$2').replace(/^(\d\d\/\d\d)(\d)/,'$1/$2'),mTel=v=>{const d=dig(v).replace(/^55(?=\d{10,11}$)/,'').slice(0,11);return d.length>2?'('+d.slice(0,2)+') '+(d.length>6?d.slice(2,-4)+'-'+d.slice(-4):d.slice(2)):d};
 function compra(id){const p=P[id];if(!p)return;
-  caixa(`<div class="h"><h2 id="dlt">Falta <b>pouco</b></h2>${X}</div><div class="rs"><div><b>${esc(base(p.nome))}</b><small>${esc(junta(p.mods.map(m=>mn(m)+(livre(p,m)?'':' até '+p.lim[m]+'x por semana'))))}</small></div>${preco(p.valor,p.periodo)}</div>
+  caixa(`<div class="h"><h2 id="dlt">Falta <b>pouco</b></h2>${X}</div><div class="rs"><div><b>${esc(base(p.nome))}</b><small>${esc(junta(p.mods.map(m=>mn(m)+(p.lim[m]?' '+p.lim[m]+'x por semana':''))))}</small></div>${preco(p.valor,p.periodo)}</div>
   <form id="fm" novalidate><label>Nome completo<input name="nome" autocomplete="name" maxlength="80" value="${esc(F.nome)}"></label>
   <div class="f2"><label>CPF<input name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="${esc(F.cpf)}"></label><label>Nascimento<input name="nasc" inputmode="numeric" autocomplete="bday" placeholder="dd/mm/aaaa" value="${esc(F.nasc)}"></label></div>
   <label>WhatsApp com DDD<input name="tel" type="tel" autocomplete="tel-national" placeholder="(27) 99999-9999" value="${esc(F.tel)}"></label>
