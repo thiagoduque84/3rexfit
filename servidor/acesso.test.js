@@ -13,7 +13,7 @@ function monta(users = {}, docs = {}) {
     createUser: async o => { const uid = 'novo' + ++n; U[uid] = o; return { uid }; }, updateUser: async (i, o) => { Object.assign(U[i], o); }, deleteUser: async i => { delete U[i]; } };
   return { D, U, passa: m => { hora += m * 60000; }, entrar: criar({ db, auth, agora: () => hora }) };
 }
-test('senha continua sendo DDMMAA', () => { assert.equal(senhaDe('1990-03-05'), '050390'); assert.equal(senhaDe(''), ''); assert.equal(senhaDe(undefined), ''); });
+test('chave da conta continua sendo DDMMAA', () => { assert.equal(senhaDe('1990-03-05'), '050390'); assert.equal(senhaDe(''), ''); assert.equal(senhaDe(undefined), ''); });
 test('primeiro acesso certo cria a conta e libera', async () => {
   const x = monta(); assert.deepEqual(await x.entrar({ cpf: CPF, senha: '050390' }), { ok: true });
   assert.deepEqual(x.U, { novo1: { email: EM, password: '050390' } }); assert.equal(x.D['acessos/novo1'].cid, 'ana');

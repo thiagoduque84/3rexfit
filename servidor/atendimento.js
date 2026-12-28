@@ -129,7 +129,7 @@ ${[...Object.entries(fotos).sort(([, a], [, b]) => (a.ord || 0) - (b.ord || 0)).
 </anexos>
 <app_do_aluno>
 Endereço: ${APP} (abre no navegador do celular, e o próprio site convida para instalar).
-Primeiro acesso: entrar com o CPF; a senha são os 6 números da data de nascimento, dia, mês e ano. Exemplo: 05/03/1990 vira 050390.
+Primeiro acesso: entrar com o CPF; a senha são os 8 números da data de nascimento, dia, mês e ano completo. Exemplo: 05/03/1990 vira 05031990.
 Rosto: no Início ou no Perfil do app, o aluno maior de 18 anos cadastra o próprio rosto para entrar olhando para a câmera da recepção. Quem não quiser usa o QR Code.
 Aulas: sempre agendar antes pelo app. Cada aula abre para agendamento no dia anterior, quando termina aquele mesmo horário. A musculação não precisa de agendamento.
 A mensalidade seguinte é paga pelo próprio app.
@@ -780,7 +780,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (p.conferir) { await passar(p.conv, 'Pagou, mas o plano precisa ser conferido'); return 'equipe confere'; }
     const nome = linha(d.cad?.nome || d.nome, 80).split(' ')[0].toLowerCase().replace(/^./, x => x.toUpperCase());
     const l = [`Pagamento aprovado${nome ? ', ' + nome : ''}! Seu plano ${p.plano} já está ativo até ${br(p.fim)}. Seja bem-vindo(a) à 3REX!`,
-      `Agora vem o app do aluno, onde fica tudo seu aqui na 3REX. É só abrir este link no celular:\n${APP}\n\n*Login:* o seu CPF\n*Senha:* os 6 números da sua data de nascimento (dia, mês e ano). Exemplo: 05/03/1990 vira 050390.\n\nQuando aparecer o convite, aceite instalar na tela do celular.`,
+      `Agora vem o app do aluno, onde fica tudo seu aqui na 3REX. É só abrir este link no celular:\n${APP}\n\n*Login:* o seu CPF\n*Senha:* os 8 números da sua data de nascimento (dia, mês e ano completo). Exemplo: 05/03/1990 vira 05031990.\n\nQuando aparecer o convite, aceite instalar na tela do celular.`,
       `Lá dentro você consegue:\n\n• *Rosto:* no Perfil, cadastre a sua facial para entrar na academia só olhando para a câmera. Se preferir, use o QR Code.\n• *Aulas:* agende sempre antes de vir. Cada aula abre no dia anterior, quando termina aquele mesmo horário. A musculação não precisa agendar.\n• *Treinos:* na aba Treinos, veja o seu treino ou peça um, se o seu plano tem musculação.\n• *Plano:* veja o vencimento e renove por lá.\n\nSe travar em alguma parte, me chama aqui!`];
     try { for (const x of l) await registra(p.conv, await zap(d, x), x); } catch (e) { await passar(p.conv, 'Pagou, mas o aviso não foi enviado'); throw e; }
     return 'avisado';
