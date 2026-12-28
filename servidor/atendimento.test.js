@@ -165,7 +165,7 @@ test('matricula: o sistema recolhe os dados sem a IA, gera link, confere e da as
   assert.deepEqual(x.cob, { cid: k.slice(9), planoId: 'p1', conv: T }); assert.doesNotMatch(JSON.stringify(x.conv().msgs), /529\.?982\.?247-?25/); assert.equal(x.conv().ficha, null);
   await conversa(x, 'n1'); assert.doesNotMatch(JSON.stringify([x.ia.at(-1).msgs, x.ia.at(-1).estado]), /joana|529|1990|1991/i); x.env.length = 1;
   x.db.D['pagamentos/mt1'] = { st: 'aguardando', avisado: false, conv: T, plano: 'Cross 3x', fim: '2027-01-25' }; assert.equal(await x.at.boasVindas('mt1'), 'nada a avisar'); x.db.D['pagamentos/mt1'].st = 'pago'; x.mt.pg = 'pago';
-  assert.equal(await x.at.boasVindas('mt1'), 'avisado'); assert.equal(await x.at.boasVindas('mt1'), 'nada a avisar'); assert.equal(x.env.length, 4); assert.match(x.env[1][1], /aprovado, Joana! .*25\/01\/2027/); assert.match(x.env[2][1], /\/aluno\/[^]*Login:[^]*CPF[^]*Senha:[^]*050390/); assert.match(x.env[3][1], /facial[^]*agende[^]*Treinos/);
+  assert.equal(await x.at.boasVindas('mt1'), 'avisado'); assert.equal(await x.at.boasVindas('mt1'), 'nada a avisar'); assert.equal(x.env.length, 4); assert.match(x.env[1][1], /aprovado, Joana! .*25\/01\/2027/); assert.match(x.env[2][1], /\/aluno\/[^]*Login:[^]*CPF[^]*Senha:[^]*05031990/); assert.match(x.env[3][1], /facial[^]*agende[^]*Treinos/);
   assert.match((await conversa(x, 'n2', ['conferir_pagamento']))[0], /aprovado/); assert.match(x.ia.at(-1).estado, /matrícula ativa/);
 });
 test('cadastro que precisa de gente vai para a equipe, sem contar dados de ninguem', async () => {

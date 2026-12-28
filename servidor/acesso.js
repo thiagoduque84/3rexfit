@@ -4,7 +4,7 @@
 const { SITE } = require('./pagamento');
 const DOM = '@aluno.3rexfit.app', MAX = 6, ESPERA = 30 * 60000;
 const erro = (m, http) => Object.assign(new Error(m), { http, publico: true });
-/* mesma senha de sempre: DDMMAA da data de nascimento (AAAA-MM-DD no cadastro) */
+/* O aluno digita os 8 numeros da data (DDMMAAAA) e o app manda para ca DDMMAA, a chave que as contas guardam desde o inicio (AAAA-MM-DD no cadastro) */
 const senhaDe = n => /^\d{4}-\d{2}-\d{2}$/.test(n || '') ? n.slice(8, 10) + n.slice(5, 7) + n.slice(2, 4) : '';
 
 function criar({ db, auth, agora = Date.now }) {
@@ -16,7 +16,7 @@ function criar({ db, auth, agora = Date.now }) {
     t.set(ref, { n: v.n + 1, ate: v.ate }); return true;
   });
   return async function entrar({ cpf, senha }) {
-    if (typeof cpf !== 'string' || !/^\d{11}$/.test(cpf) || typeof senha !== 'string' || !/^\d{6}$/.test(senha)) throw erro('Confira o CPF e a senha de 6 números.', 400);
+    if (typeof cpf !== 'string' || !/^\d{11}$/.test(cpf) || typeof senha !== 'string' || !/^\d{6}$/.test(senha)) throw erro('Confira o CPF e a senha.', 400);
     const cs = (await db.collection('clientes').where('cpf', '==', cpf).limit(5).get()).docs, NAO = 'CPF ou senha incorretos. Se precisar, fale com a recepção da 3REX.';
     if (!cs.length) throw erro(NAO, 403);
     if (!await conta(cpf)) throw erro('Muitas tentativas. Espere 30 minutos ou fale com a recepção.', 429);
