@@ -110,7 +110,7 @@ function querTroca(t) {
 function musculacao(c, planos, dia) {
   if (c.origem && c.origem !== 'Particular') return { ok: true, cap: 0 };
   const m = { ...(c.contratos || {}) }; if (c.contrato?.venda && !m[c.contrato.venda]) m[c.contrato.venda] = c.contrato;
-  const ks = Object.values(m).filter(k => k?.fim && !k.cancelado && (k.diaria ? k.inicio <= dia && dia <= k.fim : dia <= soma(k.fim, 1))); if (!ks.length) return { ok: false, semPlano: true };
+  const ks = Object.values(m).filter(k => k?.fim && !(k.cancelado && k.cancelado.data <= dia) && (k.diaria ? k.inicio <= dia && dia <= k.fim : dia <= soma(k.fim, 1))); if (!ks.length) return { ok: false, semPlano: true };
   let cap = null; for (const k of ks) { const p = planos[k.planoId]; if (!p || !(p.mods || []).length) return { ok: true, cap: 0 }; if (p.mods.includes('musc')) { const l = +(p.lim?.musc) || 0; cap = cap === null ? l : cap === 0 || l === 0 ? 0 : Math.max(cap, l); } }
   return cap === null ? { ok: false } : { ok: true, cap };
 }

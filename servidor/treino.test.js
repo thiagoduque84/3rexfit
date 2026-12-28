@@ -21,3 +21,7 @@ test('le as respostas em numero ou por escrito', () => {
   for (const [k, t, v, cap] of [['freq', '1', 'bem'], ['freq', 'vim pouco', 'pouco'], ['freq', 'mais ou menos', 'meio'], ['sent', 'fácil demais', 'leve'], ['obj', 'quero emagrecer', 'emag'], ['dias', '4x', '4'], ['dias', 'quatro', '4'], ['dias', '6', undefined, 5], ['dor', '2 e 4', ['j', 'o']], ['dor', 'não', ['nao']], ['dor', 'não, só o joelho', ['j']], ['dor', 'tornozelo', ['x']], ['sau', 'nenhuma', ['nao']], ['sau', 'pressão alta', ['pres']], ['sau', 'diabetes', ['x']], ['sent', '9', undefined], ['dor', 'batata', undefined], ['igual', 'mudar', 'nao'], ['antes', 'sim', 'sim'], ['niv', 'dois', 'b']]) assert.deepEqual(T.ler(k, t, cap), v, k + ': ' + t);
   for (const [t, v] of [['quero trocar meu treino', true], ['posso trocar o treino?', true], ['troca meu treino aí', true], ['quero um treino novo', true], ['meu treino venceu', true], ['quando troca o treino?', false], ['quero trocar o horário do treino', false], ['trocar um exercício do treino', false], ['qual o treino de hoje?', false], ['quero mudar de plano', false]]) assert.equal(T.querTroca(t), v, t);
 });
+test('encerramento programado: vale ate o ultimo dia e encerra sozinho', () => {
+  const c = { contratos: { a: { planoId: 'p', inicio: '2026-12-01', fim: '2026-12-26', cancelado: { data: '2026-12-27', prog: true } } } }, p = { p: { mods: ['musc'] } };
+  assert.equal(T.musculacao(c, p, '2026-12-26').ok, true); assert.equal(T.musculacao(c, p, '2026-12-27').semPlano, true);
+});
