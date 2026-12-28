@@ -7,11 +7,10 @@
 <title>Aula experimental · 3REX Training Club</title>
 <meta name="claude:search" content="3REX FIT é um sistema de gestão de academia: cadastro de alunos com CPF e ficha completa (contratos, financeiro, treinos de musculação e avaliações físicas), venda de planos com desconto, recebimento com comprovante para WhatsApp, agenda semanal de aulas e check-in na recepção. Barra superior preta, menu lateral branco com ícones, cartões brancos e detalhes em azul-escuro e rosa. Parecido com sistemas de gestão de academia como o Next Fit.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f1f1f3,#121316);--card:light-dark(#fff,#1d1f24);--pn:light-dark(#eef0f6,#272a31);--ink:light-dark(#2b2b2b,#eceef2);--mut:light-dark(#6b6f76,#9ba1ab);--bar:#000;--blue:light-dark(#1c3d8f,#6f97ff);--blueb:#1c3d8f;--pink:#e5287f;--ok:light-dark(#1b7f3b,#52c477);--warn:light-dark(#a35a00,#f0b44c);--line:light-dark(#e3e4e8,#30333b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:light-dark(#f1f1f3,#121316);--card:light-dark(#fff,#1d1f24);--pn:light-dark(#eef0f6,#272a31);--ink:light-dark(#2b2b2b,#eceef2);--mut:light-dark(#6b6f76,#9ba1ab);--bar:#000;--blue:light-dark(#1c3d8f,#6f97ff);--blueb:#1c3d8f;--pink:#e5287f;--ok:light-dark(#1b7f3b,#52c477);--warn:light-dark(#a35a00,#f0b44c);--line:light-dark(#e3e4e8,#30333b)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Roboto,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Roboto,sans-serif;font-weight:700;line-height:1.15;margin:0}
@@ -32,7 +31,7 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .mut{color:var(--mut);font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<meta name="description" content="Agende sua aula experimental na 3REX Training Club"><meta property="og:title" content="Aula experimental · 3REX Training Club"><meta property="og:description" content="Escolha a modalidade, o dia e o horário. Leva menos de 1 minuto."><meta name="theme-color" content="#000000">
+<meta name="description" content="Agende sua aula experimental na 3REX Training Club"><meta property="og:title" content="Aula experimental · 3REX Training Club"><meta property="og:description" content="Escolha a modalidade, o dia e o horário. Leva menos de 1 minuto."><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:image" content="https://3rexfit.web.app/agendar/capa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="theme-color" content="#04161d">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png"><link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png"><link rel="icon" type="image/png" sizes="192x192" href="../favicon-192.png"><link rel="apple-touch-icon" href="../aluno/icons/apple-180.png">
 <style>#hostlg{position:fixed;inset:0;z-index:50;background:#0b0b0d;display:grid;place-items:center;padding:20px;overflow-y:auto}
 .hl-box{width:min(380px,100%);background:#fff;color:#111;border-radius:16px;padding:24px;display:grid;gap:12px;font:16px/1.5 Roboto,system-ui,sans-serif}
@@ -59,7 +58,7 @@ body.m-agendar main{max-width:760px!important;margin:0 auto!important;padding:16
 body.m-agendar #hsair{display:none}
 </style>
 </head>
-<body>
+<body class="m-agendar">
 <style>
 header{position:sticky;top:0;z-index:10;background:var(--bar);color:#fff;height:56px;display:flex;align-items:center;gap:12px;padding:0 12px}
 #menu{background:none;border:0;color:#fff;min-height:44px;width:44px;padding:0;display:grid;place-items:center}
@@ -97,6 +96,10 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
  body.open aside{transform:none;box-shadow:4px 0 16px rgb(0 0 0/.2)}body.open #shade{display:block;position:fixed;inset:56px 0 0;background:rgb(0 0 0/.35);z-index:14}}
 @media(min-width:900px){body.mini aside{width:60px}body.mini #nav a span:not(.mi){display:none}}
 </style>
+<div class="ag-fundo"><div class="ag-c">
+<div class="ag-topo"><a href="../planos/"><img src="../planos/logo.webp" alt="3REX Training Club, ver os planos" width="640" height="174"></a><a href="../aluno/">Já sou aluno</a></div>
+<div class="ag-g">
+<div class="ag-tit"><h1>Agende sua <b>aula experimental</b></h1><p>Escolha a modalidade, o dia e o horário. Leva menos de 1 minuto.</p></div>
 <div class="wrap">
 <aside><nav id="nav">
  <a href="#inicio"><span class="mi">home</span><span>Início</span></a>
@@ -368,6 +371,8 @@ body.tvm{background:#0b0b0d}body.tvm main{max-width:none;padding:0;margin:0}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <main id="v"><div class="abre" role="status" aria-label="Carregando"><span class="gira"></span><img src="../simbolo-cinza.png" alt="" width="58" height="55"></div></main>
 </div>
+</div></div></div>
+<footer class="ag-pe"><div class="ag-c"><img src="../planos/logo.webp" alt="3REX Training Club" width="640" height="174" loading="lazy"><div><a href="https://www.google.com/maps/search/?api=1&query=3REX%20Training%20Club%2C%20Rua%20Florian%C3%B3polis%2C%20239%2C%20Parque%20Jacara%C3%ADpe%2C%20Serra%2FES" target="_blank" rel="noopener">Rua Florianópolis, 239, Parque Jacaraípe, Serra/ES, CEP 29175-496</a><small>3REX Centro de Condicionamento Físico LTDA<br>CNPJ 35.347.668/0001-94</small></div><div><a href="../planos/">Ver os planos</a><br><a href="https://wa.me/5527999680024?text=Ol%C3%A1!%20Quero%20saber%20sobre%20a%20aula%20experimental." target="_blank" rel="noopener">WhatsApp</a><br><a href="https://www.instagram.com/3rex.trainingclub" target="_blank" rel="noopener">Instagram</a></div></div></footer>
 <style>
 #mo{position:fixed;inset:0;background:rgb(0 0 0/.55);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto;z-index:20}
 #mb{background:var(--card);border-radius:8px;padding:18px;width:min(560px,100%);display:grid;gap:12px}
@@ -610,6 +615,54 @@ tr.ck td:first-child{border-radius:10px 0 0 10px}tr.ck td:last-child{border-radi
 .au-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}.au-c{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:16px;display:grid;gap:12px;cursor:pointer;align-content:start}.au-c:hover{box-shadow:0 4px 14px rgb(0 0 0/.14)}.au-c.off{opacity:.72}.au-h{display:flex;align-items:center;gap:12px}.au-h>.mi{width:42px;height:42px;border-radius:12px;background:#fde8f1;color:var(--pink);display:grid;place-items:center;flex:none}.au-h>div{flex:1;min-width:0}.au-h b{display:block;font-size:16px;line-height:1.3}.au-h small{color:var(--mut);font-size:13px;display:block;line-height:1.35}.au-x{margin:0;font-size:14px;line-height:1.45;background:var(--bg);border-radius:10px;padding:10px 12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.au-f{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-top:auto}.au-f b{color:var(--ink)}
 .sw.on{background:#17803a}
 .rhub h3{display:flex;align-items:center;gap:10px;font-size:17px;margin-bottom:10px}.rhub h3 .mi{width:36px;height:36px;border-radius:10px;background:#e6ecfa;color:#1c3d8f;display:grid;place-items:center}.rit{padding:12px 8px}.rfil{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:14px 16px}
+</style>
+<style>
+/* página pública de agendamento: mesmo visual do site de vendas (planos/index.html) */
+:root{--fundo:#060a14;--suave:#c3cad8;--rosa:#d400a5;--azul:#0c86b5;--cinza:#dfe3ea;--ciano:#5fe3f0;--rosa2:#ff6bdc;--linha:#ffffff2e;--vidro:linear-gradient(160deg,#ffffff1f,#ffffff0d);--faixa:linear-gradient(90deg,#1fb6dc,#7a5fd0 50%,#e000b4);--mut:#c3cad8;--ink:#fff;--line:#ffffff2e;--card:#070b15;--pink:#ff6bdc}
+body{background:var(--fundo);color:#fff;font:500 17px/1.5 Montserrat,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:Montserrat,sans-serif}
+:focus-visible{outline:3px solid var(--ciano);outline-offset:3px}
+.ag-c{width:min(1140px,100% - 36px);margin-inline:auto}
+.ag-fundo{min-height:78vh;background:radial-gradient(620px 520px at 8% 0,#0a4650,transparent),radial-gradient(620px 460px at 100% 100%,#43093f,transparent),linear-gradient(115deg,#04161d,#080b18 45%,#0d0a20 75%,#160a26)}
+.ag-topo{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0}.ag-topo a{display:flex;align-items:center;min-height:44px;color:#fff;font-weight:700;font-size:15px;text-underline-offset:4px}.ag-topo img{display:block;height:44px;width:auto}
+.ag-g{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px;align-items:start;padding:34px 0 80px}
+.ag-tit{position:sticky;top:40px}.ag-tit h1,.bk-ok h1{font-weight:300;font-size:clamp(36px,4.6vw,56px);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}.ag-tit h1{font-size:clamp(32px,3.8vw,46px)}.ag-tit h1 b{display:block}.ag-tit b,.bk-ok h1 b{font-weight:800}.ag-tit p{margin:18px 0 0;color:var(--suave);font-size:19px}
+.wrap{display:block}body.m-agendar main{max-width:none!important;padding:0!important}
+.bk{max-width:none;margin:0;background:none;border-radius:0;box-shadow:none;overflow:visible}
+.bk-b{padding:0;gap:16px;counter-reset:p}
+.bk-b>div{background:var(--vidro);border:2px solid var(--linha);border-radius:28px;padding:22px}
+.bk-b h3{margin:0 0 16px;gap:14px;font-weight:800;font-size:21px;line-height:1.2;letter-spacing:-.01em}
+.bk-b h3 b{width:40px;height:40px;background:var(--rosa);font:800 19px/1 Montserrat,sans-serif;box-shadow:0 0 22px #ec00b860}.bk-b h3 b:before{counter-increment:p;content:counter(p)}.bk-b>div:nth-child(even) h3 b{background:var(--azul);box-shadow:0 0 22px #1fb6dc60}
+.opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}.opt.g3{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.opt.g1{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.opt button{min-height:56px;padding:10px 14px;border-radius:16px;border:2px solid var(--linha);background:#070b1580;color:#fff;font-weight:700;font-size:16px;line-height:1.25;text-align:center;transition:background .15s,border-color .15s}
+@media(hover:hover){.opt button:not(:disabled):not(.on):hover{border-color:#ffffff80}}
+.opt button.on{background:#fff;border-color:#fff;color:#10131c}.opt button small{margin-top:2px;font-size:13px;font-weight:500;color:var(--suave)}.opt button.on small{color:#3f4657}.opt button:disabled{opacity:.5}
+.opt .md{justify-content:center}.opt .md i{display:none}
+.opt .hl{margin:8px auto 0;font-size:14px}.opt .hl.gr,.opt .hl.pk{background:var(--azul);color:#fff}.opt .hl.pk{background:#ffffff26}.opt .on .hl.pk{background:#10131c}
+.opt p{grid-column:1/-1;margin:0}
+.mut{color:var(--suave);font-size:15px}
+.bk-vl{border:2px solid transparent;border-radius:20px;padding:18px 20px;background:linear-gradient(160deg,#12303f,#1c1534) padding-box,var(--faixa) border-box}.bk-vl>b{font:800 40px/1 Montserrat,sans-serif;letter-spacing:-.03em}
+.bk-pg,.bk-pg.es,.bk-note{background:#ffffff14;color:#fff;border-radius:18px;padding:16px 18px;font-size:16px;line-height:1.45;margin-bottom:0}.bk-pg.es:has(+div){margin-bottom:16px}.bk-pg .mi{color:var(--ciano)}.bk-pg.es .mi{color:var(--rosa2)}
+label{color:#fff;font-size:15px;font-weight:700}.f2{gap:12px;align-items:end}
+input,select,textarea{min-height:54px;border-radius:14px;border:2px solid #ffffff3d;background:#070b15;color:#fff;font:500 17px Montserrat,sans-serif;padding:8px 14px}label>input,label>select{margin-top:6px}
+input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}input::-webkit-date-and-time-value{text-align:left}
+input:focus,select:focus{border-color:var(--ciano);box-shadow:none}::placeholder{color:#8f98aa;opacity:1}input[type=checkbox]{accent-color:var(--azul);width:24px!important;height:24px!important;margin-left:0}
+label:has(>input[type=checkbox]){gap:12px!important;font-weight:500!important;line-height:1.45;padding:6px 0;cursor:pointer}
+.bk button.p,.bk a.btn,.bk-pg button,#bk_new{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px!important;padding:10px 24px;border:0!important;border-radius:16px;background:var(--cinza)!important;color:#10131c!important;font:700 17px/1.2 Montserrat,sans-serif!important;letter-spacing:0;text-align:center;text-decoration:none;text-transform:none;cursor:pointer;transition:background .15s}
+.bk button.p:not(:disabled):hover,.bk a.btn:hover,.bk-pg button:hover{background:#fff!important}
+#bk_new,.bk-pg button+a.btn{background:#ffffff14!important;color:#fff!important;box-shadow:inset 0 0 0 2px var(--linha)}#bk_new:hover,.bk-pg button+a.btn:hover{background:#ffffff26!important}
+/* aula marcada */
+.ag-g:has(.bk-ok){grid-template-columns:minmax(0,680px);justify-content:center}.ag-g:has(.bk-ok) .ag-tit{display:none}
+.bk-b>.bk-ok{display:grid;gap:18px;justify-items:start;text-align:left;padding:30px 26px;border-color:transparent;background:linear-gradient(160deg,#12303f,#1c1534) padding-box,var(--faixa) border-box}.bk-ok p{margin:0}.bk-ok h1{font-size:clamp(32px,5vw,44px)}
+.bk-ok>.mi{width:64px;height:64px;border-radius:50%;background:var(--azul);color:#fff;font-size:34px;display:grid;place-items:center;box-shadow:0 0 26px #1fb6dc70}
+.bk-ok .bk-note{width:100%}.bk-ok .bk-note a{color:var(--ciano)!important}.bk-ok .ag-b{display:flex;flex-wrap:wrap;gap:12px;width:100%}.bk-ok .ag-b>*{flex:1 1 240px}.bk-ok a .mi{color:inherit!important}
+.ag-q{font-size:20px;line-height:1.4}.ag-q b{font-weight:800}
+.ag-pe{border-top:1px solid var(--linha);padding:40px 0 60px;color:var(--suave);font-size:16px}.ag-pe .ag-c{display:flex;flex-wrap:wrap;gap:22px 48px;align-items:center}.ag-pe small{display:block;font-size:14px;line-height:1.5;margin-top:8px}.ag-pe img{height:40px;width:auto}.ag-pe a{color:inherit;display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px}
+.abre{min-height:320px}.abre img{filter:brightness(0) invert(1);opacity:.85}.gira{border-color:#ffffff2e;border-top-color:var(--ciano);border-right-color:var(--rosa2)}
+#msg{width:max-content;max-width:min(560px,100vw - 24px);bottom:max(16px,env(safe-area-inset-bottom));background:#fff;color:#10131c;border-radius:16px;padding:16px 20px;font-weight:700;font-size:16px;line-height:1.35;box-shadow:0 14px 50px #000a}
+#hostlg{background:var(--fundo)}.hl-box{background:#0b0f1c;color:#fff;border:2px solid var(--linha);border-radius:28px;font-family:Montserrat,sans-serif}.hl-logo{background:none;padding:0;justify-content:start}.hl-box .hl-sm{text-align:left;font-size:16px}.hl-box .hl-sm a{color:var(--ciano)}
+@media(max-width:860px){.ag-g{grid-template-columns:minmax(0,1fr);gap:26px;padding:12px 0 56px}.ag-tit{position:static}.ag-tit h1{font-size:clamp(28px,9.2vw,46px)}.ag-tit p{font-size:17px;margin-top:12px}}
+@media(max-width:430px){.ag-topo{padding:16px 0}.ag-topo img{height:36px}.bk-b>div{padding:20px 16px;border-radius:24px}.bk button.p{width:100%}.bk-b>.bk-ok{padding:26px 20px}}
 </style>
 <div id="mo"><div id="mb" role="dialog" aria-modal="true"></div></div>
 <div id="msg" role="status"></div>
@@ -2284,6 +2337,7 @@ function pgLiga(){const m=window.HOST?.mode;if(!m||m==='agendar'||m==='tv')retur
   fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{if(j.ligado===true&&j.mensal===true){PGON=true;fill();if(AP)renderAP()}},()=>{})}
 const pgLoc=v=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('3rexPed')||'null');v?localStorage.setItem('3rexPed',JSON.stringify(v)):localStorage.removeItem('3rexPed')}catch(e){return null}};
 let PGV=null;
+const AGOK={}; /* grade já chegou do banco: antes disso mostra a rodinha */
 function bkPagIni(){if(!bkPub()){BK.srv=false;return}const B=BK;
   if(PGV===null){const q=new URLSearchParams(location.search);PGV=q.get('order_nsu')?{order_nsu:q.get('order_nsu'),transaction_nsu:q.get('transaction_nsu')||'',slug:q.get('slug')||''}:false;if(PGV)history.replaceState(null,'',location.pathname+location.hash)}
   bkSrv(B);
@@ -3360,12 +3414,12 @@ leads(){const q=($('lq').value||'').trim().toLowerCase(),all=Object.entries(S.le
    :`<p class="empty">${Object.keys(S.lea).length?'Nenhuma oportunidade com esse filtro.':'Nenhuma oportunidade ainda. Elas aparecem aqui quando alguém agenda uma aula experimental pela página de agendamento.'}</p>`;
   $('ll').querySelectorAll('tr.ck').forEach(t=>{t.onclick=()=>openModal({kind:'lead',arg:t.dataset.l});t.onkeydown=e=>e.key==='Enter'&&t.click()})},
 agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
-  const head=`<div class="bk-hd"><div class="lgw">${$('lgsrc')?.innerHTML||''}</div><h2>Agende sua aula experimental</h2><p>Escolha a modalidade, o dia e o horário. Leva menos de 1 minuto.</p></div>`;
-  if(B.done){const d=B.done;el.innerHTML=head+`<div class="bk-b"><div class="bk-ok"><span class="mi">event_available</span><h2 style="margin:6px 0">Aula agendada, ${esc(d.pn)}!</h2>
-    <p style="font-size:17px">${esc(d.mod)} · <b>${esc(d.dia)}</b> às <b>${esc(d.hora)}</b></p>${d.dia20?`<p class="bk-note">${d.pago?'A diária de <b>'+brl(DIARIA)+'</b> já está paga. É só chegar!'+(d.cad?'</p><p class="bk-note" style="text-align:left"><b>Você já tem cadastro na 3REX.</b> Entre no <a href="../aluno/">app do aluno</a> com o seu CPF. A senha são os 6 números da sua data de nascimento (dia, mês e ano).':''):'A diária de <b>'+brl(DIARIA)+'</b> é paga na recepção, no dia da aula.'}</p>`:''}${d.musc?`<p class="bk-note" style="text-align:left">${d.serie==='propria'?'Traga a sua série (treino) da outra academia: a aula experimental é <b>gratuita</b>.':d.pago?'Vamos montar uma série para você testar nesse dia.':'Vamos montar uma série para você testar. Será cobrada a <b>diária de '+brl(DIARIA)+'</b> na recepção.'}</p>`:''}
-    <p class="mut">Endereço: 3REX Training Club · Praia de Jacaraípe, Serra/ES. Chegue 10 minutos antes.</p>
-    <a class="p btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:10px 18px;border-radius:10px;background:#1fa34a;color:#fff" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Agendei uma aula experimental de '+d.mod+' para '+d.dia+' às '+d.hora+'. Meu nome é '+d.nome+'.'))}"><span class="mi">chat</span> Falar com a 3REX no WhatsApp</a>
-    <p><button id="bk_new" style="margin-top:14px">Agendar outra aula</button></p></div></div>`;$('bk_new').onclick=()=>{BK.done=null;BK.mod=BK.d=BK.aid=BK.h='';fill()};return}
+  if(!AGOK.modalidades||!AGOK.aulas){el.innerHTML='<div class="abre" role="status" aria-label="Carregando"><span class="gira"></span><img src="../simbolo-cinza.png" alt="" width="58" height="55"></div>';return}
+  if(B.done){const d=B.done;el.innerHTML=`<div class="bk-b"><div class="bk-ok"><span class="mi">event_available</span><h1>Aula agendada, <b>${esc(d.pn)}!</b></h1>
+    <p class="ag-q">${esc(d.mod)} · <b>${esc(d.dia)}</b> às <b>${esc(d.hora)}</b></p>${d.dia20?`<p class="bk-note">${d.pago?'A diária de <b>'+brl(DIARIA)+'</b> já está paga. É só chegar!'+(d.cad?'</p><p class="bk-note"><b>Você já tem cadastro na 3REX.</b> Entre no <a href="../aluno/">app do aluno</a> com o seu CPF. A senha são os 6 números da sua data de nascimento (dia, mês e ano).':''):'A diária de <b>'+brl(DIARIA)+'</b> é paga na recepção, no dia da aula.'}</p>`:''}${d.musc?`<p class="bk-note">${d.serie==='propria'?'Traga a sua série (treino) da outra academia: a aula experimental é <b>gratuita</b>.':d.pago?'Vamos montar uma série para você testar nesse dia.':'Vamos montar uma série para você testar. Será cobrada a <b>diária de '+brl(DIARIA)+'</b> na recepção.'}</p>`:''}
+    <p class="mut">Endereço: Rua Florianópolis, 239, Parque Jacaraípe, Serra/ES. Chegue 10 minutos antes.</p>
+    <div class="ag-b"><a class="p btn" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Agendei uma aula experimental de '+d.mod+' para '+d.dia+' às '+d.hora+'. Meu nome é '+d.nome+'.'))}"><span class="mi">chat</span> Falar no WhatsApp</a>
+    <button id="bk_new">Agendar outra aula</button></div></div></div>`;$('bk_new').onclick=()=>{BK.done=null;BK.mod=BK.d=BK.aid=BK.h='';fill()};return}
   const mods=sorted(S.mod).filter(([id])=>expMod(id)&&Object.values(S.aul).some(a=>a.mod===id&&(a.dias||[]).length));
   if(B.mod&&!mods.some(([id])=>id===B.mod))B.mod='';
   const dias=[...Array(8)].map((_,i)=>addD(today(),i)).filter(d=>B.mod&&aulasDia(d).some(([id,a])=>a.mod===B.mod&&slotsDe(id,d).length));
@@ -3377,12 +3431,12 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
   if(!B.mod&&B.ped){B.mod=mods.find(([id])=>B.ped.mod==='musc'?isM(id):expPg(id))?.[0]||'';if(B.mod&&B.ped.mod==='musc')B.serie='nossa'}
   const musc=isM(B.mod),k=B.keep,dl=d=>d===today()?'Hoje':d===addD(today(),1)?'Amanhã':DIAS[new Date(d+'T12:00').getDay()];
   /* paga antes: HYROX e, na página pública, musculação para quem precisa de série (srvM: o servidor já sabe cobrar musculação) */
-  const mk=musc?'musc':'hyrox',pgm=!!B.mod&&(expPg(B.mod)||(musc&&B.serie==='nossa'&&bkPub()&&!(B.srv===true&&!B.srvM))),onl=pgm&&bkPub(),pd=onl&&B.ped&&(B.ped.mod||'hyrox')===mk?B.ped:null,pago=pd?.st==='pago',cad=pago&&pd.cad,lib=(!pgm||(onl?pago:B.pgOk))&&(!musc||!!B.serie),n0=pgm?(onl?3:2):1;
-  el.innerHTML=head+`<div class="bk-b">
-   <div><h3><b>1</b>Qual modalidade?</h3><div class="opt">${mods.map(([id,m])=>`<button data-m="${esc(id)}" class="${B.mod===id?'on':''}"><span class="md"><i class="${modCls(id)}"></i>${esc(m.nome)}</span></button>`).join('')||'<p class="mut">Nenhuma aula na grade ainda.</p>'}</div></div>
-   ${musc?`<div><h3><b>?</b>Você já tem uma série (treino)?</h3><div class="opt"><button data-s="propria" class="${B.serie==='propria'?'on':''}">Sim, vou trazer a minha série<em class="hl gr">Experimental grátis</em></button><button data-s="nossa" class="${B.serie==='nossa'?'on':''}">Preciso de uma série<em class="hl pk">Diária ${brl(DIARIA)}</em></button></div></div>`:''}
-   ${pgm?`<div><h3><b>2</b>Aula experimental de ${esc(S.mod[B.mod].nome)}</h3><div class="bk-vl"><b>${brl(DIARIA)}</b><p>${musc?'Com a série montada pela 3REX':'No '+esc(S.mod[B.mod].nome)}, a aula experimental tem o valor de ${brl(DIARIA)}, que é a nossa diária.</p>${B.pgOk||onl?'':'<button class="p" id="bk_pc">Continuar</button>'}</div></div>`:''}
-   ${onl?`<div><h3><b>3</b>${pago?'Pagamento':'Seus dados e pagamento'}</h3>${pago?'<div class="bk-pg"><span class="mi">check_circle</span><p><b>Pagamento confirmado!</b><br>Agora escolha o dia e o horário da sua aula.</p></div>'
+  const mk=musc?'musc':'hyrox',pgm=!!B.mod&&(expPg(B.mod)||(musc&&B.serie==='nossa'&&bkPub()&&!(B.srv===true&&!B.srvM))),onl=pgm&&bkPub(),pd=onl&&B.ped&&(B.ped.mod||'hyrox')===mk?B.ped:null,pago=pd?.st==='pago',cad=pago&&pd.cad,lib=(!pgm||(onl?pago:B.pgOk))&&(!musc||!!B.serie);
+  el.innerHTML=`<div class="bk-b">
+   <div><h3><b></b>Qual modalidade?</h3><div class="opt">${mods.map(([id,m])=>`<button data-m="${esc(id)}" aria-pressed="${B.mod===id}" class="${B.mod===id?'on':''}"><span class="md"><i class="${modCls(id)}"></i>${esc(m.nome)}</span></button>`).join('')||'<p class="mut">Nenhuma aula na grade ainda.</p>'}</div></div>
+   ${musc?`<div><h3><b></b>Você já tem uma série (treino)?</h3><div class="opt g1"><button data-s="propria" aria-pressed="${B.serie==='propria'}" class="${B.serie==='propria'?'on':''}">Sim, vou trazer a minha série<em class="hl gr">Experimental grátis</em></button><button data-s="nossa" aria-pressed="${B.serie==='nossa'}" class="${B.serie==='nossa'?'on':''}">Preciso de uma série<em class="hl pk">Diária ${brl(DIARIA)}</em></button></div></div>`:''}
+   ${pgm?`<div><h3><b></b>Aula experimental de ${esc(S.mod[B.mod].nome)}</h3><div class="bk-vl"><b>${brl(DIARIA)}</b><p>${musc?'Com a série montada pela 3REX':'No '+esc(S.mod[B.mod].nome)}, a aula experimental tem o valor de ${brl(DIARIA)}, que é a nossa diária.</p>${B.pgOk||onl?'':'<button class="p" id="bk_pc">Continuar</button>'}</div></div>`:''}
+   ${onl?`<div><h3><b></b>${pago?'Pagamento':'Seus dados e pagamento'}</h3>${pago?'<div class="bk-pg"><span class="mi">check_circle</span><p><b>Pagamento confirmado!</b><br>Agora escolha o dia e o horário da sua aula.</p></div>'
      :B.srv===undefined||pd?.st==='conferindo'?`<div class="bk-pg es"><span class="mi">hourglass_top</span><p>${pd?'<b>Conferindo o seu pagamento…</b><br>Leva só alguns segundos.':'Um momento…'}</p></div>`
      :B.srv===false&&!pd?`<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento online está fora do ar agora.</b><br>O horário só é liberado depois do pagamento. Tente de novo em alguns minutos ou fale com a 3REX no WhatsApp.</p><button id="bk_sv">Tentar de novo</button><a class="btn" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero fazer a aula experimental de '+S.mod[B.mod].nome+', mas o pagamento online não abriu.'))}">Falar no WhatsApp</a></div>`
      :`${pd?'<div class="bk-pg es"><span class="mi">info</span><p><b>O pagamento ainda não apareceu.</b><br>Se você já pagou, toque em conferir de novo. Não pague outra vez.</p><button id="bk_cf">Conferir de novo</button></div>':''}<div style="display:grid;gap:10px"><p class="mut" style="margin:0">Com estes dados fazemos o seu cadastro na 3REX.</p><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
@@ -3391,10 +3445,10 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
       <div class="f2"><label>Sexo<select id="bk_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],k.sexo||'')}</select></label><label>Seu objetivo (opcional)<input id="bk_obj" placeholder="Ex.: competir no HYROX" value="${esc(k.obj||'')}"></label></div>
       <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a guardar estes dados no meu cadastro e a falar comigo pelo WhatsApp sobre esta aula e os planos.</label>
       <button class="bsv p" id="bk_pg" style="min-height:48px;font-size:16px">Pagar ${brl(DIARIA)}</button><p class="mut" style="margin:0">Na página da InfinitePay, escolha <b>Pix</b>. Depois de pagar, você volta para cá e escolhe o dia e o horário.</p></div>`}</div>`:''}
-   ${B.mod&&lib?`<div><h3><b>${n0+1}</b>Qual dia?</h3><div class="opt">${dias.map(d=>`<button data-d="${d}" class="${B.d===d?'on':''}">${dl(d)}<small>${d.slice(8)}/${d.slice(5,7)}</small></button>`).join('')||'<p class="mut">Sem horários nos próximos dias.</p>'}</div>${(l=>l.length?`<p class="mut" style="margin:8px 0 0">Academia fechada: ${l.map(d=>d.slice(8)+'/'+d.slice(5,7)+(S.dia[d].nome?' ('+esc(S.dia[d].nome)+')':'')).join(', ')}.</p>`:'')([...Array(8)].map((_,i)=>addD(today(),i)).filter(d=>S.dia[d]?.fechado))}</div>`:''}
-   ${B.d&&lib?`<div><h3><b>${n0+2}</b>Qual horário?</h3><div class="opt">${slots.map(s=>`<button data-a="${esc(s.id)}" data-h="${esc(s.h)}" class="${B.aid===s.id&&B.h===s.h?'on':''}"${s.l<=0?' disabled':''}>${esc(s.h)}<small>${s.l<=0?'Turma cheia':musc?'horário de chegada':s.l<99?s.l+' vaga'+(s.l>1?'s':''):''}</small></button>`).join('')}</div></div>`:''}
-   ${B.aid&&lib&&cad?`<div><h3><b>${n0+3}</b>Confirme a sua aula</h3><div style="display:grid;gap:10px"><div class="bk-note">${esc(k.nome||'')} · ${dl(B.d)}, ${B.d.slice(8)}/${B.d.slice(5,7)}, às <b>${esc(B.h)}</b><br>A sua diária de <b>${brl(DIARIA)}</b> já está paga e vale nesse dia.</div><button class="bsv p" id="bk_ok" style="min-height:48px;font-size:16px">Confirmar agendamento</button></div></div>`:''}
-   ${B.aid&&lib&&!cad?`<div><h3><b>${n0+3}</b>Seus dados</h3><div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
+   ${B.mod&&lib?`<div><h3><b></b>Qual dia?</h3><div class="opt g3">${dias.map(d=>`<button data-d="${d}" aria-pressed="${B.d===d}" class="${B.d===d?'on':''}">${dl(d)}<small>${d.slice(8)}/${d.slice(5,7)}</small></button>`).join('')||'<p class="mut">Sem horários nos próximos dias.</p>'}</div>${(l=>l.length?`<p class="mut" style="margin:8px 0 0">Academia fechada: ${l.map(d=>d.slice(8)+'/'+d.slice(5,7)+(S.dia[d].nome?' ('+esc(S.dia[d].nome)+')':'')).join(', ')}.</p>`:'')([...Array(8)].map((_,i)=>addD(today(),i)).filter(d=>S.dia[d]?.fechado))}</div>`:''}
+   ${B.d&&lib?`<div><h3><b></b>Qual horário?</h3><div class="opt g3">${slots.map(s=>`<button data-a="${esc(s.id)}" data-h="${esc(s.h)}" aria-pressed="${B.aid===s.id&&B.h===s.h}" class="${B.aid===s.id&&B.h===s.h?'on':''}"${s.l<=0?' disabled':''}>${esc(s.h)}<small>${s.l<=0?'Turma cheia':musc?'horário de chegada':s.l<99?s.l+' vaga'+(s.l>1?'s':''):''}</small></button>`).join('')}</div></div>`:''}
+   ${B.aid&&lib&&cad?`<div><h3><b></b>Confirme a sua aula</h3><div style="display:grid;gap:10px"><div class="bk-note">${esc(k.nome||'')} · ${dl(B.d)}, ${B.d.slice(8)}/${B.d.slice(5,7)}, às <b>${esc(B.h)}</b><br>A sua diária de <b>${brl(DIARIA)}</b> já está paga e vale nesse dia.</div><button class="bsv p" id="bk_ok" style="min-height:48px;font-size:16px">Confirmar agendamento</button></div></div>`:''}
+   ${B.aid&&lib&&!cad?`<div><h3><b></b>Seus dados</h3><div style="display:grid;gap:10px"><label class="req">Nome completo<input id="bk_nome" autocomplete="name" value="${esc(k.nome||'')}"></label>
     <div class="f2"><label class="req">WhatsApp<input id="bk_tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(k.tel||'')}"></label><label>E-mail<input id="bk_email" type="email" autocomplete="email" value="${esc(k.email||'')}"></label></div>
     <label>Seu objetivo (opcional)<input id="bk_obj" placeholder="Ex.: emagrecer, ganhar força, competir no HYROX" value="${esc(k.obj||'')}"></label>
     <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="bk_lg" type="checkbox" style="width:20px;height:20px;min-height:0;flex:none;margin-top:2px"${k.ok?' checked':''}> Autorizo a 3REX a entrar em contato comigo pelo WhatsApp sobre esta aula e os planos.</label>
@@ -3416,7 +3470,7 @@ agendar(){if(!BK)return;bkFormSave();const B=BK,el=$('bk');
     if(k.nome.trim().split(/\s+/).length<2)return toast('Escreva o nome completo.');if(tel.length<10)return toast('Escreva o WhatsApp com DDD.');
     if(musc&&!BK.serie)return toast('Diga se você já tem uma série.');if(!k.ok)return toast('Marque a autorização de contato para continuar.');
     if(livres(BK.aid)<=0)return toast('Essa turma acabou de lotar. Escolha outro horário.');
-    const fim=()=>{BK.done={pn:k.nome.trim().split(/\s+/)[0],nome:k.nome.trim(),mod:S.mod[BK.mod]?.nome||'Aula',dia:new Date(BK.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),hora:BK.h,musc,serie:BK.serie,dia20:pgm,pago:pgm&&pago,cad};BK.keep={};BK.pgOk=false;fill()};
+    const fim=()=>{BK.done={pn:k.nome.trim().split(/\s+/)[0],nome:k.nome.trim(),mod:S.mod[BK.mod]?.nome||'Aula',dia:new Date(BK.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),hora:BK.h,musc,serie:BK.serie,dia20:pgm,pago:pgm&&pago,cad};BK.keep={};BK.pgOk=false;fill();scrollTo(0,0)};
     if(pgm&&onl&&pago){e.target.disabled=true;try{await pgPost('agendar',{id:B.ped.id,data:B.d,aula:B.aid,chegada:B.h,nome:k.nome.trim(),tel,email:k.email||'',obj:k.obj||''});pgLoc(null);fim();B.ped=null}catch(x){e.target.disabled=false;toast(x.pg?x.message:'Sem conexão. Tente de novo.')}return}
     e.target.disabled=true;try{let lid=Object.keys(S.lea).find(i=>dig(S.lea[i].tel)===tel&&!S.lea[i].cid);
       if(lid)await db.doc('leads/'+lid).update({nome:k.nome.trim(),email:k.email.trim()||S.lea[lid].email||'',obj:k.obj.trim()||S.lea[lid].obj||''});
@@ -4409,7 +4463,7 @@ setInterval(()=>{if(AP&&!AP.off&&view==='app'&&Object.keys(AP.treAll||{}).length
 function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
 addEventListener('hashchange',mktOpen);mktOpen();
 pgLiga();
-function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k));subDias();location.hash='#agendar';go()}
+function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k,()=>{AGOK[c]=1;fill()}));subDias();location.hash='#agendar';go()}
 function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abriu tocando em um aviso */
   navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data(),cid)};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true;if(ir){ir=false;AP.tab='msgs'}}okSnap(s);fill();renderAP()},errSnap);
