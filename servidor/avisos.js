@@ -30,11 +30,12 @@ const kList = c => {
   const m = { ...(c.contratos || {}) }; if (c.contrato?.venda && !m[c.contrato.venda]) m[c.contrato.venda] = c.contrato;
   return Object.values(m).filter(k => k && /^\d{4}-\d{2}-\d{2}$/.test(k.fim || ''));
 };
-const parc = c => /^(wellhub|gympass|total)/i.test(c.origem || '');
-/* veio = ids de quem fez check-in ou reservou aula hoje (libera a diaria de Wellhub e TotalPass) */
+const nPar = s => /^(wellhub|gympass|total)/i.test(s || '');
+const parc = c => nPar(c.origem) && !kList(c).some(k => !k.diaria && !k.nf); // quem ja comprou plano aqui nao e mais do app parceiro
+/* veio = ids de quem fez check-in ou reservou aula hoje; true quando foi pelo Wellhub ou pela TotalPass (diaria de um dia) */
 function ativo(cid, c, t, veio) {
   const at = kList(c).filter(k => kAct(k, t));
-  return at.length ? at.some(k => !suspHoje(k, t)) : parc(c) && veio.has(cid);
+  return at.length ? at.some(k => !suspHoje(k, t)) : veio.has(cid) && (veio.get(cid) || parc(c));
 }
 function noPub(cid, c, p, x) {
   if (!p || p === 'todos') return true; if (p === 'ativos') return ativo(cid, c, x.hoje, x.veio);
@@ -44,8 +45,7 @@ function noPub(cid, c, p, x) {
   return !p.startsWith('cli:');
 }
 const temMusc = (c, x) => {
-  if (c.origem && c.origem !== 'Particular') return true;
-  const ks = kList(c).filter(k => kAct(k, x.hoje)); if (!ks.length) return false;
+  const ks = kList(c).filter(k => kAct(k, x.hoje)); if (!ks.length) return parc(c); // com plano da 3REX, vale o plano
   return ks.some(k => { const m = x.planos[k.planoId]?.mods || []; return !m.length || m.includes('musc'); });
 };
 function texto(s, c, k, t) {
@@ -106,7 +106,7 @@ function criar({ db, envia, agora = Date.now, log = console.log }) {
     if (!vale.length && !novas.length && !Object.keys(treinos).length && !z8) return { ap, sai, marca };
 
     const cli = await clientes(cids), planos = {}; (await db.collection('planos').get()).docs.forEach(d => { planos[d.id] = d.data(); });
-    const veio = new Set(); if (vale.length) for (const c of ['checkins', 'agenda']) Object.values(await lista(c, t.dia)).forEach(x => x.cid && veio.add(x.cid));
+    const veio = new Map(); if (vale.length) for (const c of ['checkins', 'agenda']) Object.values(await lista(c, t.dia)).forEach(x => x.cid && veio.set(x.cid, !!(veio.get(x.cid) || x.tp || x.wh || nPar(x.origem))));
     const x = { hoje: t.dia, planos, veio };
     const poe = (cid, key, tit, txt) => { const c = cli[cid]; if (c && ap[cid] && !c.lidas?.[key]) sai.push({ cid, key, tit, txt }); };
     for (const [id, a] of vale) for (const [cid, c] of Object.entries(cli)) for (const o of ocorr(a, cid, c, x))
