@@ -622,6 +622,8 @@ tr.ck td:first-child{border-radius:10px 0 0 10px}tr.ck td:last-child{border-radi
 /* 3REX FIT hospedado: liga o sistema ao Firebase (banco, login) no lugar do ambiente do Claude */
 (function(){
 const CFG={apiKey:"AIzaSyDGHSS8ZGUGrEY-9-XUE5QUB1eZc6WoHPc",authDomain:"rex-fit-10f0d.firebaseapp.com",projectId:"rex-fit-10f0d",storageBucket:"rex-fit-10f0d.firebasestorage.app",messagingSenderId:"587908407696",appId:"1:587908407696:web:8a05f56b4f2b395ff89315"};
+/* em 3rexfit.web.app (endereço de divulgação) o servidor é chamado por /srv, porque ele só aceita chamadas vindas do github.io */
+window.SRV=location.hostname.endsWith('.web.app')?'/srv':'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net';
 const MODE=window.REX_MODE||'sistema',ALUNO_DOM='@aluno.3rexfit.app';
 const APP=firebase.initializeApp(CFG,MODE==='aluno'?'aluno':MODE==='agendar'?'publico':'equipe');const fs=APP.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=APP.auth();
 const FV=firebase.firestore.FieldValue;
@@ -666,7 +668,7 @@ function loginEquipe(){return new Promise(res=>{
       document.getElementById('hl_o').onclick=e=>{e.preventDefault();auth.signOut()}}
     else tela(`<h1>Sem acesso</h1><p>A conta <b>${esc(u.email)}</b> ainda não tem acesso ao sistema. Peça ao administrador da 3REX para liberar.</p><button class="hl-b" id="hl_o">Sair</button>`),document.getElementById('hl_o').onclick=()=>auth.signOut()})})}
 /* quem confere CPF e data de nascimento é o servidor; "fora" = servidor não respondeu */
-async function srvAcesso(cpf,senha){let r;try{r=await fetch('https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/acesso',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cpf,senha}),signal:AbortSignal.timeout(30000)})}catch(e){return {fora:true}}
+async function srvAcesso(cpf,senha){let r;try{r=await fetch(window.SRV+'/acesso',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cpf,senha}),signal:AbortSignal.timeout(30000)})}catch(e){return {fora:true}}
   if(r.ok)return {ok:true};const j=await r.json().catch(()=>null);return j?.erro?{msg:j.erro}:{fora:true}}
 function loginAluno(){let tent=null;return new Promise(res=>{
   const draw=msg=>{tela(`<h1>Bem-vindo!</h1><p>Entre com seu CPF e sua senha.</p><form id="hlf"><label>CPF<input id="hl_c" inputmode="numeric" placeholder="000.000.000-00" autocomplete="username"></label>
@@ -699,7 +701,7 @@ function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo
 /* WODs salvos no app 3REX WOD TIMER (projeto rex-wod, somente leitura) */
 function wodSub(ok,er){try{const w=firebase.apps.find(z=>z.name==='wod')||firebase.initializeApp({apiKey:'AIzaSyDVkvEoUIKT5o0KfnDD9KBxuPkbmBeYaFY',projectId:'rex-wod'},'wod');return w.firestore().collection('wods').onSnapshot(q=>ok(q.docs.map(d=>d.data())),e=>{console.warn('wod',e.code);er(e)})}catch(e){er(e)}}
 /* avisos no celular do aluno: aparecem mesmo com o app fechado (servidor/avisos.js). av.st: '' = nada na tela (servidor ainda não ligado ou celular sem suporte), pedir, ligado, desligado ou negado */
-const AVU='https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/avisos';
+const AVU=window.SRV+'/avisos';
 const av={st:'',chave:'',muda(){},off:v=>{try{if(v===undefined)return localStorage.getItem('rexAvisos')==='off';v?localStorage.setItem('rexAvisos','off'):localStorage.removeItem('rexAvisos')}catch(e){return false}},
   por(st){av.st=st;av.muda()},
   async ini(){if(MODE!=='aluno'||!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window))return;
@@ -2266,7 +2268,7 @@ function bkSub(){if(BK)BK.u.forEach(f=>f());BK={u:[],ag:{},mod:'',d:'',aid:'',h:
   if(window.HOST?.mode!=='agendar')for(let i=0;i<8;i++){const d=addD(today(),i);BK.u.push(subMap('agenda/'+d,l=>{if(BK){BK.ag[d]=l;fill()}}))}}
 function bkFormSave(){if(!BK||!$('bk_nome'))return;BK.keep={...BK.keep,nome:$('bk_nome').value,tel:$('bk_tel').value,...($('bk_email')?{email:$('bk_email').value,obj:$('bk_obj').value}:{}),...($('bk_cpf')?{cpf:$('bk_cpf').value,nasc:$('bk_nasc').value,sexo:$('bk_sex').value}:{}),ok:$('bk_lg').checked}}
 /* pagamento da diária (InfinitePay): na página pública, HYROX e musculação com série só liberam o dia e o horário depois de pago */
-const PGU='https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/pagamento';
+const PGU=window.SRV+'/pagamento';
 const bkPub=()=>window.HOST?.mode==='agendar';
 async function pgPost(a,b,lg){const tk=lg?await HOST.auth.currentUser?.getIdToken():'';const r=await fetch(PGU+'?a='+a,{method:'POST',headers:{'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{})},body:JSON.stringify(b),signal:AbortSignal.timeout(25000)}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.erro||'Não deu certo agora. Tente de novo.'),{pg:true,http:r.status});return j}
 /* mensalidade por link: aparece só quando o servidor de pagamento está ligado */
