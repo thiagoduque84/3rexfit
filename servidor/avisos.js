@@ -37,14 +37,14 @@ function ativo(cid, c, t, veio) {
 }
 function noPub(cid, c, p, x) {
   if (!p || p === 'todos') return true; if (p === 'ativos') return ativo(cid, c, x.hoje, x.veio);
-  const ks = kList(c).filter(k => kAct(k, x.hoje) && !k.cancelado);
+  const ks = kList(c).filter(k => kAct(k, x.hoje));
   if (p.startsWith('plano:')) return ks.some(k => k.planoId === p.slice(6));
   if (p.startsWith('mod:')) return ks.some(k => (x.planos[k.planoId]?.mods || []).includes(p.slice(4)));
   return !p.startsWith('cli:');
 }
 const temMusc = (c, x) => {
   if (c.origem && c.origem !== 'Particular') return true;
-  const ks = kList(c).filter(k => kAct(k, x.hoje) && !k.cancelado); if (!ks.length) return false;
+  const ks = kList(c).filter(k => kAct(k, x.hoje)); if (!ks.length) return false;
   return ks.some(k => { const m = x.planos[k.planoId]?.mods || []; return !m.length || m.includes('musc'); });
 };
 function texto(s, c, k, t) {
