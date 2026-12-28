@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { agoraBR, chaveOk } = require('./nucleo');
 const { SITE, erro, soma } = require('./pagamento');
+const { vigentes } = require('./treino');
 const ESTADO = 'avisosEstado/geral', H12 = 12 * 36e5, FOLGA = 5000, MAXAP = 5;
 const br = d => String(d).split('-').reverse().join('/');
 const ms = (d, h) => Date.parse(`${d}T${h}:00-03:00`);
@@ -117,8 +118,7 @@ function criar({ db, envia, agora = Date.now, log = console.log }) {
     }
     // uma vez por dia, as 8h: treino que completou o prazo ontem
     if (z8) for (const cid of Object.keys(cli)) {
-      const ts = (await db.collection('clientes/' + cid + '/treinos').get()).docs.map(d => [d.id, d.data()]).filter(([, w]) => w.auto && !espera(w, iso[1]));
-      const v = ts.sort((p, q) => ((q[1].criado || '') + ' ' + q[0]).localeCompare((p[1].criado || '') + ' ' + p[0]))[0];
+      const v = vigentes((await db.collection('clientes/' + cid + '/treinos').get()).docs.map(d => [d.id, d.data()]), iso[1]).find(([, w]) => w.auto || w.trc);
       if (v && v[1].validade && soma(v[1].validade, 1) === z8 && temMusc(cli[cid], x)) poe(cid, 'trv:' + v[0] + ':' + v[1].validade, 'Hora de trocar o treino', 'Seu treino completou o prazo. Abra a aba Treinos e toque em Solicitar troca de treino.');
     }
     return { ap, sai, marca };

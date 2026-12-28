@@ -47,6 +47,13 @@ test('mensagem para um aluno (plano novo, cartao recusado) e treino pronto', asy
   await x.vai('2026-12-25T09:05:00'); assert.deepEqual(x.chaves(), ['a m:z']); await x.vai('2026-12-25T09:35:00'); assert.deepEqual(x.chaves().slice(1), ['a tre:auto:2026-12-25']);
   x.poe('clientes/ana/treinos/auto', tr({ conf: true, liberaEm: new Date(T('2026-12-25T09:38:00')).toISOString() })); await x.vai('2026-12-25T09:40:00'); assert.equal(x.saiu.length, 2);
 });
+test('treino importado do Next Fit: aviso de troca as 8h de 11/01/2027, uma vez; com treino do professor, nao', async () => {
+  const c = { nome: 'Ana', cpf: '1', origem: 'Wellhub' }, nf = { nf: 7, nome: 'FB', criado: '2025-03-01', validade: '' };
+  for (const [o, n] of [[{}, 1], [{ 'clientes/ana/treinos/p': { nome: 'Prof', criado: '2027-01-03' } }, 0]]) {
+    const x = monta(base({ 'clientes/ana': c, 'clientes/ana/treinos/nf7': nf, ...o }), '2027-01-10T07:58:00'); for (const h of ['2027-01-10T07:58:00', '2027-01-10T08:03:00', '2027-01-11T07:58:00', '2027-01-11T08:03:00', '2027-01-11T08:08:00', '2027-01-12T07:58:00', '2027-01-12T08:03:00']) { await x.vai(h); if (h < '2027-01-11T08:00') assert.equal(x.saiu.length, 0); }
+    assert.deepEqual(x.chaves(), n ? ['a trv:nf7:2027-01-10'] : []);
+  }
+});
 test('aparelho que saiu e apagado; falha do servico tenta de novo', async () => {
   const x = monta(base({ 'automacoes/n': NIVER }), undefined, () => 410); await x.vai('2026-12-25T07:58:00'); assert.equal((await x.vai('2026-12-25T08:03:00')).removidos, 1); assert(!x.D['aparelhos/a']);
   let n = 0; const y = monta(base({ 'automacoes/n': NIVER }), undefined, () => (n++ ? 201 : 503)); await y.vai('2026-12-25T07:58:00'); assert.equal((await y.vai('2026-12-25T08:03:00')).avisos, 1);

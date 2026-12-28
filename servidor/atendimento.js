@@ -58,9 +58,9 @@ function textoPlano(c, dia) {
   return l.join('\n') || (par ? `Seu cadastro aqui é pelo ${par}. O acesso libera com o check-in no app deles, no dia do treino.` : 'Não achei um plano ativo no seu cadastro. Quer que eu te passe as opções?');
 }
 function textoTreino(l, dia, agoraISO) {
-  const ordem = ([i, x]) => (x.criado || '') + ' ' + i, espera = l.filter(([, x]) => x.auto && !x.lib && (x.conf || (x.liberaEm && agoraISO < x.liberaEm))), v = l.filter(x => !espera.includes(x)), auto = v.filter(([, x]) => x.auto).sort((a, b) => ordem(b).localeCompare(ordem(a)))[0];
-  const t = v.filter(x => !x[1].auto || x === auto).map(([, x]) => { const n = linha(x.nome, 80) || 'atual', como = x.auto ? 'peça a troca aqui comigo ou no app, na aba Treinos' : 'fale com o professor para trocar'; return !x.validade ? `Seu treino "${n}" não tem data de troca marcada.` : x.validade < dia ? `Seu treino "${n}" venceu em ${br(x.validade)}. Já dá pra trocar: ${como}.` : `Seu treino "${n}" vale até ${br(x.validade)} (${faltam(x.validade, dia)}). Depois disso, ${como}.`; });
-  if (espera.length) t.push('Tem um treino novo seu sendo preparado. Ele aparece no app quando for liberado.');
+  const { esp } = treino.situacao(l, dia, agoraISO);
+  const t = treino.vigentes(l, agoraISO).map(([, x]) => { const n = linha(x.nome, 80) || 'atual', como = x.auto || x.trc ? 'peça a troca aqui comigo ou no app, na aba Treinos' : 'fale com o professor para trocar'; return !x.validade ? `Seu treino "${n}" não tem data de troca marcada.` : x.validade < dia ? `Seu treino "${n}" venceu em ${br(x.validade)}. Já dá pra trocar: ${como}.` : `Seu treino "${n}" vale até ${br(x.validade)} (${faltam(x.validade, dia)}). Depois disso, ${como}.`; });
+  if (esp) t.push('Tem um treino novo seu sendo preparado. Ele aparece no app quando for liberado.');
   return t.length ? t.join('\n') + `\nOs exercícios ficam no app: ${APP}` : `Não achei um treino seu no sistema. Se o seu plano tem musculação, dá pra pedir aqui comigo ou no app, na aba Treinos: ${APP}`;
 }
 
