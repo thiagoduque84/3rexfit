@@ -4,7 +4,7 @@
 # A cada versao entregue, aumente VERSAO. Com outra assinatura, o Android nao aceita atualizar por cima.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"; W="$(mkdir -p "$1" && cd "$1" && pwd)"; JKS="$(realpath "$2")"; export DUDA_SENHA
-VERSAO=1; API=35; BT=35.0.0; export ANDROID_HOME="$W/sdk"; F="$ANDROID_HOME/build-tools/$BT"; J="$ANDROID_HOME/platforms/android-$API/android.jar"
+VERSAO=2; API=35; BT=35.0.0; export ANDROID_HOME="$W/sdk"; F="$ANDROID_HOME/build-tools/$BT"; J="$ANDROID_HOME/platforms/android-$API/android.jar"
 if [ ! -f "$J" ] || [ ! -x "$F/d8" ]; then
   curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-9862592_latest.zip -o "$W/ferr.zip"; rm -rf "$W/ferr"; unzip -q "$W/ferr.zip" -d "$W/ferr"
   (yes || true) | "$W/ferr/cmdline-tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-$API" "build-tools;$BT" >/dev/null

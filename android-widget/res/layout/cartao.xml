@@ -5,4 +5,5 @@
   </LinearLayout>
   <TextView android:id="@+id/c_nome" style="@style/T.Nome" android:layout_width="match_parent" android:layout_height="wrap_content"/>
   <TextView android:id="@+id/c_sub" style="@style/T.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/c_mais" style="@style/T.Sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone"/>
 </LinearLayout>

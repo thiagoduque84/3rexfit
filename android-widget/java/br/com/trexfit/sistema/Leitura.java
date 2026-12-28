@@ -2,7 +2,9 @@ package br.com.trexfit.sistema;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -20,6 +22,12 @@ final class Leitura {
     JSONObject s = Regras.o(x, "atendimento/estado"); boolean viva = ms - s.optLong("em") < 240_000, ligada = Regras.o(x, "atendimento/config").optBoolean("ligado");
     d.put("duda", !viva ? "parada" : !"conectado".equals(s.optString("st")) ? "desconectada" : ligada ? "atendendo" : "desligada");
     d.put("conversas", b.colecao("conversas", "espera", "espera").length());
+
+    // so das mensalidades por link de hoje: o caminho do pedido, uma vez cada
+    JSONObject vias = new JSONObject(), antes = Regras.o(ant, "vias"), vs = Regras.o(d, "vendas"); List<String> falta = new ArrayList<>();
+    for (Iterator<String> i = vs.keys(); i.hasNext(); ) { String id = i.next(); if (id.matches(Regras.MN) && h.equals(Regras.o(vs, id).optString("pagoEm"))) { if (antes.has(id)) vias.put(id, antes.get(id)); else falta.add("pagamentos/" + id); } }
+    if (!falta.isEmpty()) { JSONObject p = b.docs(falta.toArray(new String[0])); for (String c : falta) { String via = Regras.o(p, c).optString("via"); vias.put(c.substring(11), via.isEmpty() ? "app" : via); } }
+    d.put("vias", vias);
 
     boolean outroDia = !h.equals(ant.optString("dia"));
     if (outroDia || ms - ant.optLong("emGrade") > HORA || !ant.has("aulas")) {

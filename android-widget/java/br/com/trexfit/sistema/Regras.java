@@ -5,15 +5,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * As contas do widget, iguais às da página inicial do sistema (index.html: FILL.inicio, iniMat, iniAgora, aulasDia).
+ * As contas do widget, iguais às da página inicial do sistema (index.html: FILL.inicio, iniTrans, iniAgora, aulasDia).
  * Mudou a regra lá, muda aqui: testes/widget.test.js compara as duas.
  */
 final class Regras {
@@ -22,13 +20,16 @@ final class Regras {
   static final int CAR = 1, BLQ = 15;
 
   static final class Aula { String id, dia, hora, fim, nome; int vagas, reservas, vieram; boolean agora, amanha; }
+  static final class Transacao { String hora, tipo, origem, nome; boolean cancelada; }
   static final class Resumo {
-    int checkins, experimentais, matriculas, vencidos, vencendo, ativos, cadastrados, conversas, aniversarios;
-    String ultimoCheckin = "", proximaExp = "", ultimaMatricula = "", aniversariante = "", aviso = "";
+    int checkins, experimentais, vencidos, vencendo, ativos, cadastrados, conversas, aniversarios;
+    String ultimoCheckin = "", proximaExp = "", aniversariante = "", aviso = "";
     double mes, hoje; final List<Aula> aulas = new ArrayList<>();
+    /** As de hoje, da mais nova para a mais antiga. */
+    final List<Transacao> transacoes = new ArrayList<>();
   }
 
-  /** d: o que Dados guardou (agenda, amanha, checkins, vendas, dias, aulas, modalidades, planos, clientes, conversas). */
+  /** d: o que Dados guardou (agenda, amanha, checkins, vendas, vias, dias, aulas, modalidades, planos, clientes, conversas). */
   static Resumo resumo(JSONObject d, LocalDateTime agora) {
     Resumo r = new Resumo(); LocalDate t = agora.toLocalDate(); String hoje = t.toString(), h = agora.toLocalTime().toString().substring(0, 5);
     JSONObject clientes = o(d, "clientes"), aulas = o(d, "aulas"), agenda = o(o(d, "agenda"), hoje), checkins = hoje.equals(d.optString("dia")) ? o(d, "checkins") : new JSONObject();
@@ -42,15 +43,14 @@ final class Regras {
       if (x.optString("pres").isEmpty() && q.compareTo(h) >= 0 && (r.proximaExp.isEmpty() || q.compareTo(r.proximaExp) < 0)) r.proximaExp = q;
     }
 
-    Set<String> pessoas = new HashSet<>(); String ult = "";
     JSONObject vendas = hoje.startsWith(d.optString("mes", "-")) ? o(d, "vendas") : new JSONObject();
     for (Iterator<String> i = vendas.keys(); i.hasNext(); ) {
       String id = i.next(); JSONObject v = o(vendas, id); r.mes += v.optDouble("valor", 0); if (hoje.equals(v.optString("pagoEm"))) r.hoje += v.optDouble("valor", 0);
-      if (!matricula(id, v, hoje, clientes, o(d, "planos"))) continue;
-      pessoas.add(v.optString("cid").isEmpty() ? v.optString("nome") : v.optString("cid"));
-      if (v.optString("hora").compareTo(ult) >= 0) { ult = v.optString("hora"); r.ultimaMatricula = primeiroNome(v.optString("nome")); }
+      if (!hoje.equals(v.optString("pagoEm"))) continue;
+      Transacao x = new Transacao(); x.hora = v.optString("hora"); x.tipo = tipo(id, v, clientes, o(d, "planos")); x.origem = origem(id, v, o(d, "vias")); x.cancelada = cheio(v.opt("cancelado"));
+      x.nome = primeiroNome(v.optString("nome").isEmpty() ? o(clientes, v.optString("cid")).optString("nome") : v.optString("nome")); r.transacoes.add(x);
     }
-    r.matriculas = pessoas.size();
+    r.transacoes.sort((a, b) -> b.hora.compareTo(a.hora));
 
     for (JSONObject c : lista(clientes)) {
       r.cadastrados++; List<JSONObject> ks = lista(o(c, "ks")); boolean ativo = false;
@@ -87,19 +87,28 @@ final class Regras {
     l.sort((a, b) -> (a.hora + a.nome).compareTo(b.hora + b.nome)); r.aulas.addAll(l);
   }
 
-  /** Plano vendido hoje para quem não tinha plano. Renovação, troca de plano e diária ficam de fora (iniMat no sistema). */
-  private static boolean matricula(String id, JSONObject v, String hoje, JSONObject clientes, JSONObject planos) {
-    boolean mt = id.matches("mt[a-f0-9]{32}");
-    if (v.optBoolean("renovacao") || cheio(v.opt("cancelado")) || !("plano".equals(v.optString("tipo")) || mt) || !hoje.equals(v.optString("pagoEm"))) return false;
-    if (id.matches("hx[a-f0-9]{32}") || "Diária".equals(o(planos, v.optString("planoId")).optString("periodo"))) return false;
-    if (mt) return true;
+  /** Tipo de cada venda (iniTipo no sistema): matrícula é plano para quem estava sem plano; compra de plano, mais um plano para quem já tem. */
+  private static String tipo(String id, JSONObject v, JSONObject clientes, JSONObject planos) {
+    boolean plano = "plano".equals(v.optString("tipo")), site = id.matches("(mt|st)[a-f0-9]{32}"); String dia = v.optString("pagoEm");
+    if (id.matches("hx[a-f0-9]{32}") || "Diária".equals(o(planos, v.optString("planoId")).optString("periodo")) || (!plano && !site && v.optString("desc").matches("(?isu)di[aá]ria.*"))) return "Diária";
+    if (cheio(v.opt("renovacao")) || (id.matches(MN) && !plano)) return "Renovação";
+    if (!plano && !site) return "Avulso";
+    if (site) return "Matrícula";
     JSONObject ks = o(o(clientes, v.optString("cid")), "ks");
     for (Iterator<String> i = ks.keys(); i.hasNext(); ) {
       String kid = i.next(); JSONObject k = o(ks, kid);
       if (kid.equals(id) || k.optBoolean("diaria") || id.equals(k.optString("ant")) || k.optString("fim").length() != 10) continue;
-      if (!cancelou(k, hoje) && k.optString("inicio").compareTo(hoje) < 0 && LocalDate.parse(k.optString("fim")).plusDays(CAR + BLQ).toString().compareTo(hoje) >= 0) return false;
+      if (!cancelou(k, dia) && k.optString("inicio").compareTo(dia) < 0 && LocalDate.parse(k.optString("fim")).plusDays(CAR + BLQ).toString().compareTo(dia) >= 0) return "Compra de plano";
     }
-    return true;
+    return "Matrícula";
+  }
+  /** Mensalidade paga por link: só o pedido diz se foi o aluno, no app, ou a equipe que gerou. */
+  static final String MN = "mn[a-f0-9]{32}";
+  /** Por onde a venda entrou, com os mesmos nomes das etiquetas do sistema (IOR). */
+  private static String origem(String id, JSONObject v, JSONObject vias) {
+    if (id.matches("mt[a-f0-9]{32}")) return "WhatsApp"; if (id.matches("st[a-f0-9]{32}")) return "whatsapp".equals(v.optString("via")) ? "WhatsApp" : "Site";
+    if (id.matches("hx[a-f0-9]{32}")) return "Site"; if (id.matches(MN)) return "equipe".equals(vias.optString(id)) ? "Sistema" : "App do aluno";
+    return id.matches("r[a-f0-9]{16}") ? "Online" : "Sistema";
   }
 
   /** Guarda de cada aluno só o que as contas usam: nada de CPF, telefone ou foto no celular. */

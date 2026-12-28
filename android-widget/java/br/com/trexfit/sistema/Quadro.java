@@ -34,7 +34,7 @@ public class Quadro extends AppWidgetProvider {
     if (!naTela(c)) return; Map<SizeF, RemoteViews> t = new LinkedHashMap<>(); JSONObject d = Dados.le(c); LocalDateTime agora = LocalDateTime.now(); Regras.Resumo r = Regras.resumo(d, agora);
     // Do menor para o maior: quando a pessoa diminui o widget, saem primeiro o rodape, depois os quadros, e ficam as aulas.
     // Na tela inicial de 5 colunas, 4 delas dao um widget estreito: as palavras encurtam para nao cortar.
-    for (int larg : new int[] { 200, 335 }) for (int alt : new int[] { 100, 230, 310 }) t.put(new SizeF(larg, alt), tela(c, d, r, agora, alt > 100, alt > 230, larg > 200));
+    for (int larg : new int[] { 200, 335 }) for (int alt : new int[] { 100, 230, 310, 365 }) t.put(new SizeF(larg, alt), tela(c, d, r, agora, alt > 100, alt > 230, alt > 310, larg > 200));
     AppWidgetManager.getInstance(c).updateAppWidget(new ComponentName(c, Quadro.class), new RemoteViews(t));
     c.getSystemService(AlarmManager.class).setWindow(AlarmManager.RTC, Regras.proximaMudanca(r, agora).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000, 10 * 60_000L, hora(c)); // 10 minutos e a menor folga que o Android aceita sem permissao especial
   }
@@ -42,7 +42,7 @@ public class Quadro extends AppWidgetProvider {
   private static PendingIntent botao(Context c, String acao) { return PendingIntent.getBroadcast(c, 0, new Intent(c, Toque.class).setAction(acao), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
   private static PendingIntent abre(Context c, String parte) { return PendingIntent.getActivity(c, 0, Abre.em(c, parte), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
 
-  static RemoteViews tela(Context c, JSONObject d, Regras.Resumo r, LocalDateTime agora, boolean quadros, boolean rodape, boolean largo) {
+  static RemoteViews tela(Context c, JSONObject d, Regras.Resumo r, LocalDateTime agora, boolean quadros, boolean rodape, boolean alto, boolean largo) {
     RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.quadro); long em = d.optLong("em"); String erro = Dados.erro(c);
     v.setInt(R.id.fundo, "setImageAlpha", 255 * (100 - Dados.transparencia(c)) / 100);
     boolean entrou = Cofre.tem(c), tem = entrou && em > 0;
@@ -67,7 +67,13 @@ public class Quadro extends AppWidgetProvider {
     v.addView(R.id.linha1, cartao(c, R.drawable.ic_checkin, VERDE, r.checkins, largo ? "check-ins hoje" : "check-ins", r.ultimoCheckin.isEmpty() ? largo ? "nenhum ainda" : "hoje" : (largo ? "último às " : "às ") + r.ultimoCheckin, 0, "recepcao"));
     v.addView(R.id.linha1, cartao(c, R.drawable.ic_conversa, r.conversas > 0 ? BRANCO : VERDE, r.conversas, largo ? "no WhatsApp" : "WhatsApp", !bem ? "Duda " + duda : r.conversas > 0 ? (r.conversas == 1 ? "espera" : "esperam") + (largo ? " você" : "") : "Duda atendendo", r.conversas > 0 || !bem ? R.drawable.cartao_ambar : 0, "atendimento"));
     v.addView(R.id.linha1, cartao(c, R.drawable.ic_experimental, AZUL, r.experimentais, !largo ? "experim." : r.experimentais == 1 ? "experimental" : "experimentais", r.experimentais == 0 ? largo ? "nenhuma hoje" : "hoje" : r.proximaExp.isEmpty() ? "hoje" : (largo ? "próxima " : "às ") + r.proximaExp, 0, "inicio-experimentais"));
-    v.addView(R.id.linha2, cartao(c, R.drawable.ic_matricula, AZUL, r.matriculas, (r.matriculas == 1 ? "matrícula" : "matrículas") + (largo ? " hoje" : ""), r.matriculas == 0 ? largo ? "nenhuma ainda" : "hoje" : r.ultimaMatricula, 0, "inicio-matriculas"));
+    Regras.Transacao u = null; for (Regras.Transacao x : r.transacoes) if (!x.cancelada) { u = x; break; } int nt = r.transacoes.size();
+    RemoteViews tr = cartao(c, R.drawable.ic_transacao, AZUL, nt, (nt == 1 ? "transação" : "transações") + (largo ? " hoje" : ""), u == null ? largo ? "nenhuma ainda" : "hoje" : !largo && u.tipo.startsWith("Compra") ? "Plano" : u.tipo, 0, "inicio-matriculas");
+    if (u != null && alto) {
+      String origem = "App do aluno".equals(u.origem) ? "App" : u.origem; tr.setViewVisibility(R.id.c_mais, View.VISIBLE); tr.setTextViewText(R.id.c_mais, largo && !u.nome.isEmpty() ? u.nome + " · " + origem : origem);
+      tr.setContentDescription(R.id.cartao, nt + (nt == 1 ? " transação hoje. " : " transações hoje. ") + "A última: " + u.tipo + ", " + u.nome + ", " + u.origem);
+    }
+    v.addView(R.id.linha2, tr);
     v.addView(R.id.linha2, cartao(c, R.drawable.ic_vencido, r.vencidos > 0 ? BRANCO : VERDE, r.vencidos, (largo ? r.vencidos == 1 ? "plano " : "planos " : "") + (r.vencidos == 1 ? "vencido" : "vencidos"), !largo ? "+" + r.vencendo + " em 5 d" : r.vencendo == 0 ? "nenhum vencendo" : r.vencendo == 1 ? "+1 em 5 dias" : "+" + r.vencendo + " em 5 dias", r.vencidos > 0 ? R.drawable.cartao_rosa : 0, "inicio-vencendo"));
     v.addView(R.id.linha2, cartao(c, R.drawable.ic_alunos, VERDE, r.ativos, largo ? r.ativos == 1 ? "aluno ativo" : "alunos ativos" : r.ativos == 1 ? "ativo" : "ativos", "de " + r.cadastrados, 0, "clientes"));
 

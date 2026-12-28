@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /** Ultima leitura guardada na pasta privada do aplicativo, para o widget aparecer na hora e tambem sem internet. */
 final class Dados {
   private Dados() {}
-  static final String SISTEMA = "https://thiagoduque84.github.io/3rexfit/";
+  static final String SISTEMA = "https://3rexfit.web.app/sistema/";
   static final int TRANSPARENCIA = 60;
   static volatile boolean buscando;
 
