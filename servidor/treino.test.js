@@ -25,3 +25,28 @@ test('encerramento programado: vale ate o ultimo dia e encerra sozinho', () => {
   const c = { contratos: { a: { planoId: 'p', inicio: '2026-12-01', fim: '2026-12-26', cancelado: { data: '2026-12-27', prog: true } } } }, p = { p: { mods: ['musc'] } };
   assert.equal(T.musculacao(c, p, '2026-12-26').ok, true); assert.equal(T.musculacao(c, p, '2026-12-27').semPlano, true);
 });
+/* Treinos importados do Next Fit: troca liberada pelo aluno a partir de 11/01/2027. */
+const NF = o => ['nf1', { nf: 1, nome: '3REX - FB - A/B', nivel: 'Avançado', criado: '2025-03-01', validade: '', sessoes: [{ nome: 'A', ex: [{ n: 'Leg horizontal', s: '3', r: '10', c: '', i: '40', o: '' }] }], ...o }];
+const AUTO = ['auto', { auto: true, lib: true, nome: 'Treino A', criado: '2027-01-12', validade: '2027-02-11', sessoes: [] }], ESP = ['auto', { ...AUTO[1], lib: false, conf: true }], PROF = ['p', { nome: 'Do professor', criado: '2027-01-02', validade: '2027-03-02', sessoes: [] }];
+const ISO = d => d + 'T15:00:00.000Z', vale = (l, d) => T.vigentes(l, ISO(d)).map(([i, x]) => [i, !!x.trc, x.validade]);
+test('importado: vale ate 10/01/2027, o novo entra no lugar e o do professor tira a troca', () => {
+  assert.deepEqual(vale([NF()], '2027-01-10'), [['nf1', true, '2027-01-10']]); assert.deepEqual(vale([NF({ validade: '2027-02-01' })], '2027-01-10'), [['nf1', true, '2027-02-01']]);
+  assert.deepEqual(vale([NF(), ESP], '2027-01-12'), [['nf1', true, '2027-01-10']]); assert.deepEqual(vale([NF(), AUTO], '2027-01-12'), [['auto', false, '2027-02-11']]);
+  assert.deepEqual(vale([NF(), PROF], '2027-01-12'), [['nf1', false, ''], ['p', false, '2027-03-02']]); assert.deepEqual(vale([PROF], '2027-03-12'), [['p', false, '2027-03-02']]);
+});
+test('importado: antes do dia 11 a conversa diz a data; depois faz o questionario completo', () => {
+  const c = { origem: 'Wellhub', nascimento: '1990-01-01' }, ini = (dia, o) => T.comecar({ c, lista: [NF()], planos: {}, dia, iso: ISO(dia), ...o });
+  let z = ini('2027-01-10'); assert(!z.ficha && !z.passar); assert.match(z.diz, /11\/01\/2027/); assert.equal(ini('2027-01-10', { dor: true }).passar, true);
+  z = ini('2027-01-11'); assert.deepEqual(z.ficha.args.passos, ['freq', 'sent', 'niv', 'obj', 'dias', 'foco', 'dor', 'sau']);
+  let f = z.ficha, p; for (const r of ['1', '2', '2', '2', '4', '1', '1', '1']) { p = T.passo(f, r); f = p.ficha; } assert.equal(p.pronto.niv, 'b');
+  const m = dor => T.montar({ r: { ...p.pronto, dor }, c, lista: [NF()], dia: '2027-01-11', hora: '10:00', agora: new Date(ISO('2027-01-11')), min: 120, cedo: false });
+  assert.equal(m(['nao']).x.validade, '2027-02-10'); assert.equal(m(['nao']).x.nivel, 'Intermediário'); assert.equal(m(['nao']).conf.length, 0); assert.deepEqual(m(['j']).conf, ['dor ou lesão']);
+  assert.equal(T.comecar({ c, lista: [NF(), PROF], planos: {}, dia: '2027-01-12', iso: ISO('2027-01-12') }).passar, true);
+});
+test('paginas: mesma regra de vigencia e troca do servidor', () => {
+  for (const p of ['index.html', 'aluno/index.html', 'pro/index.html']) for (const dia of ['2027-01-10', '2027-01-11', '2027-01-12']) {
+    const s = fs.readFileSync(path.join(__dirname, '..', p), 'utf8'), cod = s.slice(s.indexOf('const tEspera='), s.indexOf('function trocaBox')).replace(/const tVal=.*/, '');
+    const g = new Function('today', 'Date', cod + ';return{tVis,tVenc}')(() => dia, class extends Date { constructor(...a) { a.length ? super(...a) : super(ISO(dia)); } });
+    for (const l of [[NF()], [NF(), AUTO], [NF(), ESP], [NF(), PROF], [PROF], [AUTO]]) { const o = Object.fromEntries(l), sit = T.situacao(l, dia, ISO(dia)); assert.deepEqual(g.tVis(o), Object.fromEntries(T.vigentes(l, ISO(dia))), p); assert.equal(g.tVenc(o)?.[0], sit.auto && !sit.cedo ? sit.auto[0] : undefined, p + dia); }
+  }
+});

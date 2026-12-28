@@ -155,9 +155,15 @@ function ler(k, t, cap = 0) {
 }
 const n0 = t => /^(?:um|uma|dois|duas|tres|três|quatro|cinco|seis)(?: e (?:um|dois|tres|três|quatro|cinco|seis))*$/i.test(String(t).trim());
 
-/* A lista do aluno: treino que vale, treino em espera e o que da para fazer. */
+/* Os treinos que valem hoje, como tVis() das paginas. Importado do Next Fit (campo nf): vale ate NFV e depois o aluno pode trocar (trc), a nao ser que o professor ja tenha feito outro. O novo entra no lugar dele. */
+const NFV = '2027-01-10', ordem = ([i, x]) => (x.criado || '') + ' ' + i;
+function vigentes(lista, iso) {
+  const l = lista.filter(([, x]) => !espera(x, iso)), a = l.filter(([, x]) => x.auto).sort((p, q) => ordem(q).localeCompare(ordem(p)))[0], prof = l.some(([, x]) => !x.auto && !x.nf);
+  return l.filter(z => z[1].auto ? z === a : !(z[1].nf && a)).map(([i, x]) => [i, x.nf && !x.auto && !prof ? { ...x, trc: true, validade: x.validade || NFV } : x]);
+}
+/* A lista do aluno: treino que vale (auto: o que ele mesmo pode trocar), treino em espera e o que da para fazer. */
 function situacao(lista, dia, iso) {
-  const o = ([i, x]) => (x.criado || '') + ' ' + i, esp = lista.find(([, x]) => espera(x, iso)), auto = lista.filter(([, x]) => x.auto && !espera(x, iso)).sort((a, b) => o(b).localeCompare(o(a)))[0], manual = lista.filter(([, x]) => !x.auto);
+  const v = vigentes(lista, iso), esp = lista.find(([, x]) => espera(x, iso)), auto = v.find(([, x]) => x.auto || x.trc), manual = v.filter(([, x]) => !x.auto && !x.trc);
   return { esp, auto, manual, cedo: !!auto && !!auto[1].validade && auto[1].validade >= dia };
 }
 /* Comeca a troca. dor: a pessoa ja contou uma dor, entao nao pergunta se vale esperar o prazo. */
@@ -166,8 +172,10 @@ function comecar({ c, lista, planos, dia, iso, dor = false }) {
   const s = situacao(lista, dia, iso), a = c.anam || null;
   if (s.esp) return { diz: s.esp[1].conf ? 'Já tem um treino novo seu preparado, só esperando o professor conferir com você. Fale com ele na sua próxima visita. Enquanto isso, siga com o atual.' : `Já tem um treino novo seu a caminho: ele aparece no app às ${agoraBR(new Date(s.esp[1].liberaEm)).hora}.` };
   if (!s.auto && s.manual.length) return { diz: 'O seu treino foi montado direto pelo professor, então é ele quem troca, pra não perder o que vocês combinaram. Já avisei a equipe, e alguém fala com você por aqui.', passar: true, motivo: 'Quer trocar o treino montado pelo professor' };
+  const nf = !!s.auto?.[1].trc;
+  if (nf && s.cedo) return dor ? { diz: 'Como você está com dor, quem ajusta o treino agora é o professor. Já avisei a equipe, e alguém fala com você por aqui. Até lá, não faça o que dói.', passar: true, motivo: 'Está com dor e quer trocar o treino' } : { diz: `Seu treino atual vale até ${br(s.auto[1].validade)}. A partir de ${br(soma(s.auto[1].validade, 1))}, você pede o novo aqui comigo ou no app, na aba Treinos. Até lá, siga firme com ele!` };
   const troca = !!s.auto, base = troca && a && ['obj', 'dias', 'foco'].every(k => a[k]) && (!m.cap || +a.dias <= m.cap), cedo = s.cedo;
-  const passos = [...(cedo && !dor ? ['antes'] : []), ...(troca ? ['freq', 'sent'] : ['exp', 'niv']), ...(base ? ['igual'] : ['obj', 'dias', 'foco']), 'dor', 'sau'];
+  const passos = [...(cedo && !dor ? ['antes'] : []), ...(troca ? ['freq', 'sent', ...(nf && !a ? ['niv'] : [])] : ['exp', 'niv']), ...(base ? ['igual'] : ['obj', 'dias', 'foco']), 'dor', 'sau'];
   const dados = base ? { exp: 'atual', niv: tNivel(a), obj: a.obj, dias: String(a.dias), foco: a.foco } : troca ? { exp: 'atual', niv: s.auto[1].perf?.niv || (a ? tNivel(a) : { Iniciante: 'a', 'Intermediário': 'b', 'Avançado': 'c' }[s.auto[1].nivel] || 'a') } : {};
   const f = { para: 'treino', passo: passos[0], erros: 0, dados, args: { passos, cap: m.cap, cedo, validade: s.auto?.[1].validade || '' } };
   return { ficha: f, diz: (passos[0] === 'antes' ? '' : troca ? 'Bora trocar esse treino! São poucas perguntas.\n\n' : 'Bora montar o seu treino! São poucas perguntas.\n\n') + pergunta(f) };
@@ -198,4 +206,4 @@ function recado({ x, conf, liberaEm, subiu }, dia) {
   return `Prontinho! ${subiu ? `E parabéns: você subiu para o nível ${nv}! ` : ''}Seu novo treino (${x.sessoes.map(s => s.nome).join('/')}, nível ${nv}) já está no sistema e aparece no app, na aba Treinos, ${q.dia === dia ? 'hoje' : 'no dia ' + br(q.dia)} às ${q.hora}.${vem.length ? ` Dessa vez ele vem com ${vem.join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : ''}\n\nNa primeira semana: ${x.prog[0].charAt(0).toLowerCase() + x.prog[0].slice(1)}`;
 }
 const FALTA = f => ({ antes: '"sim" ou "não"', igual: '"sim" ou "mudar"', dias: 'quantos dias por semana você treina' }[f.passo] || 'o número da opção') + `. A pergunta era: ${(f.passo === 'antes' ? 'quer trocar agora?' : f.passo === 'igual' ? 'continua com os mesmos objetivo e dias?' : CURTA[f.passo] || Q(f.passo)[1])}`;
-module.exports = { TG, TQ, montaTreino, tEvolui, tConferir, tNivel, tTempo, querTroca, musculacao, ler, comecar, passo, montar, recado, pergunta, situacao, FALTA };
+module.exports = { TG, TQ, montaTreino, tEvolui, tConferir, tNivel, tTempo, querTroca, musculacao, ler, comecar, passo, montar, recado, pergunta, situacao, vigentes, FALTA };
