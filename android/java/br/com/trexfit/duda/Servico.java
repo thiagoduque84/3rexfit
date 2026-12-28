@@ -96,9 +96,9 @@ public class Servico extends Service {
     nm.createNotificationChannel(new NotificationChannel("conversa", "Conversa precisa de você", NotificationManager.IMPORTANCE_HIGH));
   }
   private static PendingIntent tela(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, Tela.class), PendingIntent.FLAG_IMMUTABLE); }
-  private Notification fixo(String t) { return new Notification.Builder(this, "duda").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setContentTitle(valer(this).exists() ? "Duda ligada" : "Duda em teste").setContentText(t).setContentIntent(tela(this)).setOngoing(true).setOnlyAlertOnce(true).build(); }
+  private Notification fixo(String t) { return new Notification.Builder(this, "duda").setSmallIcon(R.drawable.aviso).setColor(0xFF0C86B5).setContentTitle(valer(this).exists() ? "Duda ligada" : "Duda em teste").setContentText(t).setContentIntent(tela(this)).setOngoing(true).setOnlyAlertOnce(true).build(); }
   private static void avisa(Context c, String t, String x) {
-    canais(c); c.getSystemService(NotificationManager.class).notify(2, new Notification.Builder(c, "aviso").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setContentIntent(tela(c)).setAutoCancel(true).build());
+    canais(c); c.getSystemService(NotificationManager.class).notify(2, new Notification.Builder(c, "aviso").setSmallIcon(R.drawable.aviso).setColor(0xFF0C86B5).setContentTitle(t).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setContentIntent(tela(c)).setAutoCancel(true).build());
   }
 
   /* A cada minuto: se a Duda ja atendia e ficou 5 minutos sem conseguir, avisa no celular uma vez por problema. */
@@ -132,7 +132,7 @@ public class Servico extends Service {
   /* Tocar abre a conversa no WhatsApp. O botao abre o sistema, para ver o motivo e devolver para a Duda. */
   private Notification conversa(JSONObject o, String id) {
     String nome = o.optString("nome"), tel = o.optString("tel"), x = o.optString("motivo"); PendingIntent sis = link(SISTEMA + "#atendimento");
-    Notification.Builder b = new Notification.Builder(this, "conversa").setSmallIcon(R.drawable.aviso).setColor(0xFF18B862).setCategory(Notification.CATEGORY_MESSAGE).setContentTitle((nome.isEmpty() ? "Uma pessoa" : nome) + " precisa de você").setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true)
+    Notification.Builder b = new Notification.Builder(this, "conversa").setSmallIcon(R.drawable.aviso).setColor(0xFF0C86B5).setCategory(Notification.CATEGORY_MESSAGE).setContentTitle((nome.isEmpty() ? "Uma pessoa" : nome) + " precisa de você").setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true)
       .setContentIntent(tel.matches("\\d{10,15}") ? link("https://wa.me/" + tel) : sis).addAction(new Notification.Action.Builder(null, "Ver no sistema", sis).build());
     if (o.optLong("em") > 0) b.setWhen(o.optLong("em")).setShowWhen(true);
     return b.build();
