@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.com.trexfit.sistema">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <!-- allowBackup: o login e os dados da academia nao vao para o backup do Google. -->
+  <application android:label="@string/app" android:icon="@mipmap/icone" android:allowBackup="false" android:fullBackupContent="false" android:theme="@style/Sistema">
+    <activity android:name=".Tela" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <activity android:name=".Abre" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true"/>
+    <receiver android:name=".Quadro" android:exported="true" android:label="@string/widget">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/quadro"/>
+    </receiver>
+    <!-- Botoes do proprio widget: separado do Quadro para nenhum outro aplicativo poder acionar. -->
+    <receiver android:name=".Toque" android:exported="false"/>
+    <service android:name=".Busca" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+  </application>
+</manifest>

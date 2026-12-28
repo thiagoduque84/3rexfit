@@ -8,3 +8,5 @@ Sistema da 3REX Training Club.
 - `/tv/` tela de check-in da recepção
 
 Os dados ficam no Firebase (projeto rex-fit-10f0d), protegidos por login e regras de acesso.
+
+`android-widget/`: widget do sistema para a tela inicial do Android (só leitura, com o login da equipe). Montar com `android-widget/montar.sh`; conferir as contas com `testes/widget/widget.test.js`.

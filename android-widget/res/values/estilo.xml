@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="fundo">#0B0D12</color><color name="preto">#000000</color>
+  <style name="Sistema" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fundo</item><item name="android:statusBarColor">@color/fundo</item><item name="android:navigationBarColor">@color/fundo</item><item name="android:colorAccent">#E5287F</item>
+  </style>
+  <!-- Letra do widget em dp de proposito: o espaco e fixo, e a letra grande do celular cortaria os numeros. A sombra ajuda a ler sobre papel de parede claro. -->
+  <style name="T"><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:includeFontPadding">false</item><item name="android:shadowColor">#B3000000</item><item name="android:shadowRadius">4</item><item name="android:shadowDy">1</item><item name="android:textColor">#FFFFFFFF</item></style>
+  <style name="T.Numero"><item name="android:textSize">25dp</item><item name="android:textStyle">bold</item></style>
+  <style name="T.Nome"><item name="android:textSize">13dp</item></style>
+  <style name="T.Sub"><item name="android:textSize">12dp</item><item name="android:textColor">#E6FFFFFF</item></style>
+</resources>

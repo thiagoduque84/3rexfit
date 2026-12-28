@@ -3035,9 +3035,21 @@ function go(){
   if(view!=='atendimento')AT.u?.();if(view!=='app')closeAP();if(view!=='pro')proClose();if(view!=='agendar'&&BK){BK.u.forEach(f=>f());BK=null}if(view!=='checkin'){document.body.classList.remove('tvm');clearTimeout(TVT);TVT=null}
   if(view!=='treinos'||!ED||ED.kind!=='modelo')if(view!=='cliente')ED=null;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(view==='cliente'||view==='importar'?'clientes':view==='recepcao'?'inicio':view)));
-  $('v').innerHTML=SHELL[view]();bind[view]?.();fill();window.scrollTo(0,0);
+  iniAlvoLe(h);$('v').innerHTML=SHELL[view]();bind[view]?.();fill();window.scrollTo(0,0);iniAlvo();
 }
-function fill(){if(!ready)return;FILL[view]?.();if(M&&M.live)renderModal()}
+function fill(){if(!ready)return;FILL[view]?.();if(M&&M.live)renderModal();if(ALVO)iniAlvo()}
+/* endereços que abrem um ponto certo da página inicial (usados pelo widget do celular, em android-widget/):
+   #inicio-vencendo, #inicio-matriculas, #inicio-experimentais, #inicio-aniversarios e #inicio-aula-AAAA-MM-DD-<aula> */
+let ALVO=null;
+const ALVOS={vencendo:'ivb',matriculas:'imt',experimentais:'iex',aniversarios:'ianb'};
+['wheel','touchstart','keydown'].forEach(e=>addEventListener(e,()=>{ALVO=null},{passive:true}));
+function iniAlvoLe(h){const a=h.match(/^inicio-aula-(\d{4}-\d\d-\d\d)-(.+)$/),q=h.match(/^inicio-([a-z]+)$/);ALVO=a?{d:a[1],aid:a[2]}:q&&ALVOS[q[1]]?{el:ALVOS[q[1]]}:null;
+  if(!/^inicio-/.test(h))return;history.replaceState(null,'','#inicio');if(!a&&M)closeModal();if(q&&q[1]==='experimentais')INI.ex='p'}
+function iniAlvo(){if(!ALVO||view!=='inicio')return;
+  if(ALVO.aid){if(!S.aul[ALVO.aid]||!Object.keys(S.mod).length)return;const{aid,d}=ALVO;ALVO=null;if(d!==today()&&(d<wkStart||d>addD(wkStart,6)))setWeek(d);return openModal({kind:'aula',aid,date:d})}
+  /* os quadros crescem enquanto os dados chegam: acompanha por alguns segundos, até a pessoa mexer na tela */
+  const b=$(ALVO.el)?.closest('section');if(!b||b.hidden||!Object.keys(S.cli).length)return;if(Date.now()>(ALVO.ate=ALVO.ate||Date.now()+4000)){ALVO=null;return}
+  b.style.scrollMarginTop='68px';b.scrollIntoView({block:'start'})}
 const hd=(t,btn='')=>`<div class="hd"><h1>${t}</h1>${btn}</div>`;
 
 /* ---------- atendimento por IA no WhatsApp ---------- */
@@ -4430,7 +4442,7 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg;else db.doc('config/checkin').set({seg:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}).catch(()=>{})},errSnap);
   if(HOST.mode==='sistema')atAviso();
   subDia();db.doc('config/app').onSnapshot(s=>{S.cfgApp=s.exists?s.data():{};fill()},errSnap);db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};if($('tmin')&&document.activeElement!==$('tmin'))$('tmin').value=String(tMin());fill()},errSnap);if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/totalpass').onSnapshot(s=>{S.tpSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});db.doc('config/pix').onSnapshot(s=>{S.cfgPix=s.exists?s.data():{};fill()},errSnap);db.doc('config/wifi').onSnapshot(s=>{S.cfgWifi=s.exists?s.data():{};fill()},errSnap);subMap('negados/'+today(),l=>{S.neg=l;fill()});subVen();setWeek(today());
-  try{if(sessionStorage.getItem('3rexTV')&&location.hash!=='#checkin')sessionStorage.removeItem('3rexTV');if(sessionStorage.getItem('3rexTV')||/tv/i.test(location.hash)){location.hash='#checkin';document.body.classList.add('tvm')}}catch(e){}
+  try{if(sessionStorage.getItem('3rexTV')&&location.hash!=='#checkin')sessionStorage.removeItem('3rexTV');if(sessionStorage.getItem('3rexTV')||/tv/i.test(location.hash)&&!/^#(inicio|cliente)-/.test(location.hash)){location.hash='#checkin';document.body.classList.add('tvm')}}catch(e){}
   go();if(document.body.classList.contains('tvm')&&view!=='checkin')document.body.classList.remove('tvm');
   if(boot.M){openModal(boot.M);Object.entries(boot.vals||{}).forEach(([i,v])=>{const e=$(i);if(e)e.value=v})}
 })();
