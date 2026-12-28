@@ -74,6 +74,16 @@ test('aluno novo e cadastrado sozinho; o mesmo numero nao cria dois', async () =
   const c = cena(); await c.w.sincronizar(); const u = { name: 'Bia Lima', first_name: 'Bia', last_name: 'Lima', email: 'bia@b.com' }; await Promise.all([c.chega(BIA, u), c.pede('BK_1', BIA, u)]);
   const l = Object.entries(c.d).filter(([k, v]) => k.startsWith('clientes/') && v.wellhub === BIA); assert.equal(l.length, 1); assert.equal(l[0][1].nome, 'BIA LIMA'); assert.match(l[0][1].obs, /Complete o CPF/); assert.ok(!l[0][0].includes(BIA));
 });
+test('aluno novo do check-in ate o app: a recepcao completa CPF e nascimento, ele entra, e o proximo check-in cai no mesmo cadastro', async () => {
+  const c = cena(), u = { first_name: 'Bia', last_name: 'Lima', email: 'bia@b.com' }; await c.chega(BIA, u); const cid = CK(c)[0].cid, cli = c.d['clientes/' + cid], senha = '050390'; assert.equal(cli.nome, 'BIA LIMA');
+  const contas = [], naoTem = async () => { throw Object.assign(new Error(), { code: 'auth/user-not-found' }); }, entrar = require('./acesso').criar({ db: { doc: p => ({ p, get: async () => ({ exists: p in c.d, data: () => c.d[p] }), set: async v => { c.d[p] = v; } }),
+    collection: k => ({ where: (f, _, v) => ({ limit: () => ({ get: async () => ({ docs: Object.keys(c.d).filter(p => p.startsWith(k + '/') && c.d[p][f] === v).map(p => ({ id: p.split('/')[1], data: () => c.d[p] })) }) }) }) }),
+    runTransaction: f => f({ get: r => r.get(), set: (r, v) => r.set(v) }) }, auth: { getUserByEmail: naoTem, createUser: async o => { contas.push(o); return { uid: 'u1' }; } } });
+  await assert.rejects(entrar({ cpf: '11144477735', senha }), { http: 403 });
+  Object.assign(cli, { cpf: '11144477735', nascimento: '1990-03-05', telefone: '27999990000' });
+  assert.deepEqual(await entrar({ cpf: '11144477735', senha }), { ok: true }); assert.equal(c.d['acessos/u1'].cid, cid); assert.equal(contas.length, 1);
+  await c.chega(BIA, {}); assert.equal(Object.values(c.d).filter(x => x?.wellhub === BIA).length, 1); assert.equal(CK(c).length, 1);
+});
 test('duvida sobre quem e nao liga sozinho; e-mail da familia tambem nao', async () => {
   let c = cena({ extra: { 'clientes/c2': { nome: 'ANA SOUZA', cpf: '2', origem: 'Wellhub' } } }); await c.chega(); assert.equal(c.d['clientes/c1'].wellhub, undefined); assert.match(Object.values(c.d).find(x => x.wellhub === ANA).obs, /mesma pessoa/);
   c = cena(); await c.chega(BIA, { first_name: 'Beto', last_name: 'Souza' }); assert.equal(c.d['clientes/c1'].wellhub, undefined);
