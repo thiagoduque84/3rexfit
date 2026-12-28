@@ -44,7 +44,7 @@ import org.json.JSONObject;
 
 /** Mantem a Duda ligada: aviso fixo, processador acordado e Wi-Fi ativo. Se o programa cair, abre de novo. */
 public class Servico extends Service {
-  static final String ESTADO = "estado.json", DIARIO = "diario.log", ESPERANDO = "esperando.json", SISTEMA = "https://thiagoduque84.github.io/3rexfit/";
+  static final String ESTADO = "estado.json", DIARIO = "diario.log", ESPERANDO = "esperando.json", SISTEMA = "https://3rexfit.web.app/sistema/";
   static volatile String fase = "", tarefa = "";
   private static final String[][] VOZ = {
     { "small-encoder.int8.onnx", "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9" },
