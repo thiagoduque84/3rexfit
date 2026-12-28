@@ -3,7 +3,10 @@
    O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
 const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
-const VALOR = 20, SITE = 'https://thiagoduque84.github.io', VOLTA = SITE + '/3rexfit/agendar/';
+const VALOR = 20, SITE = 'https://thiagoduque84.github.io', RAIZ = SITE + '/3rexfit';
+/* Depois de pagar, a pessoa volta para o mesmo endereco em que estava. So valem os enderecos da 3REX. */
+const RAIZES = { [SITE]: RAIZ, 'https://3rex.netlify.app': 'https://3rex.netlify.app' };
+const raizDe = origem => (Object.hasOwn(RAIZES, origem || '') ? RAIZES[origem] : RAIZ);
 const BASE = 'https://api.checkout.infinitepay.io';
 const dig = s => String(s ?? '').replace(/\D/g, '');
 const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -80,12 +83,12 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     const q = await db.collection('pagamentos').where('cadAte', '<', hoje).limit(20).get();
     await Promise.all(q.docs.map(d => ped(d.id).set({ cad: null, cadAte: null }, { merge: true })));
   }
-  async function novo(b) {
+  async function novo(b, raiz = RAIZ) {
     const p = pessoa(b); if (b.ok !== true) throw erro('Marque a autorização de contato para continuar.');
     const mod = b.mod === undefined ? 'hyrox' : b.mod; if (!Object.hasOwn(MODS, mod)) throw erro('Escolha a modalidade.');
     const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora()), cad = b.cpf === undefined && mod === 'hyrox' ? null : cadastro(b, t.dia);
     await limpa(t.dia).catch(() => {});
-    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental ' + (mod === 'musc' ? 'musculacao' : 'HYROX') }], redirect_url: VOLTA, webhook_url: aviso,
+    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental ' + (mod === 'musc' ? 'musculacao' : 'HYROX') }], redirect_url: raiz + '/agendar/', webhook_url: aviso,
       customer: { name: p.nome, phone_number: '+' + (p.tel.length > 11 ? p.tel : '55' + p.tel) } });
     await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod, dia: t.dia, hora: t.hora, ...(cad ? { cad, cadAte: soma(t.dia, GUARDA) } : {}) });
     return { id, url };
@@ -165,18 +168,18 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
     if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
     if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
-    const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a;
+    const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a, raiz = raizDe(req.get?.('origin'));
     const doMes = [mn, mt].find(x => x?.idOk(b.order_nsu || b.id)) || pg;
     try {
       let z = null;
-      if (a === 'novo') z = await pg.novo(b);
+      if (a === 'novo') z = await pg.novo(b, raiz);
       else if (a === 'conferir' || a === 'aviso') z = await doMes.conferir(b);
       else if (a === 'estado') z = await doMes.estado(b.id);
       else if (a === 'agendar') z = await pg.agendar(b);
       else if (a === 'cobrar' && mn) {
         const u = await quem(String(req.get('authorization') || '').replace(/^Bearer /, '')).catch(() => null);
         if (!u) throw erro('Entre de novo no sistema para continuar.', 401);
-        z = await mn.cobrar(b, u);
+        z = await mn.cobrar(b, u, raiz);
       }
       if (!z) return resp.status(404).end();
       log('pagamento:', a, z.st || 'ok');
@@ -189,4 +192,4 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
     }
   };
 }
-module.exports = { criar, criarApi, porta, VALOR, SITE, erro, codOk, txId, metodo, repetido, soma };
+module.exports = { criar, criarApi, porta, VALOR, SITE, RAIZ, raizDe, erro, codOk, txId, metodo, repetido, soma };
