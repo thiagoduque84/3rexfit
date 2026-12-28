@@ -14,7 +14,8 @@ public class Confere {
     JSONObject d = Leitura.faz(b, new JSONObject(), t.toLocalDate(), ms), d2 = Leitura.faz(b, d, t.toLocalDate(), ms + 60_000); d2.put("em", ms);
     if (!d.similar(d2)) throw new Exception("a segunda leitura, que reaproveita os alunos, saiu diferente"); if (d.toString().contains("11111111111")) throw new Exception("CPF guardado no celular");
     Regras.Resumo q = Regras.resumo(d, t); JSONArray l = new JSONArray(); for (Regras.Aula x : q.aulas) l.put(new JSONArray().put(x.dia).put(x.id).put(x.reservas).put(x.vieram).put(x.agora));
-    System.out.println(new JSONObject().put("dados", d).put("resumo", new JSONObject().put("checkins", q.checkins).put("experimentais", q.experimentais).put("matriculas", q.matriculas).put("vencidos", q.vencidos).put("vencendo", q.vencendo).put("ativos", q.ativos).put("cadastrados", q.cadastrados)
+    JSONArray t2 = new JSONArray(); for (Regras.Transacao x : q.transacoes) t2.put(x.hora + "|" + x.tipo + "|" + x.origem + "|" + x.nome + "|" + x.cancelada);
+    System.out.println(new JSONObject().put("dados", d).put("resumo", new JSONObject().put("checkins", q.checkins).put("experimentais", q.experimentais).put("transacoes", t2).put("vencidos", q.vencidos).put("vencendo", q.vencendo).put("ativos", q.ativos).put("cadastrados", q.cadastrados)
       .put("conversas", q.conversas).put("aniversarios", q.aniversarios).put("mes", Math.round(q.mes * 100)).put("hoje", Math.round(q.hoje * 100)).put("aviso", q.aviso).put("aulas", l)));
   }
 }
