@@ -3,7 +3,11 @@
    O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
 const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
-const VALOR = 20, SITE = 'https://thiagoduque84.github.io', VOLTA = SITE + '/3rexfit/agendar/';
+const VALOR = 20, SITE = 'https://thiagoduque84.github.io', RAIZ = SITE + '/3rexfit';
+/* Depois de pagar, a pessoa volta para o mesmo endereco em que estava. So valem os enderecos da 3REX. */
+// os tres nomes que o site.sh tenta reservar, nesta ordem
+const RAIZES = { [SITE]: RAIZ, ...Object.fromEntries(['3rexfit', '3rex-fit', '3rextraining'].map(n => ['https://' + n + '.web.app', 'https://' + n + '.web.app'])) };
+const raizDe = origem => (Object.hasOwn(RAIZES, origem || '') ? RAIZES[origem] : RAIZ);
 const BASE = 'https://api.checkout.infinitepay.io';
 const dig = s => String(s ?? '').replace(/\D/g, '');
 const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -23,6 +27,26 @@ const min = s => { const [h, m] = String(s).split(':'); return +h * 60 + +m; };
 /* Musculacao e um periodo aberto: a pessoa escolhe a chegada, de 30 em 30 minutos (igual a pagina). */
 const chegadaOk = (a, h) => /^\d\d:\d\d$/.test(h || '') && min(h) >= min(a.hora) && min(h) <= min(a.fim || a.hora) - 30 && (min(h) - min(a.hora)) % 30 === 0;
 const soma = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+const pessoa = b => {
+  const nome = txt(b.nome, 80), tel = dig(b.tel);
+  if (nome.split(' ').length < 2) throw erro('Escreva o nome completo.');
+  if (tel.length < 10 || tel.length > 13) throw erro('Escreva o WhatsApp com DDD.');
+  return { nome, tel };
+};
+/* Dados do cadastro de aluno. Nunca diz se o CPF ja existe: a pagina e publica. */
+const cadastro = (b, hoje) => {
+  const cpf = dig(b.cpf), nasc = String(b.nascimento || ''), d = new Date(nasc + 'T12:00:00Z');
+  if (!cpfOk(cpf)) throw erro('CPF inválido. Confira os números.');
+  if (!/^\d{4}-\d\d-\d\d$/.test(nasc) || isNaN(d) || d.toISOString().slice(0, 10) !== nasc || nasc > hoje || +hoje.slice(0, 4) - +nasc.slice(0, 4) > 110) throw erro('Confira a data de nascimento.');
+  if (+hoje.slice(0, 4) - +nasc.slice(0, 4) - (hoje.slice(5) < nasc.slice(5) ? 1 : 0) < 18) throw erro('Para menores de 18 anos, o responsável precisa falar com a 3REX.');
+  return { cpf, nascimento: nasc, email: txt(b.email, 120), sexo: ['Feminino', 'Masculino'].includes(b.sexo) ? b.sexo : '', obj: txt(b.obj, 200) };
+};
+/* Quem comecou e nao pagou: os dados pessoais saem do pedido depois de alguns dias. */
+async function limpa(db, hoje) {
+  const q = await db.collection('pagamentos').where('cadAte', '<', hoje).limit(20).get();
+  await Promise.all(q.docs.map(d => db.doc('pagamentos/' + d.id).set({ cad: null, cadAte: null }, { merge: true })));
+}
 
 function criarApi(handle, busca = fetch) {
   const post = async (rota, corpo) => {
@@ -61,31 +85,12 @@ async function repetido({ db, api, agora, id, tx, slug, s }) {
 }
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id);
-  const pessoa = b => {
-    const nome = txt(b.nome, 80), tel = dig(b.tel);
-    if (nome.split(' ').length < 2) throw erro('Escreva o nome completo.');
-    if (tel.length < 10 || tel.length > 13) throw erro('Escreva o WhatsApp com DDD.');
-    return { nome, tel };
-  };
-  /* Dados do cadastro de aluno. Nunca diz se o CPF ja existe: a pagina e publica. */
-  const cadastro = (b, hoje) => {
-    const cpf = dig(b.cpf), nasc = String(b.nascimento || ''), d = new Date(nasc + 'T12:00:00Z');
-    if (!cpfOk(cpf)) throw erro('CPF inválido. Confira os números.');
-    if (!/^\d{4}-\d\d-\d\d$/.test(nasc) || isNaN(d) || d.toISOString().slice(0, 10) !== nasc || nasc > hoje || +hoje.slice(0, 4) - +nasc.slice(0, 4) > 110) throw erro('Confira a data de nascimento.');
-    if (+hoje.slice(0, 4) - +nasc.slice(0, 4) - (hoje.slice(5) < nasc.slice(5) ? 1 : 0) < 18) throw erro('Para menores de 18 anos, o responsável precisa falar com a 3REX.');
-    return { cpf, nascimento: nasc, email: txt(b.email, 120), sexo: ['Feminino', 'Masculino'].includes(b.sexo) ? b.sexo : '', obj: txt(b.obj, 200) };
-  };
-  /* Quem comecou e nao pagou: os dados pessoais saem do pedido depois de alguns dias. */
-  async function limpa(hoje) {
-    const q = await db.collection('pagamentos').where('cadAte', '<', hoje).limit(20).get();
-    await Promise.all(q.docs.map(d => ped(d.id).set({ cad: null, cadAte: null }, { merge: true })));
-  }
-  async function novo(b) {
+  async function novo(b, raiz = RAIZ) {
     const p = pessoa(b); if (b.ok !== true) throw erro('Marque a autorização de contato para continuar.');
     const mod = b.mod === undefined ? 'hyrox' : b.mod; if (!Object.hasOwn(MODS, mod)) throw erro('Escolha a modalidade.');
     const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora()), cad = b.cpf === undefined && mod === 'hyrox' ? null : cadastro(b, t.dia);
-    await limpa(t.dia).catch(() => {});
-    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental ' + (mod === 'musc' ? 'musculacao' : 'HYROX') }], redirect_url: VOLTA, webhook_url: aviso,
+    await limpa(db, t.dia).catch(() => {});
+    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: VALOR * 100, description: 'Diaria 3REX - aula experimental ' + (mod === 'musc' ? 'musculacao' : 'HYROX') }], redirect_url: raiz + '/agendar/', webhook_url: aviso,
       customer: { name: p.nome, phone_number: '+' + (p.tel.length > 11 ? p.tel : '55' + p.tel) } });
     await ped(id).set({ st: 'aguardando', ...p, valor: VALOR, mod, dia: t.dia, hora: t.hora, ...(cad ? { cad, cadAte: soma(t.dia, GUARDA) } : {}) });
     return { id, url };
@@ -158,25 +163,30 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   }
   return { novo, conferir, estado, agendar };
 }
-/* pg: diaria; mn: mensalidades; mt: matriculas do WhatsApp; quem(cracha) -> { equipe: true } | { cpf } | null */
+/* pg: diaria; mn: mensalidades; mt: matriculas do WhatsApp e do site de vendas; quem(cracha) -> { equipe: true } | { cpf } | null */
 function porta(pg, mn = null, quem = async () => null, log = console.log, mt = null) {
   return async (req, resp) => {
     resp.set('Access-Control-Allow-Origin', SITE); resp.set('Vary', 'Origin'); resp.set('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') { resp.set('Access-Control-Allow-Methods', 'GET, POST'); resp.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); resp.set('Access-Control-Max-Age', '3600'); return resp.status(204).end(); }
+    if (req.method === 'GET' && req.query.a === 'planos') { // vitrine do site de vendas
+      if (!mt) return resp.status(503).end();
+      try { return resp.status(200).json(await mt.vitrine()); } catch (e) { log('pagamento erro: planos', e.message); return resp.status(500).end(); }
+    }
     if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
-    const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a;
+    const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a, raiz = raizDe(req.get?.('origin'));
     const doMes = [mn, mt].find(x => x?.idOk(b.order_nsu || b.id)) || pg;
     try {
       let z = null;
-      if (a === 'novo') z = await pg.novo(b);
+      if (a === 'novo') z = await pg.novo(b, raiz);
       else if (a === 'conferir' || a === 'aviso') z = await doMes.conferir(b);
       else if (a === 'estado') z = await doMes.estado(b.id);
       else if (a === 'agendar') z = await pg.agendar(b);
+      else if (a === 'matricular' && mt) z = await mt.pedir(b, raiz);
       else if (a === 'cobrar' && mn) {
         const u = await quem(String(req.get('authorization') || '').replace(/^Bearer /, '')).catch(() => null);
         if (!u) throw erro('Entre de novo no sistema para continuar.', 401);
-        z = await mn.cobrar(b, u);
+        z = await mn.cobrar(b, u, raiz);
       }
       if (!z) return resp.status(404).end();
       log('pagamento:', a, z.st || 'ok');
@@ -189,4 +199,4 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
     }
   };
 }
-module.exports = { criar, criarApi, porta, VALOR, SITE, erro, codOk, txId, metodo, repetido, soma };
+module.exports = { criar, criarApi, porta, VALOR, SITE, RAIZ, raizDe, erro, codOk, txId, metodo, repetido, soma, pessoa, cadastro, limpa, GUARDA };

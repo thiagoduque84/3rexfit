@@ -111,3 +111,10 @@ test('feriado fecha o dia e horario especial troca as aulas', async () => {
   await assert.rejects(pg.agendar({ ...P, id, data: '2026-12-25', aula: 'h1' }), /disponível/); assert.equal(db.D['agenda/2026-12-25'], undefined);
   assert.deepEqual(await pg.agendar({ ...P, id, data: '2026-12-24', aula: 'e20261224-hyrox-0730' }), { ok: true, data: '2026-12-24', hora: '07:30' });
 });
+test('depois de pagar, volta para o endereço de onde a pessoa veio, e só para endereço da 3REX', async () => {
+  for (const [origin, volta] of [['https://3rexfit.web.app', 'https://3rexfit.web.app/agendar/'], ['https://thiagoduque84.github.io', 'https://thiagoduque84.github.io/3rexfit/agendar/'], ['https://golpe.com', 'https://thiagoduque84.github.io/3rexfit/agendar/'], [undefined, 'https://thiagoduque84.github.io/3rexfit/agendar/']]) {
+    const { ped, pg } = monta(), resp = { set() {}, status() { return this; }, json() {}, end() {} };
+    await porta(pg, null, undefined, () => {})({ method: 'POST', query: { a: 'novo' }, body: P, get: h => (h === 'origin' ? origin : undefined) }, resp);
+    assert.equal(ped[0].redirect_url, volta);
+  }
+});

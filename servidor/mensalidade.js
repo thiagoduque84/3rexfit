@@ -2,7 +2,7 @@
 /* Mensalidade paga por link da InfinitePay (Pix ou cartao) com baixa automatica: renova o contrato igual a recepcao. */
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
-const { SITE, erro, codOk, txId, metodo, repetido, soma } = require('./pagamento');
+const { RAIZ, erro, codOk, txId, metodo, repetido, soma } = require('./pagamento');
 const idOk = s => typeof s === 'string' && /^mn[a-f0-9]{32}$/.test(s);
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
 const br = d => String(d).split('-').reverse().join('/');
@@ -18,7 +18,7 @@ const LIM = 16, inativo = (k, hoje) => hoje > soma(k.fim, LIM);
 function vigencia(k, per, hoje) { const ini = inativo(k, hoje) ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id), hojeBR = () => agoraBR(agora());
-  async function cobrar(b, quem) {
+  async function cobrar(b, quem, raiz = RAIZ) {
     const kid = b.kid; if (!refOk(kid)) throw erro('Plano inválido.');
     let cid = b.cid, c;
     if (quem.equipe) { if (!refOk(cid)) throw erro('Aluno inválido.'); c = (await db.doc('clientes/' + cid).get()).data(); }
@@ -36,7 +36,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (a && a.valor === valor && a.fim === v.fim && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, ...v };
     const id = 'mn' + crypto.randomBytes(16).toString('hex'), tel = String(c.telefone || '').replace(/\D/g, '');
     const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: Math.round(valor * 100), description: ('Mensalidade 3REX - ' + (k.plano || 'plano')).slice(0, 80) }], webhook_url: aviso,
-      ...(quem.equipe ? {} : { redirect_url: SITE + '/3rexfit/aluno/' }), customer: { name: String(c.nome || 'Aluno 3REX').slice(0, 80), ...(tel.length === 10 || tel.length === 11 ? { phone_number: '+55' + tel } : {}) } });
+      ...(quem.equipe ? {} : { redirect_url: raiz + '/aluno/' }), customer: { name: String(c.nome || 'Aluno 3REX').slice(0, 80), ...(tel.length === 10 || tel.length === 11 ? { phone_number: '+55' + tel } : {}) } });
     await ped(id).set({ st: 'aguardando', tipo: 'mensalidade', cid, kid, planoId: k.planoId || '', nome: c.nome || '', valor, per, via, dia: t.dia, hora: t.hora });
     await pend.set({ id, url, valor, fim: v.fim });
     return { id, url, valor, ...v };
