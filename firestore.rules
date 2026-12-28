@@ -26,10 +26,10 @@ service cloud.firestore {
     function reservaMinha(x) { return x.keys().hasOnly(['aula','cid','nome','via']) && x.via == 'app' && x.aula is string && meuReg(x); }
     function checkinMeu(x) { return x.keys().hasOnly(['cid','nome','hora','origem','via','mod','res']) && x.via == 'app' && meuReg(x); }
     function negadoMeu(x) { return x.keys().hasOnly(['cid','nome','hora','msg','res']) && meuReg(x); }
-    // presenca na propria aula; cancelar so antes da presenca, e reserva da TotalPass so pelo app deles
+    // presenca na propria aula; cancelar so antes da presenca, e reserva da TotalPass ou do Wellhub so pelo app deles
     function presencaMinha(a, n) { return n.diff(a).affectedKeys().hasOnly(['pres']) && a.get('pres', '') == '' && n.pres is string && meuCli(a.cid); }
     // aula com diaria paga so a equipe remarca
-    function possoCancelar(a) { return a.get('pres', '') == '' && !('tp' in a) && !('pago' in a) && meuCli(a.cid); }
+    function possoCancelar(a) { return a.get('pres', '') == '' && !('tp' in a) && !('wh' in a) && !('pago' in a) && meuCli(a.cid); }
     // experimental da pagina publica: nunca em nome de um aluno cadastrado
     // HYROX e musculacao com serie da 3REX so entram pelo servidor de pagamento (servidor/pagamento.js), depois de pago
     function expGratis(m, x) { return m != 'hyrox' && (m != 'musc' || x.get('serie', '') == 'propria'); }

@@ -11,37 +11,7 @@ const EU = 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/totalpas
 /* Reservas so ligam depois do reservas.sh, que guarda as duas chaves no servidor. */
 const res = TP_PARCEIRO && TP_UNIDADE ? reservas.criar({ conta: require('crypto').createHash('sha256').update(TP_UNIDADE).digest('hex').slice(0, 12), teste: TP_UNIDADE.startsWith('tp_sbx_'), db, APAGA: FieldValue.delete(), segredo: WEBHOOK_KEY, log: m => console.log('totalpass reservas:', m), api: reservas.criarApi({ parceiro: TP_PARCEIRO, unidade: TP_UNIDADE }) }) : null;
 
-const banco = {
-  jaTratado: async id => (await db.doc('integracoesLog/' + id).get()).exists,
-  acharCliente: async cpf => {
-    const q = await db.collection('clientes').where('cpf', '==', cpf).limit(1).get();
-    return q.empty ? null : { id: q.docs[0].id, nome: q.docs[0].data().nome };
-  },
-  falhou: async r => { await db.doc('negados/' + r.dia).set({ lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, msg: r.msg } } }, { merge: true }); },
-  gravar: r => db.runTransaction(async t => {
-    const log = db.doc('integracoesLog/' + r.id), ck = db.doc('checkins/' + r.dia), ag = db.doc('agenda/' + r.dia), ng = db.doc('negados/' + r.dia);
-    const [l, c, g, n] = await Promise.all([t.get(log), t.get(ck), t.get(ag), t.get(ng)]);
-    if (l.exists && (l.data().ok || !r.ok)) return; // um 'validado' corrige um 'recusado' de aviso repetido, nunca o contrario
-    // no Firestore, todas as leituras vem antes da primeira gravacao
-    const meus = r.ok && r.cid ? Object.entries(g.data()?.lista || {}).filter(([, x]) => x.cid === r.cid && !x.pres) : [];
-    const l2 = await Promise.all(meus.map(async ([aid, x]) => [aid, x.aula ? (await t.get(db.doc('aulas/' + x.aula))).data() : null]));
-    t.set(log, { origem: 'TotalPass', dia: r.dia, hora: r.hora, ok: r.ok, status: r.status, cid: r.cid, plano: r.plano });
-    if (!r.ok) { t.set(ng, { lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, msg: r.msg } } }, { merge: true }); return; }
-    if (n.data()?.lista?.[r.id]) t.set(ng, { lista: { [r.id]: FieldValue.delete() } }, { merge: true });
-    // aula agendada hoje: marca a presenca
-    let mod = '';
-    if (meus.length) {
-      // mais de uma aula no dia: vale a de horario mais perto do check-in
-      const min = h => { const [a, b] = String(h || '0:0').split(':'); return +a * 60 + +b; };
-      l2.sort((a, b) => Math.abs(min(a[1]?.hora) - min(r.hora)) - Math.abs(min(b[1]?.hora) - min(r.hora)));
-      const [aid, aula] = l2[0];
-      mod = aula?.mod || '';
-      t.set(ag, { lista: { [aid]: { pres: r.hora, presVia: 'totalpass' } } }, { merge: true });
-    }
-    const ja = r.cid && Object.values(c.data()?.lista || {}).some(x => x.cid === r.cid);
-    if (!ja) t.set(ck, { lista: { [r.id]: { cid: r.cid, nome: r.nome, hora: r.hora, origem: 'TotalPass', via: 'totalpass', ...(mod ? { mod } : {}) } } }, { merge: true });
-  })
-};
+const banco = require('./registro').criar({ db, APAGA: FieldValue.delete(), origem: 'TotalPass', via: 'totalpass' });
 const validar = criarValidador();
 functions.http('totalpass', async (req, resp) => {
   if (req.method === 'GET') return resp.status(200).send('3REX FIT: servidor no ar');
@@ -101,3 +71,9 @@ const { AVISOS_PUBLICA, AVISOS_PRIVADA, AVISOS_CHAVE } = process.env;
 functions.http('avisos', avisos.porta(AVISOS_PUBLICA && AVISOS_PRIVADA ? avisos.criar({ db, envia: avisos.criarEnvio({ publica: AVISOS_PUBLICA, privada: AVISOS_PRIVADA }) }) : null, quemE, { publica: AVISOS_PUBLICA, interna: AVISOS_CHAVE }));
 /* Endereco de divulgacao (3rexfit.web.app): funcao separada, instalada pelo site.sh */
 functions.http('site', require('./site').porta());
+/* Wellhub: funcao separada, instalada pelo wellhub.sh */
+const wellhub = require('./wellhub');
+const { WH_TOKEN, WH_SEGREDO, WH_UNIDADE, WH_PRODUTO, WH_AULAS, WH_TESTE, WH_SETUP, WH_CHAVE } = process.env;
+const depWh = WH_TOKEN && WH_SEGREDO && WH_UNIDADE && WH_CHAVE ? { db, APAGA: FieldValue.delete(), segredo: WH_SEGREDO, gym: WH_UNIDADE, produto: +WH_PRODUTO || 0, comAulas: WH_AULAS === '1', teste: WH_TESTE === '1', log: x => console.log('wellhub:', x),
+  registro: require('./registro').criar({ db, APAGA: FieldValue.delete(), origem: 'Wellhub', via: 'wellhub' }), api: wellhub.criarApi({ token: WH_TOKEN, gym: WH_UNIDADE, teste: WH_TESTE === '1', setup: WH_SETUP || '' }) } : null;
+functions.http('wellhub', wellhub.porta(depWh ? wellhub.criar(depWh) : null, { segredo: WH_SEGREDO, chave: WH_CHAVE, chaveOk, eu: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/wellhub' }));
