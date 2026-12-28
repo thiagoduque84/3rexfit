@@ -119,6 +119,7 @@ aside{position:sticky;top:56px;width:220px;flex:none;height:calc(100vh - 56px);o
  <hr>
  <small class="navl">Telas com link próprio</small>
  <a href="#agendar"><span class="mi">event_available</span><span>Agendamento online</span></a>
+ <a href="planos/" target="_blank" rel="noopener"><span class="mi">storefront</span><span>Site de vendas</span></a>
  <a href="#checkin"><span class="mi">qr_code_2</span><span>Check-in (TV)</span></a>
  <a href="#app"><span class="mi">smartphone</span><span>App do aluno</span></a>
  <a href="#pro"><span class="mi">sports</span><span>3REX FIT PRO</span></a>
@@ -3074,7 +3075,7 @@ function atForm(){const el=$('atf');if(!el||!AT.cfg||el.dataset.v==='1'||!Object
   <label>Outras informações da academia<textarea id="at_i" maxlength="8000" placeholder="Feriados&#10;Formas de pagamento&#10;Se aceita Wellhub e TotalPass&#10;Estacionamento e vestiário&#10;O que levar no primeiro dia&#10;Idade mínima&#10;Perguntas que os clientes sempre fazem">${esc(c.info||'')}</textarea></label></section>
   <div><section class="box"><h2>Localização</h2><label>Endereço<input id="at_e" maxlength="500" placeholder="Rua, número, bairro, ponto de referência" value="${esc(c.endereco||'')}"></label><label>Link do Google Maps<input id="at_m" maxlength="300" inputmode="url" placeholder="https://maps.app.goo.gl/…" value="${esc(c.mapa||'')}"></label>
   <label>Ponto no mapa<input id="at_p" maxlength="60" placeholder="Latitude, longitude" value="${esc(c.ponto??ATPONTO)}"></label><p class="mut" style="margin:0">É o lugar que chega como localização no WhatsApp. Se ficar vazio, vai só o link.</p></section>
-  <section class="box"><h2>Planos que a Duda pode informar</h2><span class="mut">O preço vem de Planos e modalidades. Desmarque planos antigos ou especiais.</span><div class="at-pl">${sorted(S.pla).map(([id,p])=>`<label><input type="checkbox" name="atp" value="${esc(id)}"${(c.planos?c.planos[id]:true)?' checked':''}>${esc(p.nome)} · ${brl(p.valor)}</label>`).join('')||'<span class="mut">Nenhum plano cadastrado.</span>'}</div></section></div></div>
+  <section class="box"><h2>Planos que a Duda pode informar</h2><span class="mut">Os mesmos planos aparecem no site de vendas. O preço vem de Planos e modalidades. Desmarque planos antigos ou especiais.</span><div class="at-pl">${sorted(S.pla).map(([id,p])=>`<label><input type="checkbox" name="atp" value="${esc(id)}"${(c.planos?c.planos[id]:true)?' checked':''}>${esc(p.nome)} · ${brl(p.valor)}</label>`).join('')||'<span class="mut">Nenhum plano cadastrado.</span>'}</div></section></div></div>
   <div class="at-sv"><button class="p bsv" id="at_s">Salvar informações</button></div>`;
   el.oninput=()=>{AT.sujo=true};
   $('at_s').onclick=async e=>{const b=e.target,lg=!!AT.cfg.ligado,info=val('at_i'),endereco=val('at_e'),funciona=val('at_h');if(val('at_p')&&!/^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(val('at_p')))return toast('O ponto no mapa são dois números com ponto, separados por vírgula.');if(lg&&!(info&&endereco&&funciona))return toast('Com a Duda ligada, o endereço, o horário e as informações não podem ficar vazios.');b.disabled=true;
@@ -3267,17 +3268,17 @@ function iniAgora(l,ag){const h=now(),mn=s=>{const[x,y]=s.split(':');return +x*6
   return [...esc1(l.filter(([,a])=>!(+a.vagas>0))),...esc1(l.filter(([,a])=>+a.vagas>0))].map(([id,a,on])=>{const v=+a.vagas,g=Object.values(ag||{}).filter(x=>x.aula===id),ch=g.filter(x=>x.pres).length,ck=Object.values(S.chk).filter(x=>x.mod===a.mod&&x.hora>=a.hora).length;
     return `<button class="in-k ag${on?' on':''}" data-a="${esc(id)}"><span class="in-tg">${on?'<i></i>Agora':fa(a)}</span><span class="mi">${v?'timer':'fitness_center'}</span><b>${esc(mNome(a.mod))}</b><span>${on?a.fim?'até '+esc(a.fim):'desde '+esc(a.hora):'às '+esc(a.hora)}</span><small>${v?on?ch+' de '+g.length+(ch===1?' chegou':' chegaram'):g.length+' de '+v+' agendados':on?ck+' check-in'+(ck===1?'':'s'):'livre'}</small></button>`}).join('')}
 /* quadros da página inicial: matrículas e aulas experimentais, com a origem de cada uma */
-const IOR={wa:['WhatsApp','wa'],sis:['Sistema',''],site:['Site','st'],link:['Link de pagamento','']},idHex=(p,n)=>new RegExp('^'+p+'[a-f0-9]{'+n+'}$'),ID_MT=idHex('mt',32),ID_MN=idHex('mn',32),ID_HX=idHex('hx',32),ID_WA=idHex('wa',20),ID_WZ=idHex('wz',14);
+const IOR={wa:['WhatsApp','wa'],sis:['Sistema',''],site:['Site','st'],link:['Link de pagamento','']},idHex=(p,n)=>new RegExp('^'+p+'[a-f0-9]{'+n+'}$'),ID_MT=idHex('mt',32),ID_ST=idHex('st',32),ID_MN=idHex('mn',32),ID_HX=idHex('hx',32),ID_WA=idHex('wa',20),ID_WZ=idHex('wz',14);
 const iniOr=o=>`<span class="in-or ${IOR[o][1]}">${o==='wa'?WA:''}${IOR[o][0]}</span>`;
 function iniVendas(){const m=addD(today(),-6).slice(0,7);return {...(m!==today().slice(0,7)&&INI.ms?.[m]||{}),...S.vAt}}
 /* matrícula = plano vendido para quem não tinha plano. Renovação, troca de plano e diária ficam de fora. feitas: uma linha por pessoa no dia; falta: cadastros novos ainda sem plano */
 function iniMat(){const t=today(),de=addD(t,-6),g={};
-  Object.entries(iniVendas()).forEach(([id,v])=>{const mt=ID_MT.test(id);if(!v||v.renovacao||v.cancelado||!(v.tipo==='plano'||mt)||!(v.pagoEm>=de&&v.pagoEm<=t))return;
+  Object.entries(iniVendas()).forEach(([id,v])=>{const st=ID_ST.test(id),mt=st||ID_MT.test(id);if(!v||v.renovacao||v.cancelado||!(v.tipo==='plano'||mt)||!(v.pagoEm>=de&&v.pagoEm<=t))return;
     const ks=(S.cli[v.cid]?._ks||[]).filter(k=>k.venda!==id&&!k.diaria&&k.anterior?.venda!==id);
     if(ID_HX.test(id)||S.pla[v.planoId]?.periodo==='Diária')return;
     if(!mt&&ks.some(k=>!cancOk(k)&&k.inicio<v.pagoEm&&addD(k.fim,CAR+BLQ)>=v.pagoEm))return;
     const q=(v.cid||v.nome)+v.pagoEm,x=g[q]=g[q]||{cid:v.cid,nome:v.nome,d:v.pagoEm,h:'',pl:[],or:'sis'};
-    x.pl.push(v.desc);if((v.hora||'')>x.h)x.h=v.hora;if(mt)x.or='wa';else if(ID_MN.test(id)&&x.or==='sis')x.or='link';if(v.tipo!=='plano')x.conf=true;if(ks.some(k=>k.fim<v.pagoEm))x.volta=true});
+    x.pl.push(v.desc);if((v.hora||'')>x.h)x.h=v.hora;if(mt)x.or=st&&v.via!=='whatsapp'?'site':'wa';else if(ID_MN.test(id)&&x.or==='sis')x.or='link';if(v.tipo!=='plano')x.conf=true;if(ks.some(k=>k.fim<v.pagoEm))x.volta=true});
   return {feitas:Object.values(g).sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h)),
     falta:Object.entries(S.cli).filter(([,c])=>c.criado>=de&&c.criado<=t&&!c._ks.length&&!parc(c)&&!c.imp).map(([cid,c])=>({cid,nome:c.nome,d:c.criado,tel:c.telefone,or:ID_WA.test(cid)?'wa':'sis'})).sort((a,b)=>b.d.localeCompare(a.d))}}
 /* em = quando foi marcada. Nas marcadas antes de existir esse campo, vale o dia do pagamento ou o da entrada do interessado */
