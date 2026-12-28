@@ -5,7 +5,8 @@ const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
 const VALOR = 20, SITE = 'https://thiagoduque84.github.io', RAIZ = SITE + '/3rexfit';
 /* Depois de pagar, a pessoa volta para o mesmo endereco em que estava. So valem os enderecos da 3REX. */
-const RAIZES = { [SITE]: RAIZ, 'https://3rex.netlify.app': 'https://3rex.netlify.app' };
+// os tres nomes que o site.sh tenta reservar, nesta ordem
+const RAIZES = { [SITE]: RAIZ, ...Object.fromEntries(['3rexfit', '3rex-fit', '3rextraining'].map(n => ['https://' + n + '.web.app', 'https://' + n + '.web.app'])) };
 const raizDe = origem => (Object.hasOwn(RAIZES, origem || '') ? RAIZES[origem] : RAIZ);
 const BASE = 'https://api.checkout.infinitepay.io';
 const dig = s => String(s ?? '').replace(/\D/g, '');

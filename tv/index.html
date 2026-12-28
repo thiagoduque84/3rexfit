@@ -621,8 +621,8 @@ tr.ck td:first-child{border-radius:10px 0 0 10px}tr.ck td:last-child{border-radi
 /* 3REX FIT hospedado: liga o sistema ao Firebase (banco, login) no lugar do ambiente do Claude */
 (function(){
 const CFG={apiKey:"AIzaSyDGHSS8ZGUGrEY-9-XUE5QUB1eZc6WoHPc",authDomain:"rex-fit-10f0d.firebaseapp.com",projectId:"rex-fit-10f0d",storageBucket:"rex-fit-10f0d.firebasestorage.app",messagingSenderId:"587908407696",appId:"1:587908407696:web:8a05f56b4f2b395ff89315"};
-/* em 3rex.netlify.app (endereço de divulgação) o servidor é chamado por /srv, porque ele só aceita chamadas vindas do github.io */
-window.SRV=location.hostname.endsWith('.netlify.app')?'/srv':'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net';
+/* em 3rexfit.web.app (endereço de divulgação) o servidor é chamado por /srv, porque ele só aceita chamadas vindas do github.io */
+window.SRV=location.hostname.endsWith('.web.app')?'/srv':'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net';
 const MODE=window.REX_MODE||'sistema',ALUNO_DOM='@aluno.3rexfit.app';
 const APP=firebase.initializeApp(CFG,MODE==='aluno'?'aluno':MODE==='agendar'?'publico':'equipe');const fs=APP.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});const auth=APP.auth();
 const FV=firebase.firestore.FieldValue;
