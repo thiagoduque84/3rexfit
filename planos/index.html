@@ -45,7 +45,7 @@ section{padding:76px 0}section>.c>h2+p{margin-top:12px;max-width:40em}
 .op{border:0;padding:0;display:grid;gap:10px}.op legend{padding:0 0 10px;font-size:15px;color:var(--suave)}.op div{display:flex;flex-wrap:wrap;gap:8px}
 .op label{position:relative;cursor:pointer}.op input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
 .op span{display:flex;align-items:center;min-height:44px;padding:8px 15px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--linha);font-size:15px;font-weight:700;line-height:1.2}.op input:checked+span{background:#fff;color:#10131c;box-shadow:none}.op input:focus-visible+span{outline:3px solid var(--ciano);outline-offset:3px}
-.inc{list-style:none;padding:0;display:grid;gap:12px;margin-bottom:auto}.inc li{display:flex;gap:12px;align-items:flex-start;line-height:1.35}.inc svg{color:var(--ciano);margin-top:2px}.inc li:nth-child(even):not(.n) svg,.todo li:nth-child(even) svg{color:var(--rosa2)}.inc small{display:block;font-size:14.5px;color:var(--suave)}
+.inc .tot{font-weight:700}.inc{list-style:none;padding:0;display:grid;gap:12px;margin-bottom:auto}.inc li{display:flex;gap:12px;align-items:flex-start;line-height:1.35}.inc svg{color:var(--ciano);margin-top:2px}.inc li:nth-child(even):not(.n) svg,.todo li:nth-child(even) svg{color:var(--rosa2)}.inc small{display:block;font-size:14.5px;color:var(--suave)}
 .inc .n{color:#a9b1c1}.inc .n svg{color:#8e97a9}
 .todo{margin-top:22px;border-radius:30px;border:2px solid var(--linha);padding:26px 24px}.todo ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px 26px;margin-top:16px}.todo li{display:flex;gap:12px;line-height:1.4;font-size:16px}.todo svg{color:var(--ciano);margin-top:2px}
 .todo b.t,.pil b.t{font-weight:800;font-size:20px}
@@ -136,7 +136,9 @@ function monta(){
   if(G.length>1){const n=x=>pmes(x)/Math.max(.5,...x.ops.map(p=>p.mods.reduce((s,m)=>s+(livre(p,m)?1:.5),0)));G.reduce((a,b)=>n(b)<n(a)?b:a).top=true}}
 const todasM=()=>[...new Set(V.planos.filter(p=>p.compra).flatMap(p=>p.mods))].sort((a,b)=>ordem(mn(a),mn(b)));
 const temPil=()=>V.planos.some(p=>p.pilates);
-function incl(p){return todasM().map(m=>{const s=p.mods.includes(m);return `<li class="${s?'':'n'}">${s?I.ok:I.no}<span>${esc(mn(m))}<small>${s?cap(vezes(p,m)):'Não incluso'}</small></span></li>`}).join('')+(temPil()?`<li class="n">${I.no}<span>Pilates<small>Não incluso, tem plano próprio</small></span></li>`:'')}
+/* plano com mais de uma modalidade contada: diz o total e de onde ele vem */
+const total=p=>p.mods.length>1&&p.mods.every(m=>p.lim[m])?`<li class="tot"><span>${p.mods.reduce((s,m)=>s+p.lim[m],0)} aulas por semana<small>${esc(junta(p.mods.map(m=>p.lim[m]+' de '+mn(m))))}</small></span></li>`:'';
+function incl(p){return total(p)+todasM().map(m=>{const s=p.mods.includes(m);return `<li class="${s?'':'n'}">${s?I.ok:I.no}<span>${esc(mn(m))}<small>${s?cap(vezes(p,m)):'Não incluso'}</small></span></li>`}).join('')+(temPil()?`<li class="n">${I.no}<span>Pilates<small>Não incluso, tem plano próprio</small></span></li>`:'')}
 const preco=(v,per)=>`<p class="prc"><b><small>R$</small> ${esc(brl(v).slice(3))}</b>${esc(PER[per]||per.toLowerCase())}</p>`;
 function cartao(g,i){const ant=G.filter(x=>x.per===g.per&&x.valor<g.valor).at(-1),p=P[SEL[i]];
   return `<article class="pl${g.top?' top':''}">${g.top?'<span class="selo">Melhor custo-benefício</span>':''}<h3>${esc(g.nome)}</h3>${preco(g.valor,g.per)}
