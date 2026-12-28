@@ -2250,12 +2250,18 @@ async function fEntrou(cid,T){const c=S.cli[cid],nm=pn(c.nome),t=Date.now();if(T
 /* ficha do aluno */
 /* no app: AP.ros fica undefined enquanto carrega ou se o banco ainda não libera; aí o quadro não aparece */
 const apMenor=c=>{const i=idade(c.nascimento);return i===null||i<18};
-function apRosto(c,ini){const R=AP.ros;if(!fPode()||R===undefined||parc(c))return '';const ok=R?.aut&&fCods(R).length;
+/* no app do aluno a resposta do rosto é o primeiro pedido ao banco (ROSA) e o botão do Início não espera por ela: usa o que este aparelho já sabia */
+let ROSA=null;
+const rosLoc=v=>{try{const k='3rexRos:'+HOST.cid;if(v===undefined)return localStorage.getItem(k)==='1';v?localStorage.setItem(k,'1'):localStorage.removeItem(k)}catch(e){return false}};
+function rosSub(cid){ROSA={cid};db.doc('rostos/'+cid).onSnapshot(s=>{if(!s.exists&&s.metadata?.fromCache)return;const v=ROSA.v=s.exists?s.data():null;rosLoc(!!(v?.aut&&fCods(v).length));
+  if(AP&&AP.cid===cid){AP.ros=v;fill();if(ROSA.abre){ROSA.abre=false;if(!M&&AP.tab==='inicio')apRosAbre()}}},()=>{ROSA.erro=true;fill()})}
+const apRosAbre=()=>{if(AP.ros===undefined&&ROSA){ROSA.abre=true;toast('Abrindo…');return}openModal({kind:'rosto',cid:AP.cid,ap:true})};
+function apRosto(c,ini){const R=AP.ros,esp=R===undefined;if(!fPode()||parc(c)||(esp&&!(ini&&ROSA&&!ROSA.erro)))return '';const ok=esp?rosLoc():R?.aut&&fCods(R).length;
   /* quem cadastrou o rosto antes de a foto de perfil vir junto */
   if(ini&&ok&&c.foto===undefined)return `<button class="ap-cki ros" data-ftp><span class="mi">add_a_photo</span><div><b>Coloque sua foto</b><small>Falta só a foto de perfil</small></div></button>`;
   if(ini)return !ok&&(cStat(c)!=='ativo'||apMenor(c))?'':`<button class="ap-cki ros${ok?' ok':''}" data-ros><span class="mi">${ok?'check_circle':'face'}</span><div><b>${ok?'Facial cadastrada':'Cadastre seu rosto'}</b><small>${ok?'É só olhar para a câmera':'Check-in só olhando para a câmera'}</small></div></button>`;
   return `<h3 class="ap-h">Check-in pelo rosto</h3><button class="ap-card ap-tap" data-ros><div><b>${ok?'Rosto cadastrado':'Cadastrar meu rosto'}</b><small>${ok?'Desde '+fd(R.em)+' · toque para ver ou apagar':'Faça check-in só olhando para a câmera'}</small></div><span class="mi"${ok?' style="color:#1fa34a"':''}>${ok?'check_circle':'chevron_right'}</span></button>`}
-const apRosBt=()=>{$('apc').querySelectorAll('[data-ros]').forEach(b=>b.onclick=()=>openModal({kind:'rosto',cid:AP.cid,ap:true}));$('apc').querySelectorAll('[data-ftp]').forEach(b=>b.onclick=()=>openModal({kind:'fsrc',cid:AP.cid}))};
+const apRosBt=()=>{$('apc').querySelectorAll('[data-ros]').forEach(b=>b.onclick=apRosAbre);$('apc').querySelectorAll('[data-ftp]').forEach(b=>b.onclick=()=>openModal({kind:'fsrc',cid:AP.cid}))};
 function rostoBox(c){const R=CP.ros,ok=R?.aut&&fCods(R).length,nao=R&&!R.aut,pa=parc(c);
   if(pa)return `<div class="paybox"><span class="mi" style="color:var(--blue)">smartphone</span><div><b>Check-in pelo app ${pa}</b><br><span class="mut">Agenda e faz check-in no app ${pa}. Não precisa cadastrar o rosto.${ok?' Este aluno ainda tem um rosto salvo, que pode ser apagado.':''}</span></div>${ok?'<button class="ib" id="crs">Ver rosto salvo</button>':''}</div>`;
   return `<div class="paybox${R===undefined||ok||nao?'':' rfal'}"><span class="mi" style="color:${ok?'#1fa34a':'var(--blue)'}">face</span><div><b>Check-in pelo rosto</b> <span class="tag ${ok?'ok':nao?'at':''}">${ok?'Cadastrado':nao?'Não autorizou':'Não cadastrado'}</span><br><span class="mut">${ok?(R.via==='app'?'Feito pelo aluno no app em ':'Autorizado em ')+fd(R.em)+(R.resp?' por '+esc(R.resp)+' (responsável)':''):nao?'Faz check-in pelo QR Code':'O aluno chega, olha para a câmera e o check-in é feito'}</span></div><button class="${ok||nao?'ib':'p'}" id="crs">${ok?'Abrir':'Cadastrar rosto'}</button></div>`}
@@ -3811,7 +3817,7 @@ function openAP(cid){const keep=AP&&!AP.off?{tab:AP.tab,logged:AP.logged}:{};if(
   AP={cid,logged:keep.logged??true,tab:keep.tab||'inicio',day:today(),tid:null,ses:null,open:null,wk:{},tre:{},ava:{},ag:{},u:[]};
   AP.u.push(db.collection('clientes/'+cid+'/treinos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.treAll=o;AP.tre=tVis(o);fill()},errSnap));
   AP.u.push(db.collection('clientes/'+cid+'/avaliacoes').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.ava=o;fill()},errSnap));
-  if(fPode())AP.u.push(db.doc('rostos/'+cid).onSnapshot(s=>{if(AP&&AP.cid===cid){AP.ros=s.exists?s.data():null;fill()}},()=>{}));
+  if(ROSA?.cid===cid)AP.ros=ROSA.v;else if(fPode())AP.u.push(db.doc('rostos/'+cid).onSnapshot(s=>{if(AP&&AP.cid===cid){AP.ros=s.exists?s.data():null;fill()}},()=>{}));
   for(let i=0;i<7;i++){const d=addD(today(),i);AP.u.push(subMap('agenda/'+d,l=>{AP.ag[d]=l;if(window.HOST?.mode==='aluno')S.wk[d]=l;fill()}))}
   fill()}
 const ACAD_WA='27999680024';
@@ -4439,6 +4445,7 @@ pgLiga();
 function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k));subDias();location.hash='#agendar';go()}
 function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abriu tocando em um aviso */
   navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(M?.kind==='avis'&&!['negado','instalar'].includes(HOST.av.st)){closeModal();if(HOST.av.st==='ligado')toast('Pronto! As notificações estão ligadas.')}if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();document.addEventListener('visibilitychange',()=>{if(!document.hidden)HOST.av.volta()});
+  rosSub(cid);
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data(),cid)};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true;if(ir){ir=false;AP.tab='msgs'}}okSnap(s);fill();renderAP()},errSnap);
   [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));subDias();
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg},errSnap);
