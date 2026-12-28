@@ -27,7 +27,7 @@ function experimental(ks, { mods, diaria, link }) {
   const l = (ks.length ? ks : chaves(mods)).map(k => [k, regra(k)]).sort((a, b) => ['gratis', 'paga', 'serie', 'equipe'].indexOf(a[1]) - ['gratis', 'paga', 'serie', 'equipe'].indexOf(b[1])), v = brl(diaria);
   const fr = l.map(([k, r]) => { const n = nomeDe(k, mods); return r === 'gratis' ? `A aula experimental de ${n} é gratuita.` : r === 'paga' ? `A de ${n} é paga: ${v}, o valor de uma diária.` : r === 'serie' ? `A de ${n} é gratuita para quem já traz o próprio treino. Se a 3REX montar a série, custa ${v}, o valor de uma diária.` : `A de ${n} é combinada com a equipe.`; });
   if (fr.length) fr[0] = fr[0].replace(/^A de /, 'A aula experimental de ');
-  return fr.join('\n') + (l.some(([, r]) => r === 'paga' || r === 'serie') ? `\n${l.length > 1 ? 'Quando é paga, você' : 'Você'} paga e marca por aqui: ${link}` : '');
+  return fr.join('\n') + (l.some(([, r]) => r !== 'equipe') ? `\n${!l.some(([, r]) => r === 'paga' || r === 'serie') ? 'Para marcar' : l.length > 1 || l[0][1] === 'serie' ? 'Para marcar (e pagar, quando é paga)' : 'Para pagar e marcar'}, é só escolher o dia e o horário por aqui: ${link}` : '');
 }
 
 const TESTE = /\b(?:experimenta\w*|aula teste|aula de teste|aula gratis|aula gratuita|dia de teste)\b/;
@@ -96,6 +96,51 @@ function perguntaExperimental(t, antes, { mods, diaria, link }) {
   if (!/\?/.test(t) && !/\b(?:quero|queria|gostaria|posso|pode|tem|como|quanto|qual|e paga|e gratis|e gratuita|interesse)\b/.test(n)) return '';
   let q = citadas(t, mods); if (!q.length) { const c = citadas(antes, mods); if (/\b(?:dess[ae]s?|ness[ae]s?|dest[ae]s?|del[ae]s?|duas|dois|ambas)\b/.test(n) || c.length <= 2) q = c; }
   const sim = /\b(?:posso|pode|podem|tem|temos|consigo|da pra|da para|fazem|oferecem)\b/.test(n) && !/\b(?:quanto|gratis|gratuita|paga|valor|custa)\b/.test(n) ? 'Pode sim! ' : '';
-  const k = q.length ? q : chaves(mods); return sim + experimental(q, { mods, diaria, link }) + (k.length > 1 ? '\n\nQual você quer fazer?' : regra(k[0]) === 'gratis' ? '\n\nMe diz qual dia fica bom pra você, que eu vejo os horários.' : '');
+  return sim + experimental(q, { mods, diaria, link });
 }
-module.exports = { chave, chaves, citadas, nomeDe, grade, planosDe, linhaPlano, experimental, confere, perguntaExperimental, regra };
+/* A pessoa falou de alguem: nada pode ser feito com os dados de quem escreve. */
+const GENTE = '(?:espos[oa]|mulher|marido|namorad[oa]|noiv[oa]|filh[oa]s?|mae|pai|irma|irmao|amig[oa]s?|sobrinh[oa]|cunhad[oa]|sogr[oa]|prim[oa]|ti[oa]|av[oo]|vizinh[oa]|colega|enteado|enteada|companheir[oa]|parceir[oa]|sogros|pais)';
+const ALGUEM = new RegExp(`\\b(?:(?:a |o )?(?:minha|meu|minhas|meus) ${GENTE}|outra pessoa|(?:ela|ele) (?:quer|queria|vai|pode|gostaria|precisa)|(?:pra|para|pro) (?:ela|ele|uma? ${GENTE})|(?:nome|cpf|treino|plano|cadastro|matricula) (?:dela|dele))\\b`);
+const SOCITOU = new RegExp(`${GENTE} (?:\\w+ )?(?:me )?(?:indicou|recomendou|falou|disse|treina|ja treina|faz|contou|passou)\\b`);
+const PARAMIM = /\b(?:pra|para) mim\b|\bme (?:matricular|inscrever|cadastrar)\b|\b(?:meu (?:plano|treino|cadastro|nome|cpf)|minha (?:matricula|mensalidade|aula|ficha))\b|\b(?:sou eu|e meu|eu mesm[oa]|eu quero)\b/;
+function paraOutra(t, antes = []) { // antes: as ultimas mensagens da pessoa, sem a atual
+  const n = norm(t), cita = s => ALGUEM.test(s) && !SOCITOU.test(s); if (cita(n)) return true; if (PARAMIM.test(n) || ALGUEM.test(n)) return false;
+  for (const x of [...antes].reverse().map(norm)) { if (cita(x)) return true; if (PARAMIM.test(x)) return false; } return false;
+}
+/* Quer marcar a experimental: o sistema manda o link, e a propria pessoa marca. */
+const PRAELA = '\n\nVocê pode encaminhar o link pra pessoa ou abrir e preencher com os dados dela.';
+const linkMarcar = (link, outra) => `É só escolher a modalidade, o dia e o horário por aqui: ${link}` + (outra ? PRAELA : '');
+function pedeExperimental(t, antes, { mods, diaria, link }) {
+  const n = norm(t); if (!TESTE.test(n) || n.length > 200 || PARCEIRO.test(n + ' ' + norm(antes)) || !/\b(?:marcar|agendar|fazer|quer\w*|gostaria|interesse|vamos|bora)\b/.test(n)) return '';
+  if (/\b(?:cancelar|desmarcar|remarcar|trocar|marquei|marcada|marcado|agendada|agendei|fiz|fizemos|paguei|horarios?|vagas?|quanto|gratis|gratuita|custa|valor|filh\w*|crianca\w*|menor|\d+ anos|planos?|matricul\w*|endereco|onde|estacionamento|diferenca)\b/.test(n)) return '';
+  const q = citadas(t, mods); if (q.some(k => regra(k) === 'equipe')) return ''; const outra = paraOutra(t);
+  return q.some(k => regra(k) !== 'gratis') ? experimental(q, { mods, diaria, link }) + (outra ? PRAELA : '') : 'Claro! ' + linkMarcar(link, outra);
+}
+
+/* A IA nao pode dizer que fez algo no sistema. exp: aulas experimentais que o sistema confirma; pago: pagamento aprovado; aluno: numero reconhecido.
+   Devolve '' ou o tipo do que foi dito sem confirmacao: 'marcar' | 'pago' | 'outro' | 'equipe'. */
+const HIP = /\b(?:quando|se|caso|depois (?:de|que)|antes (?:de|que)|assim que|apos|ao|precis\w*|dev\w+|podem?|poder\w*|tem que|ser|sao|sem|nao|nunca|ainda|sempre|qualquer|cada|quem)\b/;
+const COND = /\b(?:quando|se|caso|assim que|depois que|apos)\b/; // vale para a frase toda: "assim que pagar, a matricula fica ativa"
+const FIZ = /\b(marquei|agendei|reservei|encaixei|garanti|confirmei|remarquei|desmarquei|cancelei|matriculei|inscrevi|cadastrei|troquei|alterei|tranquei)\b/;
+const FAREI = /\b(?:vou|irei|posso|consigo|deixa que eu|deixa eu|ja)\s+(?:(?:ja|te|lhe|a|o|ela|ele|so|deixar|entao|agora)\s+)*(marcar|agendar|reservar|encaixar|garantir|remarcar|desmarcar|cancelar|trancar)\b/;
+const FEITO = /\b(marcad|agendad|reservad|garantid|confirmad|remarcad|desmarcad|matriculad|inscrit|cancelad|trancad|trocad)([oa]s?)\b/g;
+const PAGOU = /\b(?:pagamento|pix|mensalidade)\b[^,;:!?]{0,40}\b(?:aprovad|confirmad|caiu|recebid|entrou|chegou)\w*|\brecebemos (?:o )?(?:seu )?pagamento\b|\b(?:matricula|plano)\b[^,;:!?]{0,30}\b(?:ativ[oa]|ativad[oa]|feita|concluida|confirmada|finalizada)\b/;
+const CHAMOU = /\b(?:avisei|chamei|acionei|comuniquei|repassei)\b.{0,30}\b(?:equipe|pessoal|recepcao|professor\w*)\b|\bvou (?:avisar|chamar|repassar|verificar|confirmar|checar|pedir|passar|ver)\b.{0,40}\b(?:equipe|pessoal|recepcao|professor\w*)\b|\b(?:anotei|registrei)\b.{0,20}\b(?:pedido|recado|solicitacao|reclamacao)\b/;
+const tipoDe = v => /^(?:mar[cq]|agend|reserv|encaix|garant|confirm)/.test(v) ? 'marcar' : 'outro';
+function afirmou(resposta, { exp = [], pago = false, aluno = false, passar = false, chamada = false } = {}) {
+  const bateExp = s => { const h = horas(s).map(x => x.v), d = [...semAcento(s).matchAll(/\bdia (\d{1,2})\b|\b(\d{1,2})\/\d{1,2}/g)].map(m => +(m[1] || m[2])); return exp.some(x => { const [a, b] = String(x.hora || '').split(':'); return h.every(v => v === +a * 60 + +(b || 0)) && d.every(v => v === +String(x.data).slice(8)); }); };
+  for (const s of frases(resposta)) {
+    const n = semAcento(s); if (/\?\s*$/.test(s.trim())) continue;
+    const fiz = n.match(FIZ); if (fiz) return tipoDe(fiz[1]);
+    const farei = n.match(FAREI); if (farei && !/\bnao\b/.test(n.slice(0, farei.index))) return tipoDe(farei[1]);
+    const pg = n.match(PAGOU); if (pg && !pago && !COND.test(n.slice(0, pg.index)) && !HIP.test(n.slice(0, pg.index).split(/[,;:!]/).pop() + pg[0])) return 'pago';
+    if (!pg) for (const m of n.matchAll(FEITO)) {
+      const pre = n.slice(0, m.index).split(/[,;:!]/).pop(), pos = n.slice(m.index + m[0].length);
+      if (COND.test(n.slice(0, m.index)) || HIP.test(pre) || /\be\s$/.test(pre) && /^\s+(?:pel[oa]|por|n[oa]|com|direto)\b/.test(pos) || /s$/.test(m[2]) && !/\b(?:suas?|seus?|estao|ficaram|foram|pront\w*)\b/.test(n) || /\b(?:feriado|fechad\w)\b/.test(n)) continue;
+      const tipo = tipoDe(m[1]); if (tipo === 'marcar' && bateExp(s) || /^(?:matriculad|inscrit)/.test(m[1]) && (pago || aluno)) continue; return tipo;
+    }
+    if (/\b(?:espero|esperamos|aguardo|aguardamos)\b.{0,40}\bas \d/.test(n) && !bateExp(s)) return 'marcar';
+  }
+  return !passar && !chamada && frases(resposta).some(s => !/\?\s*$/.test(s.trim()) && CHAMOU.test(semAcento(s)) && !/\b(?:se|caso|quer que|nao)\b/.test(semAcento(s))) ? 'equipe' : '';
+}
+module.exports = { chave, chaves, citadas, nomeDe, grade, planosDe, linhaPlano, experimental, confere, perguntaExperimental, pedeExperimental, paraOutra, linkMarcar, afirmou, TESTE, regra };

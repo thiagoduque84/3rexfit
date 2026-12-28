@@ -128,18 +128,33 @@ async function conversa(x, id, ...usos) {
 /* mensagem do cliente respondida; devolve o texto enviado */
 const diz = async (x, id, t) => { await x.at.guardar(msg(id, t)); const n = x.env.length; await x.at.responder(T, id); return x.env.length > n ? x.env.at(-1)[1] : ''; };
 const comUso = o => { const x = monta({ ...o, usa: (u, a) => x.usa(u, a) }); return x; };
-test('experimental: mostra horarios, marca na agenda e nao marca duas vezes nem turma cheia', async () => {
-  const x = comUso(), [h, m] = await conversa(x, 'm1', ['ver_horarios_experimental', { modalidade: 'cross' }], ['ver_horarios_experimental', { modalidade: 'musculacao' }]);
-  assert.match(h, /segunda 28\/12\/2026 \| data 2026-12-28 \| turma a1 \| hora 18:30/); assert.match(m, /sexta 25\/12\/2026 .*chegada das 14:30 às 15:30/);
-  const P = { data: '2026-12-28', aula: 'a1', hora: '18:30', serie: 'nao_se_aplica' };
-  const r = await conversa(x, 'm2', ['marcar_experimental', { ...P, data: '2026-12-29' }], ['marcar_experimental', P]); assert.match(r[0], /^ERRO.*não existe/); assert.match(r[1], /^FICHA.*nome completo/); assert(!x.db.D['agenda/2026-12-28']);
-  const n = x.ia.length; assert.match(await diz(x, 'm3', 'Joana'), /nome e do sobrenome/); assert.match(await diz(x, 'm4', 'meu nome é Joana Lima'), /marcada: Cross, segunda 28\/12\/2026 às 18:30\. Gratuita/); assert.equal(x.ia.length, n); assert.equal(x.conv().ficha, null);
-  const a = Object.values(x.db.D['agenda/2026-12-28'].lista); assert.equal(a.length, 1); assert.equal(a[0].exp, true); assert.equal(a[0].nome, 'Joana Lima'); await conversa(x, 'm4b'); assert.doesNotMatch(JSON.stringify(x.ia.at(-1).msgs), /Joana/);
-  const l = Object.entries(x.db.D).filter(([k]) => k.startsWith('leads/')); assert.equal(l.length, 1); assert.equal(Object.values(l[0][1].aulas)[0].data, '2026-12-28'); assert.equal(l[0][0], 'leads/' + a[0].lid);
-  assert.match((await conversa(x, 'm5', ['marcar_experimental', { ...P, data: '2026-12-30' }]))[0], /Já existe/);
-  const y = comUso(); await conversa(y, 'm1', ['marcar_experimental', P]); y.db.D['agenda/2026-12-28'] = { lista: { z: { aula: 'a1' } } }; assert.match(await diz(y, 'm2', 'Joana Lima'), /não está mais disponível/); assert.equal(Object.keys(y.db.D['agenda/2026-12-28'].lista).length, 1);
+test('experimental: a Duda mostra os horarios, mas nao marca', async () => {
+  const x = comUso(), [h, m, k] = await conversa(x, 'm1', ['ver_horarios_experimental', { modalidade: 'cross' }], ['ver_horarios_experimental', { modalidade: 'musculacao' }], ['marcar_experimental', { data: '2026-12-28', aula: 'a1', hora: '18:30' }]);
+  assert.match(h, /segunda 28\/12\/2026 \| data 2026-12-28 \| turma a1 \| hora 18:30/); assert.match(m, /sexta 25\/12\/2026 .*chegada das 14:30 às 15:30/); assert.match(k, /desconhecida/); assert(!Object.keys(x.db.D).some(k => k.startsWith('agenda/')));
   assert.match((await conversa(comUso(), 'm1', ['ver_horarios_experimental', { modalidade: 'HYROX' }]))[0], /agendar\//);
-  const s = comUso(), [e, ok] = await conversa(s, 'm1', ['marcar_experimental', { ...P, data: '2026-12-26', aula: 'm1', hora: '14:00' }], ['marcar_experimental', { ...P, data: '2026-12-26', aula: 'm1', hora: '14:00', serie: 'nossa' }]); assert.match(e, /treino/); assert.match(ok, /^ERRO.*R\$ 20,00.*agendar\//); assert.match((await conversa(s, 'm2', ['marcar_experimental', { ...P, data: '2026-12-26', aula: 'm1', hora: '14:00', serie: 'propria' }]))[0], /^FICHA/); assert.match(await diz(s, 'm3', 'Joana Lima'), /Gratuita/);
+});
+test('o caso real: experimental para a esposa. Manda o link, nao marca e nao diz que marcou', async () => {
+  let r; const x = monta({ usa: () => r }); Object.assign(x.conv(), { cad: { cid: 'c9', nome: 'Carlos Souza' }, chamar: 'Carlos' });
+  assert.match(await diz(x, 'm1', 'Minha esposa quer marcar uma aula experimental'), /agendar\/\?de=whatsapp[^]*encaminhar o link pra pessoa ou abrir e preencher com os dados dela/); assert.equal(x.ia.length, 0);
+  r = { ...OK, resposta: 'Prontinho, aula de Cross marcada para amanhã, dia 28, às 16h! É só pedir pra ela chegar uns 10 minutinhos antes, tá bom?' };
+  const t = await diz(x, 'm2', 'Quero marcar amanha as 16h'); assert.match(t, /agendar\/\?de=whatsapp/); assert.match(t, /encaminhar/); assert.doesNotMatch(t, /marcada|Prontinho/); assert.match(x.ia.at(-1).estado, /outra pessoa/); assert(!Object.keys(x.db.D).some(k => k.startsWith('agenda/')));
+});
+test('aula marcada pelo link: a Duda pode confirmar, porque esta no sistema', async () => {
+  const lead = h => ({ 'leads/l1': { tel: '27999990000', aulas: { a: { data: '2026-12-28', hora: h, mod: 'cross', aula: 'a1' }, b: { data: '2026-12-29', hora: '07:00', mod: 'cross', aula: 'a1', cancel: true } } } }), r = { ...OK, resposta: 'Sim, sua aula está marcada para segunda, dia 28, às 18:30.' };
+  const x = monta({ r, extra: lead('18:30') }); assert.match(await diz(x, 'm1', 'minha aula ficou marcada?'), /está marcada para segunda/); assert.match(x.ia[0].estado, /confirmada pelo sistema: Cross, 28\/12\/2026 às 18:30\./);
+  const y = monta({ r, extra: lead('16:00') }); assert.doesNotMatch(await diz(y, 'm1', 'minha aula ficou marcada?'), /18:30/);
+});
+test('outra pessoa: matricula, dados e treino nao usam o cadastro de quem escreve', async () => {
+  const x = comUso({ extra: ALUNO() }); x.usa = async u => { x.o = []; for (const [n, d] of [['iniciar_matricula', { plano: 'p1' }], ['meus_dados', { assunto: 'plano' }], ['trocar_treino', {}]]) x.o.push(await u(n, d).then(z => 'FOI ' + JSON.stringify(z), e => { if (!e.publico) throw e; return e.message; })); return OK; };
+  await diz(x, 'm1', 'quero matricular minha esposa'); for (const m of x.o) assert.match(m, /próprio WhatsApp/); assert(!x.conv().ficha);
+  await diz(x, 'm2', 'quero trocar o treino da minha esposa'); assert.equal(x.ia.length, 2); assert(!x.conv().ficha);
+  const y = comUso(); await conversa(y, 'm1', ['iniciar_matricula', { plano: 'p1' }]); assert(y.conv().ficha); assert.match(await diz(y, 'm2', 'é pra minha mãe'), /outra pessoa/); assert.equal(y.conv().ficha, null);
+  const z = comUso({ extra: {} }); Object.assign(z.conv(), { cad: { cid: 'c9', nome: 'Carlos Souza' } }); assert.match((await conversa(z, 'm1', ['iniciar_matricula', { plano: 'p1' }]))[0], /FICHA .*no cadastro de Carlos Souza:\nhttps:\/\/checkout/);
+});
+test('a IA nao confirma o que o sistema nao fez', async () => {
+  for (const [r, t, e] of [['Pronto, cancelei sua matrícula!', 'cancela pra mim', /Aguarda/], ['Seu pagamento foi aprovado!', 'paguei', /Aguarda/], ['Vou confirmar com a equipe e já te falo.', 'tem armário?', /Vou confirmar com a equipe/]]) {
+    const x = monta({ r: { ...OK, resposta: r } }); assert.match(await diz(x, 'm1', t), e, r); assert.equal(x.conv().espera, true, r);
+  }
 });
 test('matricula: o sistema recolhe os dados sem a IA, gera link, confere e da as boas-vindas uma vez so', async () => {
   const x = comUso(), r = await conversa(x, 'm1', ['conferir_pagamento'], ['cadastrar', DADOS], ['iniciar_matricula', { plano: 'p2' }], ['iniciar_matricula', { plano: 'p1' }]);
@@ -278,7 +293,7 @@ test('pedido real do SDK a um servidor de mentira', async t => {
   const s = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => { ped = { url: q.url, beta: q.headers['anthropic-beta'], ...JSON.parse(b) }; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: fila[0] ? 'tool_use' : fim, content: [{ type: 'thinking', thinking: '', signature: 'x' }, fila.shift() || { type: 'text', text: texto }], usage: { input_tokens: 1, output_tokens: 1 } })); }); });
   await new Promise(f => s.listen(0, f)); t.after(() => s.close());
   const usos = [], ia = criarIA(new Anthropic({ apiKey: 'teste', baseURL: 'http://127.0.0.1:' + s.address().port, maxRetries: 0 })), a = { ctx: 'CTX', agora: 'sexta', estado: 'novo', usar: async (n, d) => { usos.push([n, d]); if (n === 'iniciar_matricula') throw Object.assign(new Error('CPF inválido'), { publico: true }); return 'ok'; }, msgs: [{ de: 'ia', txt: 'solta' }, { de: 'cliente', txt: 'oi' }, { de: 'equipe', txt: 'olá' }, { de: 'cliente', txt: 'preço?' }] };
-  assert.deepEqual(await ia(a), { ...OK, anexos: [], fontes: [] }); assert.equal(ped.tools.length, 6); assert(ped.tools.every(x => x.strict)); assert.deepEqual(ped.messages.map(m => m.role), ['user', 'assistant', 'user']); assert.match(ped.beta, /server-side-fallback/); assert.equal(ped.output_config.format.type, 'json_schema'); assert.match(ped.system[0].text, /CTX$/);
+  assert.deepEqual(await ia(a), { ...OK, anexos: [], fontes: [] }); assert.equal(ped.tools.length, 5); assert(ped.tools.every(x => x.strict)); assert.deepEqual(ped.messages.map(m => m.role), ['user', 'assistant', 'user']); assert.match(ped.beta, /server-side-fallback/); assert.equal(ped.output_config.format.type, 'json_schema'); assert.match(ped.system[0].text, /CTX$/);
   fim = 'refusal'; assert.equal(await ia(a), null); fim = 'end_turn'; texto = '{"resposta":'; assert.equal(await ia(a), null);
   fila = [{ type: 'tool_use', id: 't1', name: 'iniciar_matricula', input: { plano: '1' } }, { type: 'tool_use', id: 't2', name: 'conferir_pagamento', input: {} }]; texto = JSON.stringify(OK);
   assert.deepEqual((await ia(a)).fontes, ['CPF inválido', 'ok']); assert.deepEqual(usos.map(u => u[0]), ['iniciar_matricula', 'conferir_pagamento']); assert.equal(ped.messages.at(-3).content[0].is_error, true); assert.equal(ped.messages.at(-1).content[0].tool_use_id, 't2'); assert.equal(ped.messages.at(-2).content[0].type, 'thinking');
@@ -356,7 +371,7 @@ test('feriados: a IA recebe os dias de hoje em diante, sempre atualizados', asyn
 });
 test('feriados: experimental so nos horarios que vao acontecer', async () => {
   let v, m; const x = monta({ extra: especiais, usa: async u => { v = await u('ver_horarios_experimental', { modalidade: 'Cross' }); m = await u('ver_horarios_experimental', { modalidade: 'Musculação' });
-    await assert.rejects(u('marcar_experimental', { data: '2026-12-28', aula: 'a1', hora: '18:30', serie: 'nao_se_aplica' }), /não existe/); await assert.rejects(u('marcar_experimental', { data: '2027-01-01', aula: 'm1', hora: '13:00', serie: 'propria' }), /não existe/); return OK; } });
-  await x.at.guardar(msg('m1', 'Quero marcar uma experimental')); await x.at.responder(T, 'm1');
+    return OK; } });
+  await x.at.guardar(msg('m1', 'Quais os horários da experimental?')); await x.at.responder(T, 'm1');
   assert.doesNotMatch(v.split('Dias especiais')[0], /2026-12-28/); assert.match(v, /2026-12-30/); assert.match(m, /data 2026-12-31 \| turma e20261231-musc-0730 \| chegada das 07:30 às 10:30/); assert.doesNotMatch(m, /data 2027-01-01/);
 });
