@@ -474,7 +474,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         const ld = await dono(), fut = Object.values(ld?.data().aulas || {}).concat(est.exp ? [est.exp] : []).find(x => !x.cancel && !x.pres && x.data >= t.dia);
         if (fut) throw erro(`Já existe uma experimental marcada para ${br(fut.data)}. Se quiser trocar, passe para a equipe.`);
         if (soVer) return '';
-        const ag = 'wz' + hash(conv + data + aula, 14), lid = ld?.id || 'wa' + hash(tel, 16), s = m ? serie : '', valor = 0, exp = { data, aula, mod: a.mod, hora, serie: s, valor, via: 'whatsapp', em: { d: t.dia, h: t.hora } };
+        const ag = 'wz' + hash(conv + data + aula, 14), lid = ld?.id || 'wa' + hash(tel, 16), s = m ? serie : '', valor = 0, exp = { data, aula, mod: a.mod, hora, serie: s, valor };
         if (!simula) await db.runTransaction(async tr => {
           const ra = db.doc('agenda/' + data), rl = db.doc('leads/' + lid), [g, l0] = await Promise.all([tr.get(ra), tr.get(rl)]);
           const v = +a.vagas || 0; if (v && Object.values(g.data()?.lista || {}).filter(x => x.aula === aula).length >= v) throw erro('Essa turma acabou de lotar. Ofereça outro horário.');
