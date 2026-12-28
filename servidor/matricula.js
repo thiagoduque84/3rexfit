@@ -2,7 +2,7 @@
 /* Matricula paga por link da InfinitePay: plano novo para quem se cadastrou pelo WhatsApp (mt...) ou comprou no site de vendas (st...). O contrato e a venda so nascem com o pagamento aprovado. */
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
-const { SITE, erro, codOk, txId, metodo, repetido, soma, pessoa, cadastro, limpa, GUARDA } = require('./pagamento');
+const { RAIZ, erro, codOk, txId, metodo, repetido, soma, pessoa, cadastro, limpa, GUARDA } = require('./pagamento');
 const { addP } = require('./mensalidade');
 const idOk = s => typeof s === 'string' && /^(mt|st)[a-f0-9]{32}$/.test(s);
 const refOk = s => typeof s === 'string' && /^[\w-]{1,80}$/.test(s);
@@ -44,7 +44,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       endereco: String(cfg.endereco || '').slice(0, 300), mapa: /^https:\/\//.test(cfg.mapa || '') ? cfg.mapa : '' };
   }
   /* Compra no site: a pagina e publica, entao nunca diz se o CPF ja existe. O aluno so nasce com o pagamento aprovado. */
-  async function pedir(b) {
+  async function pedir(b, raiz = RAIZ) {
     const p = pessoa(b), t = agoraBR(agora()), cad = cadastro(b, t.dia); if (b.ok !== true) throw erro('Marque a autorização para continuar.');
     if (!refOk(b.planoId)) throw erro('Escolha o plano.');
     const [cfg, pl] = (await Promise.all([db.doc('atendimento/config').get(), db.doc('planos/' + b.planoId).get()])).map(x => x.data()), per = pl?.periodo || 'Mensal', valor = Math.round((+pl?.valor || 0) * 100) / 100;
@@ -52,7 +52,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (b.valor !== undefined && +b.valor !== valor) throw erro('O valor deste plano mudou. Atualize a página para ver o preço de agora.', 409);
     await limpa(db, t.dia).catch(() => {});
     const id = 'st' + crypto.randomBytes(16).toString('hex');
-    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: Math.round(valor * 100), description: ('Matricula 3REX - ' + pl.nome).slice(0, 80) }], redirect_url: SITE + '/3rexfit/planos/', webhook_url: aviso,
+    const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: Math.round(valor * 100), description: ('Matricula 3REX - ' + pl.nome).slice(0, 80) }], redirect_url: raiz + '/planos/', webhook_url: aviso,
       customer: { name: p.nome, phone_number: '+' + (p.tel.length > 11 ? p.tel : '55' + p.tel) } });
     await ped(id).set({ st: 'aguardando', tipo: 'matricula', ...p, planoId: b.planoId, plano: pl.nome, valor, per, via: b.de === 'whatsapp' ? 'whatsapp' : 'site', dia: t.dia, hora: t.hora, cad, cadAte: soma(t.dia, GUARDA) });
     return { id, url, valor };

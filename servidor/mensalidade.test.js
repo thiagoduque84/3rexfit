@@ -30,7 +30,7 @@ test('datas iguais as do sistema', () => {
 });
 test('aluno paga e o plano renova sozinho, uma vez so', async () => {
   const { db, ped, mn } = monta(), x = await mn.cobrar({ kid: 'k1', cid: 'b', valor: 1 }, AL);
-  assert.equal(ped[0].items[0].price, 12990); assert.deepEqual([x.ini, x.fim], ['2026-12-26', '2027-01-26']); assert.match(ped[0].redirect_url, /aluno/);
+  assert.equal(ped[0].items[0].price, 12990); assert.deepEqual([x.ini, x.fim], ['2026-12-26', '2027-01-26']); assert.equal(ped[0].redirect_url, 'https://thiagoduque84.github.io/3rexfit/aluno/');
   assert.equal((await mn.cobrar({ kid: 'k1' }, AL)).url, x.url); assert.equal(ped.length, 1);
   assert.equal((await mn.conferir({ order_nsu: x.id, transaction_nsu: 'falso', slug: 'abcd' })).st, 'aguardando'); assert.ok(db.D['clientes/a'].contratos.k1);
   assert.deepEqual(await mn.conferir({ order_nsu: x.id, transaction_nsu: 'tx-1', invoice_slug: 'abcd' }), { st: 'pago', fim: '2027-01-26', plano: 'PREMIUM' });
