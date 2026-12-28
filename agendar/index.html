@@ -3188,7 +3188,7 @@ inicio:()=>`<div class="in-hi"><div><h1 id="iol"></h1><p id="hoje"></p></div><bu
  <div class="in-2"><div>
   <section class="box in-q o1"><h2><span class="mi">receipt_long</span>Transações</h2><div id="imt"></div></section>
   <section class="box o4" id="ivb"><h2><span class="mi">event_repeat</span>Vencendo e vencidos<i class="in-n" id="ivn" hidden></i></h2><div id="iv"></div></section>
-  <section class="box o6"><h2><span class="mi">bar_chart</span>Movimento</h2><div id="imv"></div></section>
+  <section class="box o6" id="imvb"><h2><span class="mi">bar_chart</span>Movimento</h2><div id="imv"></div></section>
   <section class="box o8" id="ianb" hidden><h2><span class="mi">cake</span>Aniversários da semana</h2><div id="ian"></div></section></div><div>
   <section class="box in-q o2"><h2><span class="mi">event_available</span>Aulas experimentais</h2><div id="iex"></div></section>
   <div id="icf" class="o3"></div>
@@ -3336,6 +3336,11 @@ const iniAba=(k,l)=>`<div class="in-sg" role="group">${l.map(([v,r,n])=>`<button
 const iniZap=(tel,nome,txt)=>dig(tel).length>=10?`<a class="in-w" target="_blank" rel="noopener" aria-label="Falar com ${esc(nome)} pelo WhatsApp" href="${esc(wa(dig(tel).replace(/^55(?=\d{10,11}$)/,''),'Olá, '+pn(nome)+'! '+txt))}">${WA}</a>`:'';
 /* a barra aparece quando há mais de 7 nomes; o oitavo fica pela metade para mostrar que a lista continua */
 function iniRola(el){const c=el.querySelector('.in-rl');if(!c)return;const f=c.children;if(f.length<8)return;const p=c.getBoundingClientRect().top,o=f[7].getBoundingClientRect();c.style.maxHeight=Math.round(o.top-p+o.height/2)+'px';c.tabIndex=0}
+/* no computador, Movimento e Aniversários vão para a coluna mais curta, para não sobrar espaço vazio. No celular a ordem é fixa */
+function iniColunas(){const c=[...document.querySelectorAll('.in-2>div')],m=['imvb','ianb'].map($);if(c.length<2||!c[0].offsetHeight)return;
+  const h=c.map(x=>[...x.children].filter(e=>!m.includes(e)).reduce((t,e)=>t+(e.offsetHeight?e.offsetHeight+14:0),0));
+  m.forEach(e=>{const i=h[0]<=h[1]?0:1;h[i]+=e.offsetHeight?e.offsetHeight+14:0;if(e.parentNode!==c[i]||(e.id==='ianb'&&e.nextElementSibling))c[i].append(e)})}
+addEventListener('resize',()=>{if(view==='inicio')iniColunas()});
 function iniQuadros(){const t=today(),feitas=iniTrans(),falta=iniFalta(),oc=iniOlho(),pos=['imt','iex'].map(i=>$(i).querySelector('.in-rl')?.scrollTop||0),h7=INI.mt==='7',so=l=>h7?l:l.filter(x=>x.d===t),fe=so(feitas),fa=so(falta),hr=(d,h,s)=>`<b class="hr">${esc(h||'')}${s?`<small>${d===t?'hoje':d.slice(8)+'/'+d.slice(5,7)}</small>`:''}</b>`;
   const mais=(k,l,n)=>l.length>n&&!INI[k]?`<button class="in-m" data-mais="${k}">Ver todas (${l.length})</button>`:'';
   $('imt').innerHTML=iniAba('mt',[['h','Hoje',feitas.filter(x=>x.d===t).length],['7','Últimos 7 dias',feitas.length]])
@@ -3506,6 +3511,7 @@ inicio(){
   $('iul').innerHTML=ul.length?ul.slice(0,5).map(x=>{const c=S.cli[x.cid];return `<div class="in-l">${iniAv(c,x.nome)}<${c?`a class="n" href="#cliente-${esc(x.cid)}"`:'span class="n"'}><b>${esc(x.nome)}</b><small>${esc([x.mod?mNome(x.mod):'',x.origem&&x.origem!=='Particular'?x.origem:''].filter(Boolean).join(' · ')||'Check-in')}${semApp(c)?' · <span style="color:var(--pink);font-weight:600">completar cadastro</span>':''}</small></${c?'a':'span'}><b class="hr">${esc(x.hora)}</b></div>`}).join('')+(ul.length>5?`<a class="in-m" href="#recepcao">Ver todos (${ul.length})</a>`:''):'<p class="empty" style="padding:6px 0">O primeiro check-in do dia aparece aqui.</p>';
   const an=[...Array(7)].flatMap((_,i)=>{const d=addD(t,i);return cs.filter(([,c])=>(c.nascimento||'').slice(5)===d.slice(5)).map(([id,c])=>[id,c,i,d])});$('ianb').hidden=!an.length;
   $('ian').innerHTML=an.slice(0,8).map(([id,c,i,d])=>`<div class="in-l">${iniAv(c,c.nome)}<a class="n" href="#cliente-${esc(id)}"><b>${esc(c.nome)}</b><small class="${i?'':'at'}">${i===0?'Hoje':i===1?'Amanhã':DIAS[new Date(d+'T12:00').getDay()]+', '+d.slice(8)+'/'+d.slice(5,7)} · faz ${+d.slice(0,4)-+c.nascimento.slice(0,4)} anos</small></a>${!i&&dig(c.telefone).length>=10?`<a class="in-w" target="_blank" rel="noopener" aria-label="Dar parabéns pelo WhatsApp" href="${esc(wa(c.telefone,'Feliz aniversário, '+pn(c.nome)+'! 🎉 Toda a equipe da 3REX te deseja muita saúde e bons treinos.'))}">${WA}</a>`:''}</div>`).join('');
+  iniColunas();
 },
 recepcao(){
   const q=($('rq').value||'').trim().toLowerCase();
