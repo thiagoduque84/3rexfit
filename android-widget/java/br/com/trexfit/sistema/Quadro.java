@@ -68,13 +68,13 @@ public class Quadro extends AppWidgetProvider {
     v.addView(R.id.linha1, cartao(c, R.drawable.ic_conversa, r.conversas > 0 ? BRANCO : VERDE, r.conversas, largo ? "no WhatsApp" : "WhatsApp", !bem ? "Duda " + duda : r.conversas > 0 ? (r.conversas == 1 ? "espera" : "esperam") + (largo ? " você" : "") : "Duda atendendo", r.conversas > 0 || !bem ? R.drawable.cartao_ambar : 0, "atendimento"));
     v.addView(R.id.linha1, cartao(c, R.drawable.ic_experimental, AZUL, r.experimentais, !largo ? "experim." : r.experimentais == 1 ? "experimental" : "experimentais", r.experimentais == 0 ? largo ? "nenhuma hoje" : "hoje" : r.proximaExp.isEmpty() ? "hoje" : (largo ? "próxima " : "às ") + r.proximaExp, 0, "inicio-experimentais"));
     Regras.Transacao u = null; for (Regras.Transacao x : r.transacoes) if (!x.cancelada) { u = x; break; } int nt = r.transacoes.size();
-    RemoteViews tr = cartao(c, R.drawable.ic_transacao, AZUL, nt, (nt == 1 ? "transação" : "transações") + (largo ? " hoje" : ""), u == null ? largo ? "nenhuma ainda" : "hoje" : !largo && u.tipo.startsWith("Compra") ? "Plano" : u.tipo, 0, "inicio-matriculas");
+    RemoteViews tr = cartao(c, R.drawable.ic_transacao, AZUL, nt, nt == 1 ? "transação" : "transações", u == null ? largo ? "nenhuma hoje" : "hoje" : u.tipo.startsWith("Compra") ? "Plano novo" : u.tipo, 0, "inicio-matriculas");
     if (u != null && alto) {
       String origem = "App do aluno".equals(u.origem) ? "App" : u.origem; tr.setViewVisibility(R.id.c_mais, View.VISIBLE); tr.setTextViewText(R.id.c_mais, largo && !u.nome.isEmpty() ? u.nome + " · " + origem : origem);
       tr.setContentDescription(R.id.cartao, nt + (nt == 1 ? " transação hoje. " : " transações hoje. ") + "A última: " + u.tipo + ", " + u.nome + ", " + u.origem);
     }
     v.addView(R.id.linha2, tr);
-    v.addView(R.id.linha2, cartao(c, R.drawable.ic_vencido, r.vencidos > 0 ? BRANCO : VERDE, r.vencidos, (largo ? r.vencidos == 1 ? "plano " : "planos " : "") + (r.vencidos == 1 ? "vencido" : "vencidos"), !largo ? "+" + r.vencendo + " em 5 d" : r.vencendo == 0 ? "nenhum vencendo" : r.vencendo == 1 ? "+1 em 5 dias" : "+" + r.vencendo + " em 5 dias", r.vencidos > 0 ? R.drawable.cartao_rosa : 0, "inicio-vencendo"));
+    v.addView(R.id.linha2, cartao(c, R.drawable.ic_vencido, r.vencidos > 0 ? BRANCO : VERDE, r.vencidos, r.vencidos == 1 ? "vencido" : "vencidos", !largo ? "+" + r.vencendo + " em 5 d" : r.vencendo == 0 ? "nada a vencer" : r.vencendo == 1 ? "+1 em 5 dias" : "+" + r.vencendo + " em 5 dias", r.vencidos > 0 ? R.drawable.cartao_rosa : 0, "inicio-vencendo"));
     v.addView(R.id.linha2, cartao(c, R.drawable.ic_alunos, VERDE, r.ativos, largo ? r.ativos == 1 ? "aluno ativo" : "alunos ativos" : r.ativos == 1 ? "ativo" : "ativos", "de " + r.cadastrados, 0, "clientes"));
 
     boolean esconde = Dados.olho(c); NumberFormat f = NumberFormat.getCurrencyInstance(BR); if (!largo) f.setMaximumFractionDigits(0);
