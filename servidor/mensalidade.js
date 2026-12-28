@@ -2,7 +2,7 @@
 /* Mensalidade paga por link da InfinitePay (Pix ou cartao) com baixa automatica: renova o contrato igual a recepcao. */
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
-const { RAIZ, erro, codOk, txId, metodo, repetido, soma } = require('./pagamento');
+const { NOVA, erro, codOk, txId, metodo, repetido, soma } = require('./pagamento');
 const idOk = s => typeof s === 'string' && /^mn[a-f0-9]{32}$/.test(s);
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
 const br = d => String(d).split('-').reverse().join('/');
@@ -18,7 +18,7 @@ const LIM = 16, inativo = (k, hoje) => hoje > soma(k.fim, LIM);
 function vigencia(k, per, hoje) { const ini = inativo(k, hoje) ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id), hojeBR = () => agoraBR(agora());
-  async function cobrar(b, quem, raiz = RAIZ) {
+  async function cobrar(b, quem, raiz = NOVA) {
     const kid = b.kid; if (!refOk(kid)) throw erro('Plano inválido.');
     let cid = b.cid, c;
     if (quem.equipe) { if (!refOk(cid)) throw erro('Aluno inválido.'); c = (await db.doc('clientes/' + cid).get()).data(); }

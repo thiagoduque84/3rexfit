@@ -3,14 +3,18 @@
    A raiz e a pagina de links. O que muda no GitHub aparece aqui sozinho em alguns minutos. */
 const zlib = require('zlib');
 const { SITE, RAIZ } = require('./pagamento');
-// so o que e do publico: o sistema da equipe continua apenas no endereco dele
-const LIVRE = /^\/(links|agendar|planos|aluno|face)(\/[\w.-]+)*\/?$|^\/[\w-]+\.(png|ico|jpg|webp|svg)$/;
+// o codigo do servidor e os testes nunca passam por aqui. As telas da equipe pedem login, como no endereco antigo
+const LIVRE = /^\/(links|agendar|planos|aluno|face|pro|tv)(\/[\w.-]+)*\/?$|^\/[\w-]+\.(png|ico|jpg|webp|svg)$/;
 const TEXTO = /^(text\/|image\/svg|application\/(javascript|json|manifest))/;
 function porta(busca = fetch, log = console.log) {
   return async (req, resp) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return resp.status(405).end();
-    const p = req.path === '/' ? '/links/' : req.path;
-    if (!LIVRE.test(p) || p.includes('..')) return resp.status(404).send('Página não encontrada.');
+    // o sistema da equipe fica na raiz do GitHub e aqui abre em /sistema/, porque a raiz daqui e a pagina de links
+    const eq = req.path.startsWith('/sistema/') ? req.path.slice('/sistema'.length) : '';
+    if (req.path === '/sistema') return resp.redirect(301, '/sistema/');
+    if (eq.length > 1 && eq.endsWith('/') && LIVRE.test(eq)) return resp.redirect(301, eq); // /sistema/planos/ e a propria /planos/
+    const p = req.path === '/' ? '/links/' : eq === '/' ? '/index.html' : eq || req.path;
+    if (!(LIVRE.test(p) || eq === '/') || p.includes('..')) return resp.status(404).send('Página não encontrada.');
     try {
       const r = await busca(RAIZ + p, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
       if (r.status >= 300 && r.status < 400) { // /aluno vira /aluno/

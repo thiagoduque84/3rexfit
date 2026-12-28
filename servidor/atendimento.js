@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
 const { soma } = require('./pagamento');
 const saude = require('./saude'), treino = require('./treino'), fatos = require('./fatos'), { citadas, grade } = fatos;
-const MODELO = 'claude-opus-5-6', SITE = 'https://thiagoduque84.github.io/3rexfit/', AGENDAR = SITE + 'agendar/?de=whatsapp', APP = SITE + 'aluno/';
+const MODELO = 'claude-opus-5-6', SITE = 'https://3rexfit.web.app/', AGENDAR = SITE + 'agendar/?de=whatsapp', APP = SITE + 'aluno/';
 const DIARIA = 20, HORA = 3600e3, PAUSA = 12 * HORA, GUARDA = 60, MAX_6H = 40, JUNTA = 2500, PASSOS = 6;
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const JA_ASSUMIDA = /^(A equipe respondeu pelo celular|Assumida pela tela)/;

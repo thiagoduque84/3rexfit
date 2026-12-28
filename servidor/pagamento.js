@@ -3,11 +3,11 @@
    O valor e sempre definido aqui. O aluno so marca a aula depois que a InfinitePay confirma o pagamento. */
 const crypto = require('crypto');
 const { agoraBR, aulaNoDia } = require('./nucleo');
-const VALOR = 20, SITE = 'https://thiagoduque84.github.io', RAIZ = SITE + '/3rexfit';
+const VALOR = 20, SITE = 'https://thiagoduque84.github.io', RAIZ = SITE + '/3rexfit', NOVA = 'https://3rexfit.web.app'; // SITE e RAIZ: onde os arquivos ficam. NOVA: endereco que a gente divulga
 /* Depois de pagar, a pessoa volta para o mesmo endereco em que estava. So valem os enderecos da 3REX. */
 // os tres nomes que o site.sh tenta reservar, nesta ordem
 const RAIZES = { [SITE]: RAIZ, ...Object.fromEntries(['3rexfit', '3rex-fit', '3rextraining'].map(n => ['https://' + n + '.web.app', 'https://' + n + '.web.app'])) };
-const raizDe = origem => (Object.hasOwn(RAIZES, origem || '') ? RAIZES[origem] : RAIZ);
+const raizDe = origem => (Object.hasOwn(RAIZES, origem || '') ? RAIZES[origem] : NOVA);
 const BASE = 'https://api.checkout.infinitepay.io';
 const dig = s => String(s ?? '').replace(/\D/g, '');
 const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -85,7 +85,7 @@ async function repetido({ db, api, agora, id, tx, slug, s }) {
 }
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id);
-  async function novo(b, raiz = RAIZ) {
+  async function novo(b, raiz = NOVA) {
     const p = pessoa(b); if (b.ok !== true) throw erro('Marque a autorização de contato para continuar.');
     const mod = b.mod === undefined ? 'hyrox' : b.mod; if (!Object.hasOwn(MODS, mod)) throw erro('Escolha a modalidade.');
     const id = 'hx' + crypto.randomBytes(16).toString('hex'), t = agoraBR(agora()), cad = b.cpf === undefined && mod === 'hyrox' ? null : cadastro(b, t.dia);
@@ -199,4 +199,4 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
     }
   };
 }
-module.exports = { criar, criarApi, porta, VALOR, SITE, RAIZ, raizDe, erro, codOk, txId, metodo, repetido, soma, pessoa, cadastro, limpa, GUARDA };
+module.exports = { criar, criarApi, porta, VALOR, SITE, RAIZ, NOVA, raizDe, erro, codOk, txId, metodo, repetido, soma, pessoa, cadastro, limpa, GUARDA };
