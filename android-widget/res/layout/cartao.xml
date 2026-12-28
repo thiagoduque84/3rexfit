@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/cartao" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="4dp" android:background="@drawable/cartao">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+    <TextView android:id="@+id/c_numero" style="@style/T.Numero" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+    <ImageView android:id="@+id/c_icone" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="4dp" android:importantForAccessibility="no"/>
+  </LinearLayout>
+  <TextView android:id="@+id/c_nome" style="@style/T.Nome" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/c_sub" style="@style/T.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+</LinearLayout>

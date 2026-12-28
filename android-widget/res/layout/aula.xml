@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/aula" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="10dp" android:background="@drawable/cartao">
+  <TextView android:id="@+id/a_tag" style="@style/T.Nome" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/a_nome" style="@style/T.Nome" android:textSize="17dp" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/a_info" style="@style/T.Sub" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <ProgressBar android:id="@+id/a_barra" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/barra" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="4dp" android:importantForAccessibility="no"/>
+</LinearLayout>
