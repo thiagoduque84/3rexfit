@@ -205,7 +205,7 @@ tr.ck{cursor:pointer}tr.ck:hover td{background:var(--pn)}
 .empty{padding:18px 0;color:var(--mut)}
 /* rodinha de carregando: .gira sozinha dentro das telas, .abre com o símbolo da 3REX ao abrir o sistema */
 .gira{display:block;width:34px;height:34px;margin:6px auto;border-radius:50%;border:4px solid var(--line);border-top-color:var(--pink);border-right-color:var(--blue);animation:gira .9s linear infinite}
-.abre{min-height:calc(100vh - 180px);display:grid;place-items:center}.abre>*{grid-area:1/1}.abre .gira{width:104px;height:104px;margin:0;border-width:5px}.abre img{border-radius:12px}
+.abre{min-height:calc(100vh - 180px);display:grid;place-items:center}.abre>*{grid-area:1/1}.abre .gira{width:104px;height:104px;margin:0;border-width:5px}
 @keyframes gira{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.gira{animation:gira 2.4s linear infinite!important}}
 .bar{height:8px;background:var(--pn);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--blueb)}
@@ -365,7 +365,7 @@ body.tvm{background:#0b0b0d}body.tvm main{max-width:none;padding:0;margin:0}
 .pxl{display:flex;align-items:center;gap:8px;font-weight:800;font-size:clamp(15px,1.3vw,19px);color:#fff}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<main id="v"><div class="abre" role="status" aria-label="Carregando"><span class="gira"></span><img src="../favicon-192.png" alt="" width="52" height="52"></div></main>
+<main id="v"><div class="abre" role="status" aria-label="Carregando"><span class="gira"></span><img src="../simbolo-cinza.png" alt="" width="58" height="55"></div></main>
 </div>
 <style>
 #mo{position:fixed;inset:0;background:rgb(0 0 0/.55);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto;z-index:20}
