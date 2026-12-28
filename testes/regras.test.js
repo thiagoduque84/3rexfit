@@ -134,6 +134,10 @@ test('aluno nao cancela aula com diaria paga, mas marca presenca', async () => {
   await por(dono, 'agenda/' + H, { pg: { ...X({ cid: 'ana', aula: 'hyrox7', valor: 20, pago: true }) } });
   await nao(tira(ana, 'agenda/' + H, 'pg')); await ok(por(ana, 'agenda/' + H, { pg: { pres: '07:00' } }));
 });
+test('aluno poe, troca e tira a propria foto de perfil, e so a dele', async () => {
+  const p = doc(ana, 'clientes/ana'); await ok(setDoc(p, { foto: 'data:image/jpeg;base64,QQ==' }, { merge: true })); await ok(setDoc(p, { foto: 'data:image/jpeg;base64,Qg==' }, { merge: true }));
+  await ok(updateDoc(p, { foto: deleteField() })); await nao(setDoc(doc(ana, 'clientes/bia'), { foto: 'x' }, { merge: true })); await nao(setDoc(p, { foto: 'x', nome: 'Outra' }, { merge: true }));
+});
 test('conta que o servidor nao conferiu nao le nem grava nada', async () => {
   const db = naoConferida;
   await nao(getDocs(query(collection(db, 'clientes'), where('cpf', '==', CPF), limit(1)))); await nao(getDoc(doc(db, 'clientes/ana')));
