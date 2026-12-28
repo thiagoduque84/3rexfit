@@ -3880,9 +3880,9 @@ avaliacao(){avLiga($('apc'),AP,()=>renderAP())},
 inicio(){apRosBt();apAvBt();const ckb=$('apc').querySelector('[data-ck]');if(ckb)ckb.onclick=ckScan;const pyb=$('apc').querySelector('[data-pay]');if(pyb)pyb.onclick=apCartao;$('apc').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.go;renderAP()});$('apc').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{AP.tab='treinos';AP.tid=b.dataset.tr;AP.ses=null;renderAP()})},
 treinos(){if(!Object.keys(AP.tre).length||AP.troca)return quizBind();const EX=()=>(AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[];$('apc').querySelectorAll('[data-troca]').forEach(b=>b.onclick=()=>{trocaIni();renderAP();$('apc').scrollTop=0});const q=s=>$('apc').querySelectorAll(s),W=()=>{const k=AP.tid+':'+AP.ses;return AP.wk[k]=AP.wk[k]||{}},X=i=>{const w=W();return w[i]=w[i]||{sets:[],kg:[]}};
   const ex=i=>((AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[])[i];
-  const fim=i=>{const x=X(i);x.done=true;AP.open=null;const e2=(AP.tre[AP.tid].sessoes[AP.ses].ex||[]);const g=bsGr(e2,i),fk=k=>!W()[k]?.done,pg=g.find(k=>k>i&&fk(k))??g.find(fk),nx=pg??e2.findIndex((e,k)=>fk(k));AP.open=nx>=0?nx:null;renderAP()};
+  const fim=i=>{const x=X(i);x.done=true;const g=bsGr(EX(),i),fk=k=>!W()[k]?.done;AP.open=g.find(k=>k>i&&fk(k))??g.find(fk)??null;renderAP()};
   q('[data-tr]').forEach(b=>b.onclick=()=>{AP.tid=b.dataset.tr;AP.ses=null;renderAP()});q('[data-back]').forEach(b=>b.onclick=()=>{AP.tid=null;renderAP()});
-  q('[data-se]').forEach(b=>b.onclick=()=>{AP.ses=+b.dataset.se;const w=W(),e2=AP.tre[AP.tid].sessoes[AP.ses].ex||[];const nx=e2.findIndex((e,k)=>!w[k]?.done);AP.open=nx>=0?nx:null;renderAP();$('apc').scrollTop=0});
+  q('[data-se]').forEach(b=>b.onclick=()=>{AP.ses=+b.dataset.se;AP.open=null;renderAP();$('apc').scrollTop=0});
   q('[data-ses-back]').forEach(b=>b.onclick=()=>{AP.ses=null;renderAP()});
   q('[data-op]').forEach(b=>b.onclick=()=>{const i=+b.dataset.op;if(X(i).done){X(i).done=false;X(i).sets=[]}AP.open=AP.open===i?null:i;renderAP()});
   q('[data-kg]').forEach(inp=>inp.oninput=()=>{const[i,j]=inp.dataset.kg.split(':').map(Number);X(i).kg[j]=inp.value});
