@@ -126,8 +126,8 @@ const mn=m=>V.mods[m]?.nome||m,junta=l=>l.length<2?l.join(''):l.slice(0,-1).join
 const base=n=>{const s=String(n).replace(/\s*\(.*$/,'').split(' - ')[0].replace(/^\s*(?:plano|3rex)\s+/i,'').replace(/^\s*(?:plano|3rex)\s+/i,'').trim()||String(n);return s===s.toUpperCase()?s.toLowerCase().replace(/(^|\s)(\p{L})/gu,(x,a,b)=>a+b.toUpperCase()):s};
 const opNome=p=>p.mods.length?p.mods.map(mn).join(' + '):p.nome;
 const pmes=g=>g.valor/(MESES[g.per]||1),diasDe=m=>new Set((V.mods[m]?.grade||[]).flatMap(x=>x.dias)).size||7,livre=(p,m)=>!p.lim[m]||p.lim[m]>=diasDe(m);
-/* limite igual ao número de dias com aula é o mesmo que livre: diz as duas coisas, para não parecer restrição nem prometer aula que não existe */
-const vezes=(p,m)=>!p.lim[m]?'quantas vezes quiser':livre(p,m)?`todos os dias${/muscula/i.test(mn(m))?'':' de aula'} (${p.lim[m]}x por semana)`:'até '+p.lim[m]+'x por semana',cap=t=>t[0].toUpperCase()+t.slice(1);
+/* só a quantidade por semana que o plano libera (pedido do Thiago) */
+const vezes=(p,m)=>p.lim[m]?p.lim[m]+'x por semana':'sem limite',cap=t=>t[0].toUpperCase()+t.slice(1);
 function monta(){
   const l=V.planos.filter(p=>p.compra).sort((a,b)=>a.valor-b.valor),g={};l.forEach(p=>{P[p.id]=p;const k=base(p.nome).toLowerCase()+p.valor+p.periodo;(g[k]=g[k]||{nome:base(p.nome),valor:p.valor,per:p.periodo,ops:[]}).ops.push(p)});
   Object.values(g).forEach(x=>x.ops.sort((a,b)=>ordem(opNome(a),opNome(b))||a.mods.length-b.mods.length));
