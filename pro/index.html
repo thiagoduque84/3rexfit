@@ -2160,8 +2160,8 @@ function tvNext(){if(TVT||!TVQ.length||!$('tvw'))return;const x=TVQ.shift(),c=x.
    <div class="bar2"><i></i></div></div>`;
   beep(990,.12);TVT=setTimeout(()=>{TVT=null;if($('tvw'))$('tvw').innerHTML='';tvNext()},6000)}
 /* ---------- reconhecimento facial ----------
-   Tudo roda no navegador: em rostos/{cid} fica só o código numérico e a autorização. No cadastro, uma das fotos vira a foto de perfil de quem ainda não tem (clientes/{cid}.foto); as outras imagens da câmera não são gravadas nem enviadas. */
-const FLIM=.43,FFOLGA=.06,FTERMO='Autorizo a 3REX Training Club a usar meu rosto para fazer check-in na academia. Para isso, o sistema guarda um código numérico do rosto. Se eu ainda não tiver foto de perfil, uma das fotos tiradas agora será usada, e posso trocar ou remover essa foto quando quiser. Também posso pedir para apagar o rosto quando quiser e continuar usando o QR Code.';
+   Tudo roda no navegador: em rostos/{cid} fica só o código numérico e a autorização. No cadastro, uma das fotos vira a foto de perfil de quem ainda não tem (clientes/{cid}.foto), e quem se cadastrou antes disso ganha a foto no check-in pela câmera; as outras imagens da câmera não são gravadas nem enviadas. */
+const FLIM=.43,FFOLGA=.06,FTERMO='Autorizo a 3REX Training Club a usar meu rosto para fazer check-in na academia. Para isso, o sistema guarda um código numérico do rosto. Autorizo também que uma das fotos tiradas agora seja usada como minha foto de perfil, se eu ainda não tiver uma. Depois posso trocar por outra foto da minha escolha ou remover, quando quiser. Também posso pedir para apagar o rosto quando quiser e continuar usando o QR Code.';
 let FLIB=null,FT=null,FROS={},FUN=null;
 const fPode=()=>!!window.HOST&&['sistema','pro','tv','aluno'].includes(HOST.mode);
 const fBase=()=>new URL((HOST.mode==='sistema'?'':'../')+'face/',location.origin+location.pathname.replace(/[^/]*$/,'')).href;
@@ -2206,7 +2206,7 @@ const fReabre=()=>{if(FT){fTvDesliga();fTvInit();if(!FT)fTvLiga()}};
 window.addEventListener('storage',e=>{if(e.key==='3rexCam'&&$('tface')&&e.oldValue&&e.newValue&&JSON.parse(e.oldValue).res!==JSON.parse(e.newValue).res)fReabre()});
 function fInfo(){const e=$('fci');if(!e)return;const t=!FT||!FL.w?'Para ver a medição, clique em Ligar câmera no quadro acima.':`Câmera em ${FL.w} × ${FL.h}${FL.fps?' · '+FL.fps+' quadros por segundo':''}`+(FL.l===null?'':` · Luz ${FL.cr?'no rosto':'no ambiente'}: ${FL.l<45?'muito fraca. Vale acender mais uma luz na frente do aluno':FL.l<85?'fraca, compensada pelo sistema':FL.l>190?'forte demais. Evite luz direta na câmera':'boa'}`)+'.';if(e.textContent!==t)e.textContent=t}
 function fTvInit(){const e=$('tface');if(!e)return;if(FT)fTvDesliga();clearTimeout(fTvInit.t);
-  e.innerHTML=`<div class="fq"><video class="fv" hidden></video><span class="mi fi">face</span><i class="fov"></i><button id="tfb">Ligar câmera</button></div><div class="fx"><b class="ft">${fPode()?'Câmera desligada':'Reconhecimento facial: só no sistema online'}</b><small>A câmera serve só para o check-in de quem cadastrou o rosto. Nenhuma imagem é gravada.</small></div>`;e.dataset.c='off';
+  e.innerHTML=`<div class="fq"><video class="fv" hidden></video><span class="mi fi">face</span><i class="fov"></i><button id="tfb">Ligar câmera</button></div><div class="fx"><b class="ft">${fPode()?'Câmera desligada':'Reconhecimento facial: só no sistema online'}</b><small>A câmera serve para o check-in de quem cadastrou o rosto. Só é guardada uma foto de perfil, para quem não tem.</small></div>`;e.dataset.c='off';
   if(!fPode()){$('tfb').hidden=true;return}
   $('tfb').onclick=()=>{if(FT){fTvDesliga();fTvInit()}else fTvLiga()};if(document.body.classList.contains('tvm'))fTvLiga()}
 async function fTvLiga(){clearTimeout(fTvInit.t);const e=$('tface'),v=e.querySelector('video'),T=FT={on:true,st:null,cid:null,n:0,nao:0,cool:{},ate:0};fSt('Ligando a câmera…','load');$('tfb').textContent='Desligar câmera';
@@ -2220,24 +2220,31 @@ async function fTvLiga(){clearTimeout(fTvInit.t);const e=$('tface'),v=e.querySel
 async function fLoop(f,v,T){while(T.on){if(view!=='checkin'||!v.isConnected){fTvDesliga();return}
     try{const t=Date.now(),m=Object.keys(S.cli).length?await fMaior(f,v):null;
       if(!m||m.larg<.13){T.cid=null;T.n=T.nao=0;if(t>T.ate)fSt('Olhe para a câmera para fazer o check-in','ok')}
-      else if(t>T.ate){const c=await fCodigo(f,v,m.box);
+      else if(t>T.ate){const rt=m.n<2&&!(FL.l<45)&&(!T.cid||fSemFoto(T.cid))?fRetrato(v,m.box):null,c=await fCodigo(f,v,m.box);
         if(!c||c.giro<.16||c.giro>.84)fSt('Olhe de frente para a câmera','ok');
-        else{const q=fQuem(c.d,FROS);if(q){T.nao=0;T.n=q===T.cid?T.n+1:1;T.cid=q;fSt('Reconhecendo…','load');if(T.n>=3){T.n=0;await fEntrou(q,T)}}
+        else{const q=fQuem(c.d,FROS);if(q){T.nao=0;if(q!==T.cid||T.n===0)T.ft=null;T.n=q===T.cid?T.n+1:1;T.cid=q;if(rt&&c.giro>.25&&c.giro<.75&&fSemFoto(q)&&(!T.ft||c.olho>T.ft.olho))T.ft={cid:q,c:rt,olho:c.olho};fSt('Reconhecendo…','load');if(T.n>=3){T.n=0;await fEntrou(q,T)}}
           else{T.cid=null;T.n=0;if(++T.nao>=6){T.nao=0;T.ate=Date.now()+4000;fSt('Não reconheci. Tente de novo ou use o QR Code ao lado.','er')}else fSt('Reconhecendo…','load')}}}
     }catch(x){console.error('rosto',x)}
     await new Promise(z=>setTimeout(z,T.cid?80:300))}}
+/* nunca teve foto de perfil; quem removeu a sua fica com foto:'' e não ganha outra */
+const fSemFoto=cid=>!!S.cli[cid]&&S.cli[cid].foto===undefined;
+/* cadastrou o rosto antes de a foto vir junto: ganha a foto no check-in pelo rosto */
+const fPoeFoto=(cid,T)=>{const x=T.ft;T.ft=null;if(x?.cid===cid&&fSemFoto(cid))db.doc('clientes/'+cid).update({foto:x.c.toDataURL('image/jpeg',.82)}).catch(e=>console.error('foto',e))};
+/* aviso de 18/01/2027 sobre a foto de perfil: entra uma vez em Automações, onde dá para mudar, desligar ou excluir */
+async function fAviso(){if(today()>='2027-01-18')return;try{if((await db.doc('config/fotoPerfil').get()).exists)return;
+  await db.lote([['config/fotoPerfil',{aviso:today()}],['automacoes/fotoperfil',{nome:'Trocar a foto de perfil',on:true,gat:'data',data:'2027-01-18',hora:'10:00',dias:0,pub:'ativos',tit:'Sua foto de perfil no app',txt:'Oi, {nome}! Se faltava sua foto de perfil, usamos uma tirada no check-in pelo rosto. Para trocar ou remover, abra o app, toque em Perfil e depois no + ao lado da foto.',criado:agoraTs()}]])}catch(e){console.error('aviso',e)}}
 async function fEntrou(cid,T){const c=S.cli[cid],nm=pn(c.nome),t=Date.now();if(T.cool[cid]>t){T.ate=t+1500;const ja=Object.values(S.chk).find(x=>x.cid===cid);fSt(ja?nm+', seu check-in já foi feito às '+ja.hora+'.':nm+', fale com a recepção.',ja?'bom':'er');return}
   T.cool[cid]=t+120000;T.ate=t+3000;
   if(c.origem&&c.origem!=='Particular'){fSt('Olá, '+nm+'! Faça o check-in pelo app '+(/^(gympass|wellhub)/i.test(c.origem)?'Wellhub':c.origem)+'.','bom');T.ate=t+6000;return}
   fSt('Olá, '+nm+'!','bom');
-  try{const z=await ckApp(cid,'rosto');if(z.ja){fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'bom');T.ate=Date.now()+4000}else if(z.ok)fSt('Check-in feito, '+nm+'!','bom');else{fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'er');T.ate=Date.now()+7000;if(!z.bloq){TVQ.push({cid,nome:c.nome,neg:true,msg:z.msg});tvNext()}}}
+  try{const z=await ckApp(cid,'rosto');if(z.ok)fPoeFoto(cid,T);if(z.ja){fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'bom');T.ate=Date.now()+4000}else if(z.ok)fSt('Check-in feito, '+nm+'!','bom');else{fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'er');T.ate=Date.now()+7000;if(!z.bloq){TVQ.push({cid,nome:c.nome,neg:true,msg:z.msg});tvNext()}}}
   catch(x){console.error(x);T.cool[cid]=0;T.ate=Date.now()+4000;fSt('Sem conexão agora. Tente de novo ou fale com a recepção.','er')}}
 /* ficha do aluno */
 /* no app: AP.ros fica undefined enquanto carrega ou se o banco ainda não libera; aí o quadro não aparece */
 const apMenor=c=>{const i=idade(c.nascimento);return i===null||i<18};
 function apRosto(c,ini){const R=AP.ros;if(!fPode()||R===undefined||parc(c))return '';const ok=R?.aut&&fCods(R).length;
   /* quem cadastrou o rosto antes de a foto de perfil vir junto */
-  if(ini&&ok&&!c.foto)return `<button class="ap-cki ros" data-ftp><span class="mi">add_a_photo</span><div><b>Coloque sua foto</b><small>Falta só a foto de perfil</small></div></button>`;
+  if(ini&&ok&&c.foto===undefined)return `<button class="ap-cki ros" data-ftp><span class="mi">add_a_photo</span><div><b>Coloque sua foto</b><small>Falta só a foto de perfil</small></div></button>`;
   if(ini)return !ok&&(cStat(c)!=='ativo'||apMenor(c))?'':`<button class="ap-cki ros${ok?' ok':''}" data-ros><span class="mi">${ok?'check_circle':'face'}</span><div><b>${ok?'Facial cadastrada':'Cadastre seu rosto'}</b><small>${ok?'É só olhar para a câmera':'Check-in só olhando para a câmera'}</small></div></button>`;
   return `<h3 class="ap-h">Check-in pelo rosto</h3><button class="ap-card ap-tap" data-ros><div><b>${ok?'Rosto cadastrado':'Cadastrar meu rosto'}</b><small>${ok?'Desde '+fd(R.em)+' · toque para ver ou apagar':'Faça check-in só olhando para a câmera'}</small></div><span class="mi"${ok?' style="color:#1fa34a"':''}>${ok?'check_circle':'chevron_right'}</span></button>`}
 const apRosBt=()=>{$('apc').querySelectorAll('[data-ros]').forEach(b=>b.onclick=()=>openModal({kind:'rosto',cid:AP.cid,ap:true}));$('apc').querySelectorAll('[data-ftp]').forEach(b=>b.onclick=()=>openModal({kind:'fsrc',cid:AP.cid}))};
@@ -4237,7 +4244,7 @@ function renderModal(){
     b.innerHTML=`<h2>Foto de perfil</h2><div class="fsrc"><label><span class="mi">photo_library</span>Escolher da galeria<input type="file" accept="image/*" id="fs_g" hidden></label><label><span class="mi">photo_camera</span>Tirar foto agora<input type="file" accept="image/*" capture="user" id="fs_c" hidden></label></div>
     ${S.cli[M.cid]?.foto?'<button class="l" id="fs_rm" style="color:var(--pink)">Remover foto atual</button>':''}<div class="acts"><button class="bcn" id="m_x">Cancelar</button></div>`;
     const go2=e=>{const f=e.target.files[0];if(f)fotoUp(M.cid,f)};$('fs_g').onchange=go2;$('fs_c').onchange=go2;
-    if($('fs_rm'))twoStep($('fs_rm'),async()=>{try{const r=S.cli[M.cid]._raw;const{foto,contrato,...rest}=r;await db.doc('clientes/'+M.cid).set(rest);closeModal();toast('Foto removida.')}catch(e){fail(e)}},'Confirmar remoção');
+    if($('fs_rm'))twoStep($('fs_rm'),async()=>{try{await db.doc('clientes/'+M.cid).update({foto:''});closeModal();toast('Foto removida.')}catch(e){fail(e)}},'Confirmar remoção');
   }
   else if(k==='crop'){if(!CROP)return closeModal();
     b.innerHTML=`<h2>Ajustar foto</h2><p class="mut" style="margin:0">Arraste a foto para posicionar o rosto no círculo e use a barra para aproximar.</p>
@@ -4425,7 +4432,7 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   try{db=await HOST.start()}catch(e){console.error(e);db=null}
   if(!db){clearTimeout(timer);st('Banco indisponível');$('v').innerHTML='<p class="empty">Não foi possível conectar ao banco de dados. Entre na sua conta do Claude e abra o 3REX FIT de novo.</p>';return}
   ready=true;if(HOST.mode==='aluno'){alunoInit();return}if(HOST.mode==='agendar'){agendarInit();return}
-  subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea',()=>{leadPres();fill()});subCol('automacoes','aut');subCol('mensagens','msg');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subDias();subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
+  fAviso();subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea',()=>{leadPres();fill()});subCol('automacoes','aut');subCol('mensagens','msg');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subDias();subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg;else db.doc('config/checkin').set({seg:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}).catch(()=>{})},errSnap);
   if(HOST.mode==='sistema')atAviso();
   subDia();db.doc('config/app').onSnapshot(s=>{S.cfgApp=s.exists?s.data():{};fill()},errSnap);db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};if($('tmin')&&document.activeElement!==$('tmin'))$('tmin').value=String(tMin());fill()},errSnap);if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/totalpass').onSnapshot(s=>{S.tpSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/wellhub').onSnapshot(s=>{S.whSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});db.doc('config/pix').onSnapshot(s=>{S.cfgPix=s.exists?s.data():{};fill()},errSnap);db.doc('config/wifi').onSnapshot(s=>{S.cfgWifi=s.exists?s.data():{};fill()},errSnap);subMap('negados/'+today(),l=>{S.neg=l;fill()});subVen();setWeek(today());
