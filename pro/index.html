@@ -754,7 +754,6 @@ const daysTo=s=>Math.round((new Date(s+'T12:00')-new Date(today()+'T12:00'))/864
 const idade=n=>{if(!n)return null;const b=new Date(n+'T12:00'),t=new Date();let a=t.getFullYear()-b.getFullYear();if(t.getMonth()<b.getMonth()||(t.getMonth()===b.getMonth()&&t.getDate()<b.getDate()))a--;return a};
 const monthsBetween=(a,b)=>{const r=[];let [y,m]=a.split('-').map(Number);const [y2,m2]=b.split('-').map(Number);while((y<y2||(y===y2&&m<=m2))&&r.length<36){r.push(y+'-'+p2(m));m++;if(m>12){m=1;y++}}return r};
 const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-const ORIG=['Particular','Wellhub','TotalPass'];
 const DOBRAS=['Peitoral','Axilar média','Tríceps','Subescapular','Abdominal','Suprailíaca','Coxa'];
 const PERIM=['Pescoço','Ombro','Braço relaxado direito','Braço relaxado esquerdo','Braço contraído direito','Braço contraído esquerdo','Antebraço direito','Antebraço esquerdo','Punho','Tórax','Peitoral','Cintura','Abdômen','Quadril','Coxa direita','Coxa esquerda','Panturrilha direita','Panturrilha esquerda'];
 const TIPOS_T=['Musculação','Hipertrofia','Emagrecimento','Força','Resistência','Reabilitação Física','Condicionamento Físico','Funcional'];
@@ -777,17 +776,15 @@ const CAR=1,BLQ=15; // dias de carência depois do vencimento e dias bloqueado (
 const kAct=k=>!cancOk(k)&&(k.diaria?k.inicio<=today()&&today()<=k.fim:today()<=addD(k.fim,CAR));
 const kBlq=k=>!cancOk(k)&&!k.diaria&&today()>addD(k.fim,CAR)&&today()<=addD(k.fim,CAR+BLQ);
 const ativo=c=>(c._ks||[]).some(kAct);
-function cStat(c){const ks=c._ks||[];if(ks.some(k=>kAct(k)&&suspHoje(k))&&!ks.some(k=>kAct(k)&&!suspHoje(k)))return 'susp';if(ks.some(kAct)||dParc(c))return 'ativo';if(parc(c))return 'agd';if(ks.some(kBlq))return 'venc';return 'inat'}
+function cStat(c){const ks=c._ks||[];if(ks.some(k=>kAct(k)&&suspHoje(k))&&!ks.some(k=>kAct(k)&&!suspHoje(k)))return 'susp';if(ks.some(kAct)||dParc(c))return 'ativo';if(ks.some(kBlq))return 'venc';return 'inat'}
 /* Wellhub e TotalPass entram como diária: vale no dia do check-in (ou da aula reservada para hoje) e acaba à meia-noite.
-   Não é regra do perfil: qualquer aluno sem plano ativo que faça check-in por eles fica liberado naquele dia. Quem compra plano da 3REX vira particular, mesmo que o cadastro (origem) ainda diga Wellhub ou TotalPass. */
+   Não é regra do perfil: a diária nasce do check-in (ou da reserva) que chega pela integração. O campo origem do cadastro, que veio da importação do Next Fit, não limita nem marca ninguém. */
 /* sem CPF ou nascimento o aluno não entra no app: é o caso do cadastro criado sozinho pelo check-in do Wellhub */
 const semApp=c=>!!c&&(!cpfOk(c.cpf)||!c.nascimento);
 const nPar=s=>/^(wellhub|gympass)/i.test(s||'')?'Wellhub':/^total/i.test(s||'')?'TotalPass':'';
-/* origem do cadastro, enquanto a pessoa nunca comprou plano aqui (contrato importado do Next Fit, nf, não conta) */
-const oPar=c=>(c?._ks||[]).some(k=>!k.diaria&&!k.nf)?'':nPar(c?.origem);
 /* nome do app parceiro que liberou a diária de hoje, ou vazio */
-const dParc=c=>{if(!c?._id)return '';const h=today(),o=oPar(c),v=(l,f)=>{for(const x of Object.values(l||{}))if(x.cid===c._id){const n=f(x)||o;if(n)return n}return ''};return v(S.chk,x=>nPar(x.origem))||v(S.wk?.[h],rPar)||v(AP&&AP.ag?.[h],rPar)};
-const DOT={ativo:['#1fa34a','Ativo'],venc:['#e5287f','Vencido (bloqueado)'],susp:['#f0a500','Suspenso'],agd:['#5b7fb5','Wellhub/TotalPass sem check-in hoje'],inat:['#9aa0a6','Inativo']};
+const dParc=c=>{if(!c?._id)return '';const h=today(),v=(l,f)=>{for(const x of Object.values(l||{}))if(x.cid===c._id&&f(x))return f(x);return ''};return v(S.chk,x=>nPar(x.origem))||v(S.wk?.[h],rPar)||v(AP&&AP.ag?.[h],rPar)};
+const DOT={ativo:['#1fa34a','Ativo'],venc:['#e5287f','Vencido (bloqueado)'],susp:['#f0a500','Suspenso'],inat:['#9aa0a6','Inativo']};
 const dot=c=>{const[s,l]=DOT[cStat(c)];return `<i class="dot" style="background:${s}" title="${l}" aria-label="${l}"></i>`};
 function kList(r){const m={...(r.contratos||{})};if(r.contrato&&r.contrato.venda&&!m[r.contrato.venda])m[r.contrato.venda]=r.contrato;return Object.entries(m).map(([id,k])=>{const oi=k.anterior?.k?.inicio;return {...k,inicio:oi&&oi<k.inicio?oi:k.inicio,venda:id}})}
 function prim(ks){const a=ks.filter(kAct).sort((x,y)=>y.fim.localeCompare(x.fim));return a[0]||ks.slice().sort((x,y)=>!!x.diaria-!!y.diaria||(y.fim||'').localeCompare(x.fim||''))[0]||null}
@@ -816,7 +813,6 @@ function sit(c){
   if(ativo(c)&&encProg(c.contrato))return `<span class="tag pe">Encerra em ${fd(encDia(c.contrato))}</span>`;
   if(ativo(c)&&c.contrato.fim<today())return `<span class="tag pe">Venceu ${fd(c.contrato.fim)} · renovar hoje</span>`;
   if(ativo(c)){const n=daysTo(c.contrato.fim);return n<=5?`<span class="tag pe">Vence ${n===0?'hoje':'em '+n+' dia'+(n>1?'s':'')}</span>`:`<span class="tag ok">Ativo até ${fd(c.contrato.fim)}</span>`}
-  if(parc(c))return `<span class="tag">${parc(c)} · aguardando check-in</span>`;
   if(cStat(c)==='venc')return `<span class="tag at">Vencido em ${fd(c.contrato.fim)} · bloqueado</span>`;
   return `<span class="tag">Inativo</span>`;
 }
@@ -2414,7 +2410,7 @@ async function usoSem(cid,mod,date){const dias=semDias(date);
   const ag=await docsLista('agenda',dias);return Object.entries(ag).reduce((n,[d,l])=>n+Object.values(l).filter(x=>x.cid===cid&&!rPar(x)&&S.aul[x.aula]?.mod===mod&&(x.pres||rolaDia(d,x.aula))).length,0)}
 const migra=m=>/pilates/i.test(mNome(m))?'Para fazer mais aulas, fale com a recepção sobre mudar de plano.':'Para fazer mais, migre para o plano Plus. Procure a recepção.';
 /* Wellhub e TotalPass: agendam e fazem check-in no app deles. Com plano da 3REX em dia, valem as regras do plano */
-const parc=c=>!c||ativo(c)?'':dParc(c)||oPar(c);
+const parc=c=>!c||ativo(c)?'':dParc(c);
 /* cada aula abre para o aluno no dia anterior, quando termina aquele mesmo horário */
 const abreEm=(d,a)=>({d:addD(d,-1),h:a.fim||a.hora});
 const jaAbriu=(d,a)=>{const x=abreEm(d,a),t=today();return t>x.d||(t===x.d&&now()>=x.h)};
@@ -2457,7 +2453,7 @@ const RELS=[
  ['Financeiro','rplano','Receita por plano','Quanto cada plano faturou'],
  ['Oportunidades','leads','Oportunidades e experimentais','Aulas experimentais e conversão em matrícula']];
 let REL={id:null,f:{},out:null,key:''};const RC={};
-const SITL={ativo:'Ativo',venc:'Bloqueado',agd:'Aguardando check-in',inat:'Inativo',susp:'Suspenso'};
+const SITL={ativo:'Ativo',venc:'Bloqueado',inat:'Inativo',susp:'Suspenso'};
 function perDe(f){const t=today(),d=new Date(t+'T12:00');const p=f.per||'mes';
   if(p==='hoje')return [t,t];if(p==='semana')return [semIni(t),t];if(p==='mes')return [t.slice(0,8)+'01',t];
   if(p==='mesant'){const x=new Date(d.getFullYear(),d.getMonth()-1,1),y=new Date(d.getFullYear(),d.getMonth(),0);return [ld(x),ld(y)]}
@@ -2491,7 +2487,7 @@ async function relCalc(id,f){const t=today(),C=Object.entries(S.cli);
       rows:l.map(([i,c,k,s])=>row([fd(k.fim),{t:c.nome,h:cl(i,c.nome)},k.plano+(k.cancelado?' (encerrado)':''),SITL[s],ftel(c.telefone),{t:'',h:wl(c.telefone,'Oi, '+pn(c.nome)+'! Sentimos sua falta na 3REX. Temos uma condição especial para você voltar. Posso te contar?')}]))}}
   if(id==='porplano'){const g={};C.forEach(([i,c])=>(c._ks||[]).filter(kAct).forEach(k=>{const x=g[k.planoId]=g[k.planoId]||{n:0,v:0,nome:k.plano};x.n++;x.v+=+(k.preco??S.pla[k.planoId]?.valor??k.valor)||0}));
     const wh=C.filter(([,c])=>parc(c)==='Wellhub').length,tp=C.filter(([,c])=>parc(c)==='TotalPass').length,l=Object.values(g).sort((a,b)=>b.n-a.n),tot=l.reduce((s,x)=>s+x.n,0);
-    return {kpi:[['Contratos ativos',tot],['Receita mensal estimada',brl(l.reduce((s,x)=>s+x.v,0))],['Wellhub',wh],['TotalPass',tp]],cols:['Plano','Alunos ativos','%','Valor mensal'],bars:1,
+    return {kpi:[['Contratos ativos',tot],['Receita mensal estimada',brl(l.reduce((s,x)=>s+x.v,0))],['Wellhub hoje',wh],['TotalPass hoje',tp]],cols:['Plano','Alunos ativos','%','Valor mensal'],bars:1,
       rows:l.map(x=>row([x.nome,x.n,{t:Math.round(100*x.n/(tot||1))+'%',h:`<span class="rbar"><i style="width:${Math.round(100*x.n/(tot||1))}%"></i></span>${Math.round(100*x.n/(tot||1))}%`},brl(x.v)]))}}
   if(id==='checkins'||id==='freq'){const [a,b]=perDe(f),ck=await lerDias('checkins',diasEntre(a,b));let l=[];Object.entries(ck).forEach(([d,m])=>Object.values(m).forEach(x=>l.push({...x,d})));
     if(f.mod)l=l.filter(x=>x.mod===f.mod);if(f.org)l=l.filter(x=>(x.origem||'Particular')===f.org);
@@ -2909,10 +2905,10 @@ const VIEWS=['inicio','recepcao','clientes','agenda','feriados','financeiro','tr
 /* ---------- ajuda: guia do sistema ---------- */
 const AJ=[
 ['Clientes','people',[
- ['Cadastrar um aluno novo','matricular matricula cadastro novo cliente aluno registrar incluir adicionar',['Abra <b>Clientes</b> e toque em <b>+ Novo cliente</b>.','Preencha nome, CPF, data de nascimento e telefone. O aluno usa o CPF e o nascimento para entrar no app.','Em <b>Origem</b>, escolha Particular, Wellhub ou TotalPass.','Toque em <b>Cadastrar e vender plano</b>. Para aluno particular, a venda do plano abre em seguida.'],'clientes'],
+ ['Cadastrar um aluno novo','matricular matricula cadastro novo cliente aluno registrar incluir adicionar',['Abra <b>Clientes</b> e toque em <b>+ Novo cliente</b>.','Preencha nome, CPF, data de nascimento e telefone. O aluno usa o CPF e o nascimento para entrar no app.','Toque em <b>Cadastrar e vender plano</b>. A venda do plano abre em seguida.'],'clientes'],
  ['Trazer os alunos do Next Fit','importar importacao next fit nextfit planilha excel migrar trazer passar alunos',['Abra <b>Clientes</b> e toque em <b>Importar</b>.','Exporte do Next Fit os relatórios <b>Clientes</b> e <b>Contratos a vencer</b>, em Excel.','Importe um de cada vez, começando por Clientes. Confira o resumo e toque em <b>Importar</b>.','Pode repetir quando quiser: quem já está no sistema não é duplicado.','Se algo sair errado, use <b>Desfazer</b> na mesma página.'],'importar'],
  ['Corrigir os dados ou trocar a foto do aluno','colocar editar alterar mudar telefone email nome cpf nascimento foto cadastro origem',['Abra <b>Clientes</b> e toque no nome do aluno.','Para corrigir os dados, toque em <b>Cadastro</b>, altere e toque em <b>Salvar</b>.','Para trocar a foto, toque no <b>+</b> rosa em cima da foto.'],'clientes'],
- ['Entender as cores do aluno','situacao ativo vencido suspenso inativo bolinha cor verde vermelho status',['<b>Ativo</b>: plano em dia.','<b>Vencido</b>: o plano acabou e o check-in fica bloqueado até renovar.','<b>Suspenso</b>: o plano está parado por um tempo.','<b>Inativo</b>: não tem plano.','<b>Wellhub e TotalPass</b>: ficam ativos só no dia do check-in, até a meia-noite. Depois, aguardam o próximo.','Em <b>Clientes</b>, use o filtro ao lado da busca para ver só um grupo.'],'clientes'],
+ ['Entender as cores do aluno','situacao ativo vencido suspenso inativo bolinha cor verde vermelho status',['<b>Ativo</b>: plano em dia.','<b>Vencido</b>: o plano acabou e o check-in fica bloqueado até renovar.','<b>Suspenso</b>: o plano está parado por um tempo.','<b>Inativo</b>: não tem plano.','<b>Wellhub e TotalPass</b>: ficam ativos só no dia do check-in, até a meia-noite. Depois, voltam a ficar inativos, a não ser que tenham um plano da 3REX.','Em <b>Clientes</b>, use o filtro ao lado da busca para ver só um grupo.'],'clientes'],
  ['Excluir (apagar) um cadastro','apagar deletar remover excluir cliente aluno',['Abra a ficha do aluno e toque em <b>Excluir</b>.','Leia o que será apagado e toque em <b>Excluir de vez</b>.','Os recebimentos continuam no Financeiro.','<b>Atenção:</b> não dá para desfazer. Se o aluno só parou de treinar, deixe o cadastro: ele fica como inativo e pode voltar depois.'],'clientes']]],
 ['Planos e contratos','content_paste',[
  ['Vender um plano','venda vender contratar plano matricula desconto pagamento receber',['Abra a ficha do aluno e toque em <b>Novo plano</b>.','Escolha o plano e toque em <b>Continuar</b>.','Coloque o desconto, se tiver, e confirme o recebimento.','No fim, envie o comprovante pelo WhatsApp ou copie o texto.'],'clientes'],
@@ -2927,7 +2923,7 @@ const AJ=[
  ['Mudar os horários e as vagas','grade horario aula criar excluir vagas professor dias horarios',['Abra a <b>Agenda</b> e toque em <b>Grade de horários</b>.','Para criar, escolha a modalidade, o professor, o início, o fim, os dias e as vagas. Depois toque em <b>Adicionar horário</b>.','Para tirar um horário, toque em <b>Excluir</b> e confirme.','Vagas em 0 quer dizer sem limite e sem agendamento, como na musculação.'],'agenda']]],
 ['Check-in','how_to_reg',[
  ['Fazer o check-in de quem está sem celular','checkin check-in entrada chegou recepcao',['No <b>Início</b>, toque no quadro <b>check-ins hoje</b>.','Busque o aluno pelo nome, CPF ou telefone.','Toque em <b>Check-in</b>. Se ele tiver aula agendada perto desse horário, a presença é marcada junto.'],'recepcao'],
- ['Check-in do Wellhub e da TotalPass','wellhub gympass totalpass hub parceiro checkin facial rosto app agendamento',['O aluno agenda a aula e faz o check-in <b>no app do Wellhub ou da TotalPass</b>. Ele não cadastra o rosto nem usa o QR Code da TV.','Cada check-in vale como <b>diária de um dia</b>, até a meia-noite. Se ele comprar um plano da 3REX, passa a valer o plano: cadastra o rosto, usa o QR Code e agenda pelo nosso app, sem mudar nada no cadastro.','Se um aluno <b>sem plano ativo</b> entrar pelo Wellhub ou pela TotalPass, toque em <b>Check-in</b> no quadro <b>check-ins hoje</b> e escolha a diária.','Quando a integração recebe o check-in, ele entra sozinho nos check-ins do dia. Se o aluno estiver agendado na aula do dia, fica verde na Agenda.','Na TotalPass, o aluno é achado pelo <b>CPF</b>. No Wellhub, pelo <b>Número do Wellhub</b>: na primeira vez o sistema procura pelo e-mail, telefone ou nome e, se não achar, cria o cadastro. Para liberar o app, toque em <b>Completar cadastro</b> nos check-ins de hoje e preencha o CPF, a data de nascimento e o telefone.','<b>Reservas:</b> com a integração ligada, entram sozinhas na <b>Agenda</b>. Se você tirar o aluno da aula, a reserva é cancelada lá também.','<b>Enquanto a integração não estiver ligada</b>, agende o aluno pela <b>Agenda</b> e faça o check-in pelo quadro <b>check-ins hoje</b>, no Início.'],'recepcao'],
+ ['Check-in do Wellhub e da TotalPass','wellhub gympass totalpass hub parceiro checkin facial rosto app agendamento',['O aluno agenda a aula e faz o check-in <b>no app do Wellhub ou da TotalPass</b>. Ele não cadastra o rosto nem usa o QR Code da TV.','Com a integração ligada, cada check-in vale como <b>diária de um dia</b>, até a meia-noite. Se ele comprar um plano da 3REX, passa a valer o plano: cadastra o rosto, usa o QR Code e agenda pelo nosso app, sem mudar nada no cadastro.','Quando a integração recebe o check-in, ele entra sozinho nos check-ins do dia. Se o aluno estiver agendado na aula do dia, fica verde na Agenda.','Na TotalPass, o aluno é achado pelo <b>CPF</b>. No Wellhub, pelo <b>Número do Wellhub</b>: na primeira vez o sistema procura pelo e-mail, telefone ou nome e, se não achar, cria o cadastro. Para liberar o app, toque em <b>Completar cadastro</b> nos check-ins de hoje e preencha o CPF, a data de nascimento e o telefone.','<b>Reservas:</b> com a integração ligada, entram sozinhas na <b>Agenda</b>. Se você tirar o aluno da aula, a reserva é cancelada lá também.','<b>Enquanto a integração não estiver ligada</b>, esses alunos continuam no Next Fit. Não precisa lançar nada aqui.'],'recepcao'],
  ['O que o aluno bloqueado vê no app','aplicativo aluno vencido bloqueado acesso treino agenda wellhub totalpass diaria meia-noite',['Ele continua entrando no app e vê o Início, a Avaliação e o Perfil.','<b>Treinos</b>, <b>WOD</b> e <b>Agenda</b> ficam bloqueados até o plano voltar a ficar ativo. Ao renovar, liberam na hora.','<b>Wellhub e TotalPass</b> funcionam como diária: o check-in libera o app até a meia-noite. Depois, bloqueia até o próximo check-in ou até o dia da próxima aula reservada.'],'clientes'],
  ['Visitante sem cadastro','avulso visitante diaria sem cadastro checkin',['No <b>Início</b>, toque no quadro <b>check-ins hoje</b> e depois em <b>+ Check-in avulso</b>.','Escreva o nome e escolha Wellhub, TotalPass ou Diária.','Toque em <b>Fazer check-in</b>.','O avulso só registra a entrada. Se a pessoa pagou a diária, lance o valor em <b>Financeiro &gt; Recebimento avulso</b>.'],'recepcao'],
  ['Cadastrar o rosto do aluno','facial rosto reconhecimento camera cadastrar biometria face app celular proprio',['Vale para quem tem plano da 3REX, mesmo que antes viesse pelo Wellhub ou pela TotalPass. Abra a ficha dele, na aba <b>Resumo</b>.','Toque em <b>Cadastrar rosto</b> e leia a autorização para o aluno. Se for menor de idade, quem autoriza é o responsável.','Se ele autorizar, tire as fotos seguindo as instruções da tela. Se ele ainda não tiver foto de perfil, uma delas entra no lugar.','Se ele não quiser, registre a recusa. Ele continua usando o QR Code.','<b>Pelo app:</b> o aluno maior de 18 anos também pode cadastrar o próprio rosto no celular, no Início ou no <b>Perfil</b>. Na ficha aparece que foi feito por ele no app.','Para apagar depois, abra o mesmo quadro e toque em <b>Apagar rosto</b>.'],'clientes'],
@@ -3001,21 +2997,21 @@ function imCalc(){const g=k=>r=>IM.map[k]==null?'':r[IM.map[k]]||'',G=Object.fro
   for(const r of IM.rows){const nome=imNome(G.nome(r));if(!nome||/^(total|totais|quantidade)\b/i.test(nome))continue;let cpf=dig(G.cpf(r));if(cpf&&cpf.length<11&&cpf.length>=8)cpf=cpf.padStart(11,'0');const ruim=cpf&&!cpfOk(cpf);if(ruim)cpf='';
     const nn=ajN(nome),ch=cpf||'n:'+nn;let a=A.get(ch);
     if(!a){a={nome,cpf,ks:{},n:{}};let id=cpf?porCpf[cpf]:'';if(!id){const l=porNome[nn]||[];const ok=l.filter(i=>!cpf||!dig(S.cli[i].cpf));if(ok.length===1)id=ok[0];else if(ok.length>1&&!cpf)a.rep=true}a.id=id||'';A.set(ch,a);if(ruim)a.ruim=true}
-    const pn=imNome(G.plano(r)),org=imOrg(pn+' '+G.sit(r)),v={nascimento:imData(G.nascimento(r)),telefone:imTel(G.telefone(r)),email:/@/.test(G.email(r))?imNome(G.email(r)).split(/[ ;,]/)[0]:'',sexo:/^f/i.test(G.sexo(r))?'Feminino':/^m/i.test(G.sexo(r))?'Masculino':'',criado:imData(G.criado(r)),origem:org};if(pn&&!org&&!/cancel|encerr|inativ/i.test(G.sit(r)))a.part=true;
+    const pn=imNome(G.plano(r)),org=imOrg(pn+' '+G.sit(r)),v={nascimento:imData(G.nascimento(r)),telefone:imTel(G.telefone(r)),email:/@/.test(G.email(r))?imNome(G.email(r)).split(/[ ;,]/)[0]:'',sexo:/^f/i.test(G.sexo(r))?'Feminino':/^m/i.test(G.sexo(r))?'Masculino':'',criado:imData(G.criado(r))};
     for(const k in v)if(v[k]&&!a.n[k])a.n[k]=v[k];
     if(pn&&!org){const fim=imData(G.fim(r)),ini=imData(G.inicio(r));if(/cancel|encerr|inativ/i.test(G.sit(r)))continue;if(!fim){a.semData=true;continue}if(fim<lim)continue;
       pls[pn]=(pls[pn]||0)+1;const o=a.ks[pn];if(!o||fim>o.fim)a.ks[pn]={inicio:o&&o.inicio<ini?o.inicio:ini||today(),fim,valor:imVal(G.valor(r))||o?.valor||0}}}
   const R={novos:[],comp:[],iguais:0,pls,pb,ctr:0};
   for(const a of A.values()){if(a.rep){pb.rep.push(a.nome);continue}
     if(!a.id&&!temCpf){pb.nao.push(a.nome);continue}
-    const c=a.id&&S.cli[a.id],cs={},dl=[];if(a.part)a.n.origem='';
+    const c=a.id&&S.cli[a.id],cs={},dl=[];
     for(const [pn,k] of Object.entries(a.ks)){const pid=IM.pl[pn]??(IM.pl[pn]=imPlano(pn)||'*');if(pid==='-')continue;const pr=pid==='*'?'':pid,sl='nf'+ajN(pn).replace(/\W/g,'').slice(0,24),vend=pr?'nf'+pr:sl;
       if(c&&c._ks.some(x=>!x.nf&&!cancOk(x)&&x.fim>=today()&&(pr?x.planoId===pr:ajN(x.plano)===ajN(pn))))continue;const old=c?._raw?.contratos?.[vend];if(old&&(old.fim>=k.fim||old.cancelado))continue;if(cs[vend]&&cs[vend].fim>=k.fim)continue;
       cs[vend]={planoId:pr,plano:pr?S.pla[pr].nome:pn,inicio:k.inicio>k.fim?k.fim:k.inicio,fim:k.fim,valor:k.valor||+S.pla[pr]?.valor||0,nf:true};if(pr&&sl!==vend&&c?._raw?.contratos?.[sl]?.nf)dl.push(sl)}
     const nc=Object.keys(cs).length;R.ctr+=nc;if(a.semData&&!Object.keys(a.ks).length)pb.data.push(a.nome);
-    if(c){const f={};if(a.cpf&&!dig(c.cpf))f.cpf=a.cpf;for(const k of ['nascimento','telefone','email','sexo'])if(a.n[k]&&!c[k])f[k]=a.n[k];if(a.n.origem&&c.imp&&a.n.origem!==c.origem&&!ativo(c))f.origem=a.n.origem;if(Object.keys(f).length||nc)R.comp.push({id:a.id,f,cs,dl});else R.iguais++}
+    if(c){const f={};if(a.cpf&&!dig(c.cpf))f.cpf=a.cpf;for(const k of ['nascimento','telefone','email','sexo'])if(a.n[k]&&!c[k])f[k]=a.n[k];if(Object.keys(f).length||nc)R.comp.push({id:a.id,f,cs,dl});else R.iguais++}
     else{if(a.ruim)pb.cpf.push(a.nome);else if(!a.cpf)pb.semcpf.push(a.nome);if(!a.n.nascimento)pb.nasc.push(a.nome);if(!a.n.telefone)pb.tel.push(a.nome);
-      R.novos.push({d:{nome:a.nome.toUpperCase(),cpf:a.cpf,telefone:a.n.telefone||'',nascimento:a.n.nascimento||'',email:a.n.email||'',sexo:a.n.sexo||'',origem:a.n.origem||'Particular',obs:a.ruim?'O CPF que veio do Next Fit estava inválido. Confira com o aluno.':'',criado:a.n.criado||today()},cs})}}
+      R.novos.push({d:{nome:a.nome.toUpperCase(),cpf:a.cpf,telefone:a.n.telefone||'',nascimento:a.n.nascimento||'',email:a.n.email||'',sexo:a.n.sexo||'',origem:'Particular',obs:a.ruim?'O CPF que veio do Next Fit estava inválido. Confira com o aluno.':'',criado:a.n.criado||today()},cs})}}
   IM.R=R;return R}
 const IMP=[['cpf','CPF inválido no Next Fit','Entram sem CPF. Corrija depois no cadastro.'],['semcpf','Sem CPF','Entram, mas não conseguem usar o app do aluno até você completar.'],['nasc','Sem data de nascimento','Entram, mas não conseguem usar o app do aluno até você completar.'],['tel','Sem telefone','Entram sem o botão de WhatsApp.'],['data','Plano sem data de vencimento','Entra só o cadastro. Para trazer o plano, importe também o relatório Contratos a vencer.'],['nao','Não encontrados','Este arquivo não tem CPF, e o nome não bate com ninguém do sistema. Importe antes o relatório Clientes.'],['rep','Nome repetido','Mais de um cadastro com o mesmo nome e sem CPF para diferenciar. Não entram.']];
 function imTela(){const el=$('imb');if(!el)return;const nfs=c=>Object.values(c._raw?.contratos||{}).map(k=>k.nf).filter(Boolean),ult=[...new Set(Object.values(S.cli).flatMap(c=>[c.imp,...nfs(c)]).filter(Boolean))].sort().pop();
@@ -3031,7 +3027,7 @@ function imTela(){const el=$('imb');if(!el)return;const nfs=c=>Object.values(c._
    <div class="im-k"><div><b>${R.novos.length}</b><span>cadastros novos</span></div><div><b>${R.comp.length}</b><span>já existem e serão completados</span></div><div><b>${R.ctr}</b><span>planos em dia ou recém-vencidos</span></div><div><b>${R.iguais}</b><span>já estão iguais</span></div></div>
    ${P.length?`<section class="box"><h2>Planos encontrados</h2><p class="mut">Confira a qual plano do 3REX FIT cada um corresponde.</p>${P.map(([n,q],i)=>`<div class="im-p"><span><b>${esc(n)}</b><small>${q} aluno${q>1?'s':''}</small></span><select data-pl="${i}" aria-label="Plano para ${esc(n)}">${opts([...sorted(S.pla).map(([id,p])=>[id,p.nome]),['*','Manter este nome (sem ligar a um plano)'],['-','Não trazer este plano']],IM.pl[n])}</select></div>`).join('')}${P.some(([n])=>IM.pl[n]==='*')?'<p class="xc-av"><span class="mi">warning</span><span>Plano sem ligação não libera aula nem check-in. Escolha o plano certo sempre que der.</span></p>':''}</section>`:''}
    ${IMP.some(([k])=>R.pb[k].length)?`<section class="box"><h2>Vale conferir</h2>${IMP.filter(([k])=>R.pb[k].length).map(([k,a,b])=>`<details class="im-d"><summary><b>${R.pb[k].length}</b> ${a}<span class="mi">expand_more</span></summary><p class="mut">${b}</p><p>${R.pb[k].slice(0,300).map(esc).join(' · ')}</p></details>`).join('')}</section>`:''}
-   ${R.novos.length?`<section class="box"><h2>Amostra dos cadastros novos</h2><table class="stack"><thead><tr><th>Nome</th><th>CPF</th><th>Nascimento</th><th>Telefone</th><th>Plano</th></tr></thead><tbody>${R.novos.slice(0,6).map(({d,cs})=>`<tr><td><b>${esc(d.nome)}</b></td><td>${esc(fcpf(d.cpf))||'–'}</td><td>${d.nascimento?fd(d.nascimento):'–'}</td><td>${esc(ftel(d.telefone))||'–'}</td><td>${Object.values(cs).map(k=>esc(k.plano)+' até '+fd(k.fim)).join('<br>')||(d.origem!=='Particular'?d.origem:'–')}</td></tr>`).join('')}</tbody></table></section>`:''}
+   ${R.novos.length?`<section class="box"><h2>Amostra dos cadastros novos</h2><table class="stack"><thead><tr><th>Nome</th><th>CPF</th><th>Nascimento</th><th>Telefone</th><th>Plano</th></tr></thead><tbody>${R.novos.slice(0,6).map(({d,cs})=>`<tr><td><b>${esc(d.nome)}</b></td><td>${esc(fcpf(d.cpf))||'–'}</td><td>${d.nascimento?fd(d.nascimento):'–'}</td><td>${esc(ftel(d.telefone))||'–'}</td><td>${Object.values(cs).map(k=>esc(k.plano)+' até '+fd(k.fim)).join('<br>')||'–'}</td></tr>`).join('')}</tbody></table></section>`:''}
    <details class="box im-c"><summary>Ajustar as colunas do arquivo<span class="mi">expand_more</span></summary>${imCols()}</details>
    <div class="acts im-z"><button class="bcn" id="imx">Cancelar</button><button class="bsv p" id="imk"${tot?'':' disabled'}>${tot?'Importar '+tot+' aluno'+(tot>1?'s':''):'Nada novo para importar'}</button></div>`;
   el.querySelectorAll('[data-pl]').forEach(s=>s.onchange=()=>{IM.pl[P[+s.dataset.pl][0]]=s.value;imTela()});$('imx').onclick=()=>{IM={};imTela()};$('imk').onclick=imGrava;imLiga()}
@@ -3509,7 +3505,7 @@ recepcao(){
   const q=($('rq').value||'').trim().toLowerCase();
   const hits=q.length<2?[]:sorted(S.cli).filter(([,c])=>match(c,q)).slice(0,8);
   const feito=new Set(Object.values(S.chk).map(x=>x.cid));
-  $('rr').innerHTML=q.length<2?'':hits.length?hits.map(([id,c])=>`<div class="row"><a class="n" href="#cliente-${esc(id)}" style="color:inherit">${c.foto?`<img class="mini" src="${esc(blobSrc(c.foto))}" alt="">`:''}${dot(c)}${esc(c.nome)}<br><span class="mut">${esc(planosAtivos(c)||c.contrato?.plano||c.origem||'')}</span></a>${sit(c)}${feito.has(id)?'<span class="tag ok">Já fez check-in</span>':`<button class="p s" data-ck="${esc(id)}">Check-in</button>`}</div>`).join(''):'<p class="empty">Nenhum aluno encontrado. Use Check-in avulso para visitante do Wellhub ou da TotalPass.</p>';
+  $('rr').innerHTML=q.length<2?'':hits.length?hits.map(([id,c])=>`<div class="row"><a class="n" href="#cliente-${esc(id)}" style="color:inherit">${c.foto?`<img class="mini" src="${esc(blobSrc(c.foto))}" alt="">`:''}${dot(c)}${esc(c.nome)}<br><span class="mut">${esc(planosAtivos(c)||c.contrato?.plano||'')}</span></a>${sit(c)}${feito.has(id)?'<span class="tag ok">Já fez check-in</span>':`<button class="p s" data-ck="${esc(id)}">Check-in</button>`}</div>`).join(''):'<p class="empty">Nenhum aluno encontrado. Use Check-in avulso para visitante do Wellhub ou da TotalPass.</p>';
   $('rr').querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>checkin(b.dataset.ck));
   const l=Object.entries(S.chk).sort((a,b)=>b[1].hora.localeCompare(a[1].hora));
   $('rh').textContent=`Check-ins de hoje (${l.length})`;
@@ -3519,7 +3515,7 @@ recepcao(){
 },
 clientes(){
   const q=($('cq').value||'').trim().toLowerCase(),f=$('cf').value;
-  const F={todos:['Todos',()=>true],ativo:['Ativos',c=>cStat(c)==='ativo'],vencendo:['Vencendo em 5 dias',c=>c._ks.some(k=>kAct(k)&&!k.diaria&&!k.cancelado&&daysTo(k.fim)<=5)],venc:['Vencidos',c=>cStat(c)==='venc'],agd:['Wellhub e TotalPass',c=>!!parc(c)],susp:['Suspensos',c=>cStat(c)==='susp'],inativo:['Inativos',c=>cStat(c)==='inat'],incomp:['Cadastro incompleto',c=>!cpfOk(c.cpf)||!c.nascimento||dig(c.telefone).length<10]};
+  const F={todos:['Todos',()=>true],ativo:['Ativos',c=>cStat(c)==='ativo'],vencendo:['Vencendo em 5 dias',c=>c._ks.some(k=>kAct(k)&&!k.diaria&&!k.cancelado&&daysTo(k.fim)<=5)],venc:['Vencidos',c=>cStat(c)==='venc'],agd:['Wellhub e TotalPass hoje',c=>!!parc(c)],susp:['Suspensos',c=>cStat(c)==='susp'],inativo:['Inativos',c=>cStat(c)==='inat'],incomp:['Cadastro incompleto',c=>!cpfOk(c.cpf)||!c.nascimento||dig(c.telefone).length<10]};
   const tds=Object.values(S.cli);$('cfs').innerHTML=Object.entries(F).map(([k,[n,fn]])=>`<button type="button" data-cf="${k}" class="${k===f?'on':''}" aria-pressed="${k===f}">${n} <b>${tds.filter(fn).length}</b></button>`).join('');
   const l=sorted(S.cli).filter(([,c])=>(!q||match(c,q))&&F[f][1](c)),pc=n=>{const m=/^(.*?)\s*\((.*)\)\s*$/.exec(n);return m?`${esc(m[1])}<br><span class="mut">${esc(m[2].replace(/\s*\|\s*/g,' + '))}</span>`:esc(n)};
   $('cl').innerHTML=l.length?`<p class="cl-t">${l.length} cliente${l.length>1?'s':''}</p><table class="stack"><thead><tr><th>Nome</th><th>CPF</th><th>Plano</th><th>Situação</th><th></th></tr></thead><tbody>${l.slice(0,CLN).map(([id,c])=>`<tr class="ck" data-id="${esc(id)}" tabindex="0"><td><span class="cl-n"><span class="cl-a" title="${esc(DOT[cStat(c)][1])}">${c.foto?`<img src="${esc(blobSrc(c.foto))}" alt="" loading="lazy">`:`<span>${esc(inic(c.nome))}</span>`}<i style="background:${DOT[cStat(c)][0]}"></i></span><div><b>${esc(c.nome)}</b><small>${esc(ftel(c.telefone)||'Sem telefone')}</small></div></span></td><td>${c.cpf?esc(fcpf(c.cpf)):'<span class="mut">Sem CPF</span>'}</td><td>${pc(planosAtivos(c)||(dParc(c)?'Diária '+parc(c):c.contrato?.plano||''))}</td><td>${sit(c)}</td><td class="cl-w">${c.telefone?`<a class="in-w" style="display:inline-grid" target="_blank" rel="noopener" href="${esc(wa(c.telefone,'Olá, '+pn(c.nome)+'! Aqui é da 3REX.'))}" title="WhatsApp" aria-label="WhatsApp de ${esc(c.nome)}">${WA}</a>`:''}</td></tr>`).join('')}</tbody></table>${l.length>CLN?`<button class="in-m" id="clm">Mostrar mais (${l.length-CLN})</button>`:''}`
@@ -3841,7 +3837,7 @@ setInterval(viraDia,20000);document.addEventListener('visibilitychange',()=>{if(
 const APLK={treinos:'Treinos bloqueados',wod:'WOD bloqueado',agenda:'Agenda bloqueada'};
 const apBloq=c=>cStat(c)!=='ativo';
 function apLock(c){const s=cStat(c),w=t=>`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,t+' Sou '+c.nome+'.'))}">${WA} `;
-  return `<div class="ap-lk"><span class="mi">lock</span><h2>${APLK[AP.tab]}</h2><p>${s==='inat'&&diaFut(c)?`Sua diária vale no dia ${fd(diaFut(c).inicio)}. O acesso libera nesse dia.`:s==='agd'?`Faça o check-in no app ${parc(c)} para liberar. O acesso vale até a meia-noite do dia.`:s==='susp'?'Seu plano está suspenso. O acesso volta quando ele for reativado.':s==='venc'?`Seu plano venceu em ${fd(c.contrato.fim)}. Renove para liberar de novo.`:'Você não tem um plano ativo no momento.'}</p>${s==='agd'?w('Olá! Quero contratar um plano na 3REX.')+'Quero um plano da 3REX</a>':s==='venc'?apPgBt(c)||w('Olá! Quero renovar meu plano na 3REX.')+'Renovar pelo WhatsApp</a>':w('Olá! Quero falar sobre o meu plano na 3REX.')+'Falar com a 3REX</a>'}</div>`}
+  return `<div class="ap-lk"><span class="mi">lock</span><h2>${APLK[AP.tab]}</h2><p>${s==='inat'&&diaFut(c)?`Sua diária vale no dia ${fd(diaFut(c).inicio)}. O acesso libera nesse dia.`:s==='susp'?'Seu plano está suspenso. O acesso volta quando ele for reativado.':s==='venc'?`Seu plano venceu em ${fd(c.contrato.fim)}. Renove para liberar de novo.`:'Você não tem um plano ativo no momento.'}</p>${s==='venc'?apPgBt(c)||w('Olá! Quero renovar meu plano na 3REX.')+'Renovar pelo WhatsApp</a>':w('Olá! Quero falar sobre o meu plano na 3REX.')+'Falar com a 3REX</a>'}</div>`}
 const APV={
 wod(){wodSub();const d0=AP.wday||today(),ds=[...Array(7)].map((_,i)=>addD(today(),i-6)),l=wodDia(d0);
   return `<div class="ap-hi"><small>${d0===today()?'Treino de hoje':'Treino de '+fd(d0)}</small><h2>WOD</h2></div>
@@ -3851,7 +3847,7 @@ msgs(c){const l=msgsCli(AP.cid);return `<h3 class="ap-h" style="margin-top:4px">
 inicio(c){const df=diaFut(c),ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)||k===df),prox=minhasAulas()[0],cs=cStat(c),lk=apBloq(c),tr=lk?null:Object.values(AP.tre)[0],di=parc(c)&&!ks.length;
   return `<div class="ap-hi"><small>${(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))}</small><h2>Olá, ${esc(String(c.nome).split(' ')[0].toLowerCase().replace(/^./,x=>x.toUpperCase()))}!</h2></div>
   ${apPgSt()}${apAvIni()}<div class="ap-duo">${(()=>{const ja=Object.values(S.chk).find(x=>x.cid===AP.cid);return ja?`<div class="ap-cki ok"><span class="mi">check_circle</span><div><b>Check-in feito às ${esc(ja.hora)}</b><small>Bom treino!</small></div></div>`:parc(c)?`<div class="ap-cki"><span class="mi">smartphone</span><div><b>Check-in pelo app ${parc(c)}</b><small>Agende a aula e faça o check-in no app ${parc(c)}</small></div></div>`:`<button class="ap-cki" data-ck><span class="mi">qr_code_scanner</span><div><b>Fazer check-in</b><small>Leia o QR Code da recepção</small></div></button>`})()}${apRosto(c,1)}</div>
-  <div class="ap-card ap-st st-${cs}"><div><small>Seu plano</small><b>${esc(ks.map(k=>k.plano).join(' + ')||(di?'Diária '+parc(c):'Nenhum plano ativo'))}</b><small>${di?(cs==='ativo'?'Liberada hoje, até a meia-noite':'Faça o check-in no app '+parc(c)+' para liberar'):cs==='agd'?'Vencido em '+fd(c.contrato.fim):cs==='ativo'&&!ativo(c)?'Diária '+parc(c)+' liberada hoje':cs==='ativo'?(c.contrato.diaria?'Vale hoje, até a meia-noite':'Ativo até '+fd(c.contrato.fim)):cs==='inat'&&df?'Vale no dia '+fd(df.inicio):cs==='venc'?'Vencido em '+fd(c.contrato.fim)+' · renove para treinar':cs==='susp'?'Suspenso':'Fale com a recepção para contratar'}</small></div><i class="dot" style="background:${DOT[cs][0]};width:14px;height:14px;margin:0"></i></div>
+  <div class="ap-card ap-st st-${cs}"><div><small>Seu plano</small><b>${esc(ks.map(k=>k.plano).join(' + ')||(di?'Diária '+parc(c):'Nenhum plano ativo'))}</b><small>${di?(cs==='ativo'?'Liberada hoje, até a meia-noite':'Faça o check-in no app '+parc(c)+' para liberar'):cs==='ativo'&&!ativo(c)?'Diária '+parc(c)+' liberada hoje':cs==='ativo'?(c.contrato.diaria?'Vale hoje, até a meia-noite':'Ativo até '+fd(c.contrato.fim)):cs==='inat'&&df?'Vale no dia '+fd(df.inicio):cs==='venc'?'Vencido em '+fd(c.contrato.fim)+' · renove para treinar':cs==='susp'?'Suspenso':'Fale com a recepção para contratar'}</small></div><i class="dot" style="background:${DOT[cs][0]};width:14px;height:14px;margin:0"></i></div>
   ${apPgBt(c)||(cs==='venc'||(ativo(c)&&cs==='ativo'&&!c.contrato.diaria&&!c.contrato.cancelado&&daysTo(c.contrato.fim)<=5)?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero renovar meu plano na 3REX. Sou '+c.nome+'.'))}">${WA} Renovar pelo WhatsApp</a>`:'')}
   ${lk&&!prox?'':'<h3 class="ap-h">Próxima aula</h3>'}${prox?`<div class="ap-card"><div><b>${esc(S.mod[prox.au.mod]?.nome||'Aula')}</b><small>${prox.d===today()?'Hoje':new Date(prox.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'})} · ${esc(prox.au.hora)}${prox.au.fim?' – '+esc(prox.au.fim):''}</small></div><span class="tag ok">Agendada</span></div>`:lk?'':`<div class="ap-card ap-mut">Nenhuma aula agendada. <button class="ap-link" data-go="agenda">${parc(c)?'Ver aulas':'Agendar agora'}</button></div>`}
   <div class="ap-grid"><button data-go="treinos"${lk?' class="lk"':''}><span class="mi">${lk?'lock':'fitness_center'}</span>Meus treinos</button><button data-go="agenda"${lk?' class="lk"':''}><span class="mi">${lk?'lock':'event_available'}</span>${parc(c)?'Aulas':'Agendar aula'}</button><button data-go="avaliacao"><span class="mi">monitor_weight</span>Avaliação</button><button data-go="perfil"><span class="mi">person</span>Meu perfil</button></div>
@@ -3941,14 +3937,12 @@ perfil(c){apRosBt();apAvBt();$('ap_out').onclick=()=>{if(window.HOST)return HOST
 };
 
 /* ---------- ações ---------- */
-/* par: app parceiro escolhido na recepção para quem está sem plano ativo; 'sem' registra a entrada mesmo assim */
-async function checkin(cid,par){
+async function checkin(cid){
   const c=S.cli[cid];if(!c)return;
   const cs=cStat(c),aviso=(!parc(c)&&cs!=='ativo')||cs==='susp';
-  if(!par&&(cs==='venc'||cs==='inat')&&!Object.values(S.chk).some(x=>x.cid===cid))return openModal({kind:'ckpar',arg:cid});
-  const dia=nPar(par);try{const rg=await regraCheckin(cid),mod=rg.mod;if(!rg.ok){await negar(cid,rg.msg);return toast('Check-in bloqueado: '+c.nome+'. '+rg.msg)}
-    const res=await resumoSem(cid,rg.mod).catch(()=>null);const h=now();await putItems('checkins/'+today(),{[nid()]:{cid,nome:c.nome,hora:h,origem:dia||parc(c)||'Particular',mod,res:dia?null:res}});marcaPres(cid,h).catch(()=>{});if(res?.length&&!aviso)return toast('Check-in feito: '+c.nome+' · '+res.map(resTxt).join(' | ')),$('rq').value='',FILL.recepcao();
-    toast(dia?`Check-in feito: ${c.nome} · diária ${dia} liberada até a meia-noite.`:aviso?`Atenção: ${c.nome} está ${cs==='susp'?'com o contrato suspenso':cs==='venc'?'com o plano vencido (bloqueado)':'sem plano ativo'}.`:'Check-in feito: '+c.nome);$('rq').value='';FILL.recepcao();$('rq').focus()}catch(e){fail(e)}
+  try{const rg=await regraCheckin(cid);if(!rg.ok){await negar(cid,rg.msg);return toast('Check-in bloqueado: '+c.nome+'. '+rg.msg)}
+    const res=await resumoSem(cid,rg.mod).catch(()=>null);const h=now();await putItems('checkins/'+today(),{[nid()]:{cid,nome:c.nome,hora:h,origem:parc(c)||'Particular',mod:rg.mod,res}});marcaPres(cid,h).catch(()=>{});if(res?.length&&!aviso)return toast('Check-in feito: '+c.nome+' · '+res.map(resTxt).join(' | ')),$('rq').value='',FILL.recepcao();
+    toast(aviso?`Atenção: ${c.nome} está ${cs==='susp'?'com o contrato suspenso':cs==='venc'?'com o plano vencido (bloqueado)':'sem plano ativo'}.`:'Check-in feito: '+c.nome);$('rq').value='';FILL.recepcao();$('rq').focus()}catch(e){fail(e)}
 }
 const kEnc=k=>!kAct(k)&&!kBlq(k);
 const venda=(cid,pl)=>openModal({kind:'venda',arg:cid,step:1,planoId:S.pla[pl]?pl:'',dt:'v',dv:'',venc:today()});
@@ -4031,15 +4025,14 @@ function renderModal(){
     <label class="req">Nome completo<input id="m_nome" value="${esc(c.nome)}" autocomplete="off"></label>
     <div class="f2"><label class="req">CPF<input id="m_cpf" inputmode="numeric" value="${esc(fcpf(c.cpf))}" placeholder="000.000.000-00"></label><label class="req">Data de nascimento<input id="m_nasc" type="date" value="${esc(c.nascimento)}"></label></div>
     <div class="f2"><label class="req">Telefone / WhatsApp<input id="m_tel" type="tel" inputmode="tel" value="${esc(ftel(c.telefone))}" placeholder="(27) 99999-9999"></label><label>E-mail<input id="m_email" type="email" value="${esc(c.email)}"></label></div>
-    <div class="f2"><label>Sexo<select id="m_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],c.sexo||'')}</select></label><label>Origem<select id="m_orig">${opts(ORIG.map(o=>[o,o]),c.origem||'Particular')}</select></label></div>
-    <label id="m_whl"${nPar(c.origem)==='Wellhub'||c.wellhub?'':' hidden'}>Número do Wellhub<input id="m_wh" inputmode="numeric" maxlength="13" value="${esc(c.wellhub)}" placeholder="13 números, no canto do app Wellhub"></label>
+    <div class="f2"><label>Sexo<select id="m_sex">${opts([['','–'],['Feminino','Feminino'],['Masculino','Masculino']],c.sexo||'')}</select></label></div>
+    ${c.wellhub?`<label>Número do Wellhub<input id="m_wh" inputmode="numeric" maxlength="13" value="${esc(c.wellhub)}" placeholder="13 números, no canto do app Wellhub"></label>`:''}
     <label>Observações<textarea id="m_obs" rows="2">${esc(c.obs)}</textarea></label>
     <p class="mut"><span style="color:var(--pink)">*</span> obrigatório</p>
     <div class="acts">${a?'<button class="l" id="m_del">Excluir</button>':''}<button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">${a?'Salvar':'Cadastrar e vender plano'}</button></div>`;
     $('m_cpf').oninput=e=>{const d=dig(e.target.value).slice(0,11);e.target.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
-    $('m_orig').onchange=e=>{$('m_whl').hidden=e.target.value!=='Wellhub'&&!val('m_wh')};
     $('m_ok').onclick=async()=>{
-      const nome=val('m_nome'),cpf=dig(val('m_cpf')),tel=dig(val('m_tel')),nasc=val('m_nasc'),wh=dig(val('m_wh'));
+      const nome=val('m_nome'),cpf=dig(val('m_cpf')),tel=dig(val('m_tel')),nasc=val('m_nasc'),wh=dig($('m_wh')?.value);
       if(!nome)return toast('Preencha o nome completo.');
       if(!cpfOk(cpf))return toast('CPF inválido. Confira os números.');
       const dono=Object.entries(S.cli).find(([id,x])=>id!==a&&dig(x.cpf)===cpf);if(dono)return toast('Este CPF já está cadastrado para '+dono[1].nome+'.');
@@ -4047,7 +4040,7 @@ function renderModal(){
       if(tel.length<10)return toast('Preencha o telefone com DDD.');
       if(wh&&wh.length!==13)return toast('O número do Wellhub tem 13 números.');
       const dw=wh&&Object.entries(S.cli).find(([id,x])=>id!==a&&x.wellhub===wh);if(dw)return toast('Este número do Wellhub já está no cadastro de '+dw[1].nome+'.');
-      const{_raw,_ks,contrato:_c,...cc0}=c;const id=a||nid(),d={...(c._raw||cc0),nome,cpf,telefone:tel,nascimento:nasc,email:val('m_email'),sexo:val('m_sex'),origem:val('m_orig'),obs:val('m_obs').replace('Cadastro criado sozinho pelo Wellhub. Complete o CPF e a data de nascimento.','').trim(),criado:c.criado||today()};if(wh)d.wellhub=wh;else delete d.wellhub;
+      const{_raw,_ks,contrato:_c,...cc0}=c;const id=a||nid(),d={...(c._raw||cc0),nome,cpf,telefone:tel,nascimento:nasc,email:val('m_email'),sexo:val('m_sex'),origem:c.origem||'Particular',obs:val('m_obs').replace('Cadastro criado sozinho pelo Wellhub. Complete o CPF e a data de nascimento.','').trim(),criado:c.criado||today()};if(wh)d.wellhub=wh;else delete d.wellhub;
       try{await db.doc('clientes/'+id).set(d);if(!a&&M.lead&&S.lea[M.lead])db.doc('leads/'+M.lead).update({cid:id,matriculado:today()}).catch(()=>{});if(a){toast('Cadastro salvo.');closeModal()}else{toast('Cliente cadastrado.');S.cli[id]=deco(d,id);irCli(id);venda(id)}}catch(e){fail(e)}};
     if($('m_del'))$('m_del').onclick=()=>openModal({kind:'excli',arg:a});
   }
@@ -4408,12 +4401,6 @@ function renderModal(){
     b.querySelectorAll('[data-rm]').forEach(x=>twoStep(x,()=>db.doc('aulas/'+x.dataset.rm).delete().catch(fail),'Confirmar'));
     $('m_ok').onclick=async()=>{const dias=checks('dias').map(Number);if(!val('m_mod'))return toast('Cadastre uma modalidade primeiro.');if(!dias.length)return toast('Marque pelo menos um dia.');
       try{await db.doc('aulas/'+nid()).set({mod:val('m_mod'),hora:val('m_hora'),fim:val('m_fim'),dias,vagas:+val('m_vag')||0,prof:val('m_prof')});toast('Horário adicionado.')}catch(e){fail(e)}};
-  }
-  else if(k==='ckpar'){const c=S.cli[a];if(!c)return closeModal();
-    b.innerHTML=`<h2>Como ${esc(pn(c.nome))} entrou?</h2><p style="margin:0">${cStat(c)==='venc'?'O plano está vencido.':'Este aluno está sem plano ativo.'} Se fez check-in pelo Wellhub ou pela TotalPass, a diária libera só hoje, até a meia-noite.</p>
-    <div style="display:grid;gap:10px"><button class="p" data-cp="Wellhub">Diária Wellhub</button><button class="p" data-cp="TotalPass">Diária TotalPass</button><button class="l" data-cp="sem">Registrar sem plano</button></div>
-    <div class="acts"><button class="bcn" id="m_x">Cancelar</button></div>`;
-    b.querySelectorAll('[data-cp]').forEach(x=>x.onclick=()=>{closeModal();checkin(a,x.dataset.cp)});
   }
   else if(k==='avulso'){
     b.innerHTML=`<h2>Check-in avulso</h2><p class="mut">Para visitante do Wellhub, da TotalPass ou de diária que ainda não está cadastrado.</p>
