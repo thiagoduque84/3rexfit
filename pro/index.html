@@ -701,19 +701,25 @@ function importador(){const el=tela(`<h1>Importar dados</h1><p>Escolha o arquivo
       s.style.color='#0a7d32';s.textContent='Pronto! '+n+' registros importados. Toque em Fechar.'}catch(e){s.textContent='Erro: '+(e.code||e.message)}}}
 /* WODs salvos no app 3REX WOD TIMER (projeto rex-wod, somente leitura) */
 function wodSub(ok,er){try{const w=firebase.apps.find(z=>z.name==='wod')||firebase.initializeApp({apiKey:'AIzaSyDVkvEoUIKT5o0KfnDD9KBxuPkbmBeYaFY',projectId:'rex-wod'},'wod');return w.firestore().collection('wods').onSnapshot(q=>ok(q.docs.map(d=>d.data())),e=>{console.warn('wod',e.code);er(e)})}catch(e){er(e)}}
-/* avisos no celular do aluno: aparecem mesmo com o app fechado (servidor/avisos.js). av.st: '' = nada na tela (servidor ainda não ligado ou celular sem suporte), pedir, ligado, desligado ou negado */
+/* avisos no celular do aluno: aparecem mesmo com o app fechado (servidor/avisos.js). av.st: '' = ainda conferindo, pedir, ligado, desligado, negado (recusou no celular), instalar (iPhone fora da Tela de Início), sem (navegador sem suporte) ou erro (servidor não respondeu) */
 const AVU=window.SRV+'/avisos';
 const av={st:'',chave:'',muda(){},off:v=>{try{if(v===undefined)return localStorage.getItem('rexAvisos')==='off';v?localStorage.setItem('rexAvisos','off'):localStorage.removeItem('rexAvisos')}catch(e){return false}},
   por(st){av.st=st;av.muda()},
-  async ini(){if(MODE!=='aluno'||!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window))return;
-    try{const r=await fetch(AVU);if(!r.ok)return;av.chave=(await r.json()).chave;if(!av.chave)return}catch(e){return}
-    const p=Notification.permission;if(p!=='granted')return av.por(p==='denied'?'negado':'pedir');if(av.off())return av.por('desligado');
+  async pega(){if(!av.chave){const r=await fetch(AVU);if(!r.ok)throw new Error('http '+r.status);av.chave=(await r.json()).chave;if(!av.chave)throw new Error('sem chave')}},
+  async ini(){if(MODE!=='aluno')return;
+    if(!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window))return av.por(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!navigator.standalone?'instalar':'sem');
+    const p=Notification.permission;if(p==='denied')return av.por('negado');
+    try{await av.pega()}catch(e){console.warn('avisos',e);return av.por('erro')}
+    if(p!=='granted')return av.por('pedir');if(av.off())return av.por('desligado');
     try{await av.liga();av.por('ligado')}catch(e){console.warn('avisos',e);av.por('desligado')}},
+  /* voltou das configurações do celular: confere se a permissão mudou */
+  async volta(){if(!['negado','pedir','ligado'].includes(av.st)||!('Notification'in window))return;const p=Notification.permission;
+    if((p==='denied')!==(av.st==='negado')||(p==='granted')!==(av.st==='ligado')){if(av.st==='negado'&&p==='granted')av.off(false);await av.ini()}},
   async liga(){const g=await navigator.serviceWorker.ready,k=Uint8Array.from(atob(av.chave.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));let s=await g.pushManager.getSubscription();
     if(s&&s.options?.applicationServerKey&&String(new Uint8Array(s.options.applicationServerKey))!==String(k)){await s.unsubscribe();s=null}
     s=s||await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
     const r=await fetch(AVU,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await auth.currentUser.getIdToken()},body:JSON.stringify({sub:s.toJSON()})});if(!r.ok)throw new Error('http '+r.status)},
-  async ligar(){const p=await Notification.requestPermission();if(p!=='granted'){av.por(p==='denied'?'negado':'pedir');return false}await av.liga();av.off(false);av.por('ligado');return true},
+  async ligar(){const p=await Notification.requestPermission();if(p!=='granted'){av.por(p==='denied'?'negado':'pedir');return false}await av.pega();await av.liga();av.off(false);av.por('ligado');return true},
   async solta(){const g=await navigator.serviceWorker.getRegistration(),s=await g?.pushManager?.getSubscription();if(s)await s.unsubscribe()},
   async desligar(){await av.solta();av.off(true);av.por('desligado')}};
 window.HOST={mode:MODE,wodSub,fs,auth,DB,av,
@@ -2563,11 +2569,17 @@ function gatTxt(a){const g=GAT[a.gat]||['?',''];if(a.gat==='data')return g[0]+' 
 /* avisos no celular: convite no Início e chave no Perfil */
 let avNao=false;try{avNao=localStorage.getItem('rexAvisosNao')==='1'}catch(e){}
 const apAvIni=()=>window.HOST?.av?.st==='pedir'&&!avNao?`<div class="ap-card" style="flex-wrap:wrap"><span class="mi" style="color:var(--pink)">notifications_active</span><div style="flex:1;min-width:0"><b>Receba os avisos da 3REX</b><small>As mensagens da academia aparecem no seu celular, mesmo com o app fechado.</small></div><div style="display:flex;gap:8px;width:100%"><button class="ap-btn" data-avn style="flex:1;background:none;border:1px solid var(--line);color:var(--ink)">Agora não</button><button class="ap-btn" data-avl style="flex:1;background:var(--pink);border:0;color:#fff">Ligar avisos</button></div></div>`:'';
-function apAvPf(){const s=window.HOST?.av?.st;if(!s)return '';const T={pedir:['Desligados','Toque para receber as mensagens com o app fechado'],desligado:['Desligados','Toque para receber as mensagens com o app fechado'],ligado:['Ligados','As mensagens aparecem mesmo com o app fechado. Toque para desligar'],negado:['Bloqueados neste celular','Nas configurações do celular, abra as notificações deste app (ou do navegador) e permita. Depois abra o app de novo']}[s];
-  return `<h3 class="ap-h">Avisos no celular</h3><${s==='negado'?'div class="ap-card"':'button class="ap-card ap-tap" data-av'+(s==='ligado'?'d':'l')}><div><b>${T[0]}</b><small>${T[1]}</small></div><span class="mi"${s==='ligado'?' style="color:#1fa34a"':''}>${s==='ligado'?'notifications_active':'notifications_off'}</span></${s==='negado'?'div':'button'}>`}
+function apAvPf(){const s=window.HOST?.av?.st;if(!s)return '';const on=s==='ligado',T={pedir:['Desligadas','Toque para receber as mensagens da 3REX no celular'],desligado:['Desligadas','Toque para receber as mensagens da 3REX no celular'],ligado:['Ligadas','As mensagens chegam mesmo com o app fechado'],negado:['Bloqueadas no celular','Toque para ver como liberar'],instalar:['Desligadas','Toque para ver como ligar no iPhone'],sem:['Não funcionam neste navegador','Abra o app pelo Chrome para receber as notificações'],erro:['Sem resposta agora','Toque para tentar de novo']}[s],g=s==='negado'||s==='instalar'?'data-avp':s==='erro'?'data-avr':on?'data-avd':'data-avl';
+  return `<h3 class="ap-h">Notificações</h3>${s==='sem'?`<div class="ap-card"><div><b>${T[0]}</b><small>${T[1]}</small></div><span class="mi">notifications_off</span></div>`:`<button class="ap-card ap-tap" ${g}${g==='data-avd'||g==='data-avl'?` role="switch" aria-checked="${on}"`:''} aria-label="Notificações: ${T[0]}"><div style="flex:1;min-width:0"><b>${T[0]}</b><small>${T[1]}</small></div>${g==='data-avd'||g==='data-avl'?`<span class="sw${on?' on':''}" style="flex:none"><i></i></span>`:`<span class="mi">${s==='erro'?'refresh':'chevron_right'}</span>`}</button>`}`}
+/* passo a passo de quem recusou: o celular não deixa o app perguntar de novo */
+function avPassos(){if(HOST.av.st==='instalar')return ['Toque em <b>Compartilhar</b>, o quadrado com a seta, na barra do Safari.','Toque em <b>Adicionar à Tela de Início</b>.','Abra o app pelo ícone da 3REX que apareceu na tela.','No app, volte em <b>Perfil</b> e ligue as <b>Notificações</b>.'];
+  const u=navigator.userAgent,ap=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(/iphone|ipad|ipod/i.test(u))return ['Abra os <b>Ajustes</b> do iPhone.','Toque em <b>Notificações</b> e procure <b>3REX</b>.','Ligue <b>Permitir Notificações</b>.','Volte aqui, no app da 3REX.'];
+  if(ap)return ['Vá para a tela inicial do celular e <b>segure o dedo no ícone da 3REX</b>.','Toque em <b>Informações do app</b> (ou no <b>i</b>).','Toque em <b>Notificações</b> e ligue <b>Permitir notificações</b>.','Volte aqui, no app da 3REX.'];
+  return ['Toque no <b>símbolo ao lado do endereço</b>, no alto da tela.','Toque em <b>Permissões</b> e depois em <b>Notificações</b>.','Escolha <b>Permitir</b>.','Volte aqui, no app da 3REX.']}
 function apAvBt(){const q=(s,f)=>$('apc').querySelectorAll(s).forEach(b=>b.onclick=()=>{b.disabled=true;f().catch(e=>{console.warn('avisos',e);toast('Não deu certo agora. Tente de novo.')}).finally(()=>{b.disabled=false})});
-  q('[data-avl]',async()=>{if(await HOST.av.ligar())toast('Pronto! Os avisos estão ligados.')});q('[data-avd]',async()=>{await HOST.av.desligar();toast('Avisos desligados neste celular.')});
-  q('[data-avn]',async()=>{avNao=true;try{localStorage.setItem('rexAvisosNao','1')}catch(e){}renderAP()})}
+  q('[data-avl]',async()=>{if(await HOST.av.ligar())toast('Pronto! As notificações estão ligadas.');else if(HOST.av.st==='negado')openModal({kind:'avis'})});q('[data-avp]',async()=>openModal({kind:'avis'}));q('[data-avr]',()=>HOST.av.ini());q('[data-avd]',async()=>{await HOST.av.desligar();toast('Notificações desligadas neste celular.')});
+  q('[data-avn]',async()=>{avNao=true;try{localStorage.setItem('rexAvisosNao','1')}catch(e){}renderAP();toast('Para ligar depois, vá em Perfil > Notificações.')})}
 const apVerMsgs=()=>{if(!AP||AP.off)return false;AP.tab='msgs';renderAP();$('apc').scrollTop=0;return true};
 let PUSHSEEN=null;
 function apPush(m){const ph=document.querySelector('.phone');if(!ph)return;const el=document.createElement('button');el.className='ap-push';
@@ -2930,6 +2942,7 @@ const AJ=[
  ['Tirar um relatório','relatorio lista aniversariante abandono frequencia evasao ocupacao planilha',['Abra <b>Relatórios</b> e escolha um.','Ajuste os filtros.','Baixe a planilha ou copie para o Excel.'],'relatorios']]],
 ['Apps e acesso','smartphone',[
  ['Como o aluno entra no app','senha login app aluno entrar acesso instalar cpf primeiro celular',['O aluno abre <b>3rexfit.web.app/aluno</b> ou lê o QR do app na TV.','Entra com o <b>CPF</b>. No primeiro acesso, a senha são os 8 números do nascimento (DDMMAAAA). Exemplo: 05/03/1990 vira 05031990.','Para instalar, ele aceita o convite que aparece na tela.','Se não entrar, confira o CPF e o nascimento no cadastro.'],'app'],
+ ['Aluno não recebe as notificações','notificacao aviso push celular ativar ligar permitir bloqueada recusou app aluno',['No app do aluno, abra <b>Perfil</b> e veja <b>Notificações</b>.','Se estiver <b>Desligadas</b>, é só tocar para ligar.','Se estiver <b>Bloqueadas no celular</b>, toque para ver o passo a passo daquele aparelho.','No iPhone, só funciona com o app na Tela de Início.'],''],
  ['Usar o 3REX FIT PRO no celular','pro professor app presenca chamada aulas vender renovar cadastrar',['Abra <b>3rexfit.web.app/pro</b> no celular e entre com o mesmo acesso do sistema.','Na aba <b>Aulas</b>, toque na aula para ver quem agendou e quem já chegou. Tocar no vermelho marca a presença.','Na aba <b>Alunos</b>, cadastre aluno novo, venda plano e renove contrato na hora. Tudo aparece também no sistema.'],'pro'],
  ['A tela não atualizou ou está sem conexão','erro travou internet conexao atualizar nao abre lento recarregar problema',['Confira a internet.','No computador, aperte <b>Ctrl + F5</b>. No celular, feche o app e abra de novo.','Veja no topo se aparece <b>Online</b>. Seus dados ficam guardados no banco, não no aparelho.'],'']]]
 ];
@@ -3868,7 +3881,7 @@ avaliacao(c){if(!Object.keys(AP.ava).length)return '<div class="ap-empty"><span 
 perfil(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)||k.inicio>today());
   return `<div class="ap-pf"><div class="avw" id="avw" style="--sc:${DOT[cStat(c)][0]};width:96px;height:96px"><div class="av">${c.foto?`<img src="${esc(blobSrc(c.foto))}" alt="">`:esc(inic(c.nome))}</div><button class="avp" id="apf" title="Trocar foto" aria-label="Trocar foto"><span class="mi">add</span></button></div><h2>${esc(c.nome)}</h2><small>${esc(fcpf(c.cpf))}</small></div>
   <h3 class="ap-h">Meus planos</h3>${ks.length?ks.map(k=>{const[s,cl]=kStat(k);return `<div class="ap-card"><div><b>${esc(k.plano)}</b><small>${fd(k.inicio)} a ${fd(k.fim)}</small></div><span class="tag ${cl}">${esc(s)}</span></div>`}).join(''):parc(c)?`<div class="ap-card"><div><b>Diária ${parc(c)}</b><small>${dParc(c)?'Válida até a meia-noite de hoje':'Libera com o check-in no app '+parc(c)}</small></div><span class="tag ${dParc(c)?'ok':''}">${dParc(c)?'Liberada':'Bloqueada'}</span></div>`:'<div class="ap-card ap-mut">Nenhum plano ativo.</div>'}
-  ${apRosto(c)}${apAvPf()}
+  ${apAvPf()}${apRosto(c)}
   <a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Sou '+c.nome+', aluno(a) da 3REX.'))}">${WA} Falar com a 3REX</a>
   <button class="ap-btn" id="ap_out" style="background:none;border:1px solid var(--line);color:var(--ink)"><span class="mi">logout</span> Sair do app</button>
   <h3 class="ap-h">Meus dados</h3><div class="ap-card" style="display:block"><div class="ap-row"><span>Telefone</span><b>${esc(ftel(c.telefone))}</b></div><div class="ap-row"><span>Nascimento</span><b>${fd(c.nascimento)}</b></div>${c.email?`<div class="ap-row"><span>E-mail</span><b>${esc(c.email)}</b></div>`:''}</div>`}
@@ -3985,7 +3998,7 @@ const checks=n=>[...$('mb').querySelectorAll(`[name="${n}"]:checked`)].map(x=>x.
 const twoStep=(btn,fn,txt='Confirmar exclusão')=>btn.onclick=e=>{if(e.target.dataset.c)fn();else{e.target.dataset.c=1;e.target.textContent=txt;e.target.classList.add('p','bcn')}};
 const steps=n=>`<div class="steps">${['Plano','Desconto','Recebimento','Comprovante'].map((s,i)=>`<span class="${i<n?'on':''}">${s}</span>`).join('')}</div>`;
 
-const MIC={excli:'delete',cli:'person_add',plano:'sell',venda:'shopping_cart',renovar:'autorenew',escRen:'autorenew',contrato:'description',aula:'event',grade:'calendar_month',diaesp:'event_busy',diares:'event_busy',avulsa:'payments',avulso:'how_to_reg',comp:'receipt_long',lead:'person_search',auto:'notifications',exv:'play_arrow',yt:'smart_display',pgm:'payments',rosto:'face',crop:'crop',fsrc:'photo_camera',novoTreino:'fitness_center'};
+const MIC={excli:'delete',cli:'person_add',plano:'sell',venda:'shopping_cart',renovar:'autorenew',escRen:'autorenew',contrato:'description',aula:'event',grade:'calendar_month',diaesp:'event_busy',diares:'event_busy',avulsa:'payments',avulso:'how_to_reg',comp:'receipt_long',lead:'person_search',auto:'notifications',exv:'play_arrow',yt:'smart_display',pgm:'payments',rosto:'face',crop:'crop',fsrc:'photo_camera',avis:'notifications',novoTreino:'fitness_center'};
 function mTopo(){const b=$('mb'),h=b.querySelector(':scope>h2');if(M&&h&&!h.classList.contains('mh')){h.classList.add('mh');const s=document.createElement('span');s.append(...h.childNodes);const i=document.createElement('span');i.className='mi';i.setAttribute('aria-hidden','true');i.textContent=MIC[M.kind]||'edit';const x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Fechar');x.innerHTML='<span class="mi">close</span>';x.onclick=()=>closeModal();h.append(i,s,x);b.prepend(h)}}
 new MutationObserver(mTopo).observe($('mb'),{childList:true});
 const reqPoe=()=>document.querySelectorAll('label.req:not([data-rq])').forEach(l=>{l.dataset.rq=1;const n=[...l.childNodes].find(x=>x.nodeType===3&&x.data.trim());if(n){n.data=n.data.trimEnd();n.after(Object.assign(document.createElement('span'),{className:'rq',textContent:' *'}))}});
@@ -4233,6 +4246,12 @@ function renderModal(){
     <div class="acts">${x.video?'<button class="l" id="v_rm">Remover vídeo</button>':''}<button class="p" id="m_x">Fechar</button></div>`;
     if($('v_rm'))twoStep($('v_rm'),async()=>{const k2=exKey(M.n);const{video,...r2}=S.exs[k2]||{};try{await db.doc('exercicios/'+k2).set(r2);closeModal();toast('Vídeo removido.')}catch(e){fail(e)}},'Confirmar');
   }
+  else if(k==='avis'){const i=HOST.av.st==='instalar';
+    b.innerHTML=`<h2>${i?'Notificações no iPhone':'Liberar as notificações'}</h2><p class="mut" style="margin:0">${i?'No iPhone, elas só funcionam com o app na Tela de Início.':'Elas foram recusadas neste celular. Para liberar:'}</p>
+    <ol style="margin:0;padding-left:22px;display:grid;gap:12px;font-size:16px;line-height:1.45">${avPassos().map(x=>`<li>${x}</li>`).join('')}</ol>
+    ${i?'':'<p class="mut" style="margin:0">Já liberou e nada mudou? Feche o app, abra de novo e volte no Perfil.</p>'}<div class="acts"><button class="${i?'p':'bcn'}" id="m_x">${i?'Entendi':'Fechar'}</button>${i?'':'<button class="bsv p" id="av_ok">Já liberei</button>'}</div>`;
+    if($('av_ok'))$('av_ok').onclick=async()=>{const x=$('av_ok');x.disabled=true;await HOST.av.volta();if(HOST.av.st==='negado'){x.disabled=false;toast('Ainda está bloqueado. Confira os passos.')}};
+  }
   else if(k==='fsrc'){
     b.innerHTML=`<h2>Foto de perfil</h2><div class="fsrc"><label><span class="mi">photo_library</span>Escolher da galeria<input type="file" accept="image/*" id="fs_g" hidden></label><label><span class="mi">photo_camera</span>Tirar foto agora<input type="file" accept="image/*" capture="user" id="fs_c" hidden></label></div>
     ${S.cli[M.cid]?.foto?'<button class="l" id="fs_rm" style="color:var(--pink)">Remover foto atual</button>':''}<div class="acts"><button class="bcn" id="m_x">Cancelar</button></div>`;
@@ -4411,7 +4430,7 @@ addEventListener('hashchange',mktOpen);mktOpen();
 pgLiga();
 function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k));subDias();location.hash='#agendar';go()}
 function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abriu tocando em um aviso */
-  navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();
+  navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(M?.kind==='avis'&&!['negado','instalar'].includes(HOST.av.st)){closeModal();if(HOST.av.st==='ligado')toast('Pronto! As notificações estão ligadas.')}if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();document.addEventListener('visibilitychange',()=>{if(!document.hidden)HOST.av.volta()});
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data(),cid)};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true;if(ir){ir=false;AP.tab='msgs'}}okSnap(s);fill();renderAP()},errSnap);
   [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));subDias();
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg},errSnap);
