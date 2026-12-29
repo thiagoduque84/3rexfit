@@ -138,6 +138,13 @@ test('aluno poe, troca e tira a propria foto de perfil, e so a dele', async () =
   const p = doc(ana, 'clientes/ana'); await ok(setDoc(p, { foto: 'data:image/jpeg;base64,QQ==' }, { merge: true })); await ok(setDoc(p, { foto: 'data:image/jpeg;base64,Qg==' }, { merge: true }));
   await ok(updateDoc(p, { foto: deleteField() })); await nao(setDoc(doc(ana, 'clientes/bia'), { foto: 'x' }, { merge: true })); await nao(setDoc(p, { foto: 'x', nome: 'Outra' }, { merge: true }));
 });
+test('aluno guarda os proprios treinos concluidos, e so os dele', async () => {
+  const p = doc(ana, 'clientes/ana'), l = [{ d: H, i: 0, n: 'A' }];
+  await ok(setDoc(p, { seq: { t1: l } }, { merge: true })); await ok(setDoc(p, { seq: { t2: l, t1: deleteField() } }, { merge: true })); await ok(setDoc(p, { foto: 'x' }, { merge: true }));
+  await nao(setDoc(doc(ana, 'clientes/bia'), { seq: { t1: l } }, { merge: true })); await nao(setDoc(p, { seq: { t1: l }, nome: 'Outra' }, { merge: true })); await nao(setDoc(p, { seq: 'x' }, { merge: true }));
+  await nao(setDoc(p, { seq: Object.fromEntries([...Array(50)].map((_, i) => ['t' + i, l])) }, { merge: true })); await nao(setDoc(doc(naoConferida, 'clientes/ana'), { seq: { t1: l } }, { merge: true }));
+  await ok(setDoc(doc(prof, 'clientes/ana'), { seq: { t1: l } }, { merge: true }));
+});
 test('conta que o servidor nao conferiu nao le nem grava nada', async () => {
   const db = naoConferida;
   await nao(getDocs(query(collection(db, 'clientes'), where('cpf', '==', CPF), limit(1)))); await nao(getDoc(doc(db, 'clientes/ana')));
