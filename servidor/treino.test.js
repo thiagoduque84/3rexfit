@@ -50,3 +50,51 @@ test('paginas: mesma regra de vigencia e troca do servidor', () => {
     for (const l of [[NF()], [NF(), AUTO], [NF(), ESP], [NF(), PROF], [PROF], [AUTO]]) { const o = Object.fromEntries(l), sit = T.situacao(l, dia, ISO(dia)); assert.deepEqual(g.tVis(o), Object.fromEntries(T.vigentes(l, ISO(dia))), p); assert.equal(g.tVenc(o)?.[0], sit.auto && !sit.cedo ? sit.auto[0] : undefined, p + dia); }
   }
 });
+
+/* treino novo a partir do atual */
+const EX = (n, s = '3', r = '12', i = '45', x = {}) => ({ n, s, r, c: '', i, o: '', ...x });
+const ATUAL = () => ({ nome: 'Treino', nf: 1, nivel: 'Intermediário', sessoes: [
+  { nome: 'A', ex: [EX('Supino Reto - Barra', '4', '10', '60', { c: '20kg' }), EX('Supino inclinado máquina'), EX('Voador'), EX('Tríceps corda'), EX('Tríceps francês'), EX('Elevação lateral')] },
+  { nome: 'B', ex: [EX('Leg horizontal', '4'), EX('Agachamento no Smith'), EX('Cadeira extensora'), EX('Mesa flexora'), EX('Máquina Glúteo'), EX('Panturrilha em pé', '4', '15'), EX('Esteira', '1', '10 min', '')] },
+  { nome: 'C', ex: [EX('Puxada frente', '4'), EX('Remada baixa'), EX('Remada curvada'), EX('Rosca direta', '3', '12', '45', { o: 'cotovelo parado' }), EX('Rosca martelo')] }] });
+const RB = { exp: 'atual', niv: 'b', obj: 'massa', dias: '3', foco: 'tudo', dor: ['nao'], sau: ['nao'], freq: 'bem', sent: 'certo' };
+const nomes = x => x.sessoes.flatMap(s => s.ex.map(e => e.n)), series = x => x.sessoes.flatMap(s => s.ex).reduce((t, e) => t + +e.s, 0);
+
+test('o treino novo e outra serie, com a mesma divisao e os mesmos musculos, e avanca', () => {
+  const at = ATUAL(), copia = JSON.stringify(at), x = T.montaTreino(RB, at, { nv: 'b', k: 1 }, 30), g = s => [...new Set(s.ex.map(e => T.tGrupo(e.n)).filter(Boolean))];
+  assert.equal(JSON.stringify(at), copia, 'nao mexe no treino atual'); assert.deepEqual(x.sessoes.map(s => s.nome), ['A', 'B', 'C']);
+  at.sessoes.forEach((s, i) => { for (const m of g(s)) assert(g(x.sessoes[i]).includes(m), s.nome + ' ' + m); });
+  assert(x.evo.troca >= 15, JSON.stringify(x.evo)); assert(series(x) > series(at)); assert(x.sessoes.some(s => s.ex.some(e => e.bs))); assert.match(x.obs, /a partir do seu treino anterior/);
+});
+test('forca: o principal do dia fica, com a carga; o resto muda', () => {
+  const x = T.montaTreino({ ...RB, obj: 'forca' }, ATUAL(), { nv: 'b', k: 1 }, 30); for (const n of ['Supino Reto - Barra', 'Leg horizontal', 'Puxada frente']) assert(nomes(x).includes(n), n);
+  assert.equal(x.sessoes[0].ex[0].c, '20kg'); assert(x.evo.fica <= 5, JSON.stringify(x.evo));
+});
+test('achou pesado ou veio pouco: troca, sem aumentar', () => {
+  const at = ATUAL(), p = T.montaTreino({ ...RB, sent: 'pesado' }, at, { nv: 'b', k: 1 }, 30), q = T.montaTreino({ ...RB, freq: 'pouco' }, at, { nv: 'b', k: 1 }, 30);
+  assert(series(p) < series(at)); assert(series(q) <= series(at)); assert.match(p.obs, /mais leve/); for (const x of [p, q]) { assert.equal(nomes(x).length, nomes(at).length); assert(x.evo.troca >= 15); }
+});
+test('dor tira o que machuca, inclusive com nome do Next Fit', () => {
+  const j = nomes(T.montaTreino({ ...RB, dor: ['j'] }, ATUAL(), { nv: 'b', k: 1 }, 30)).join('|'); assert.doesNotMatch(j, /Agachamento|extensora/i); assert.match(j, /Flexora/i);
+  assert.doesNotMatch(nomes(T.montaTreino({ ...RB, dor: ['o'] }, ATUAL(), { nv: 'b', k: 1 }, 30)).join('|'), /Supino|Elevação Lateral|francês/i);
+});
+test('monta do zero quando o atual nao serve de base', () => {
+  assert(T.tServe(ATUAL(), 3, 'tudo')); assert(!T.tServe(ATUAL(), 1, 'tudo')); assert(!T.tServe(ATUAL(), 6, 'tudo')); assert(!T.tServe(null, 3)); assert(!T.tServe({ sessoes: [{ nome: 'A', ex: [EX('Bike'), EX('Corrida')] }] }, 1));
+  assert(!T.tServe({ sessoes: [ATUAL().sessoes[1]] }, 1, 'sup')); assert.equal(T.montaTreino({ ...RB, dias: '6' }, ATUAL(), { nv: 'b', k: 1 }, 30).evo, undefined);
+});
+test('trocas seguidas, em todos os perfis: treino sempre inteiro', () => {
+  let n = 0, fica = 0, tot = 0, muito = 0, pior = [0]; for (const niv of 'abc') for (const obj of ['emag', 'massa', 'forca', 'saude']) for (const dias of ['1', '2', '3', '4', '5', '6']) for (const foco of ['tudo', 'inf', 'sup']) for (const dor of [['nao'], ['j'], ['l'], ['o'], ['j', 'l', 'o']]) for (const [sau, freq, sent] of [['nao', 'bem', 'certo'], ['nao', 'bem', 'leve'], ['nao', 'pouco', 'pesado'], ['pres', 'meio', 'certo']]) for (const base of [null, ATUAL()]) {
+    const r = { niv, obj, dias, foco, dor, sau: [sau], freq, sent }; let ev = { nv: niv, k: 1 }, at = base;
+    for (let m = 0; m < 4; m++) {
+      const x = T.montaTreino(r, at, ev, 30), q = [niv, obj, dias, foco, dor, sau, sent, base ? 'nf' : 'zero', m].join(); n++; assert(x.sessoes.length && x.sessoes.length <= 6, q); assert(!/undefined|NaN/.test(JSON.stringify(x)), q);
+      for (const s of x.sessoes) {
+        assert(s.ex.length >= 3, q + ' poucos'); assert.equal(new Set(s.ex.map(e => e.n)).size, s.ex.length, q + ' repetido');
+        const t = T.tTempo(s.ex.map(e => ({ s: parseInt(e.s) || 1, i: parseInt(e.i) || 0 }))); assert(t <= 60, q + ' ' + t);
+        s.ex.forEach((e, i) => { assert(+e.s >= 1 && +e.s <= 5, q); const p = s.ex[i + 1]?.bs === e.bs, a = s.ex[i - 1]?.bs === e.bs; if (e.bs) { assert(p || a, q + ' bi-set sem par'); assert.equal(e.i === '0', p, q + ' descanso'); if (sau !== 'nao') assert.fail(q + ' bi-set com cuidado de saude'); } else assert.notEqual(e.i, '0', q); });
+      }
+      if (x.evo && obj !== 'forca') { fica += x.evo.fica; tot += x.evo.fica + x.evo.troca; const an = new Set(nomes(at)), nv = nomes(x), ig = nv.filter(y => an.has(y) && T.tGrupo(y)).length / nv.length; if (ig > pior[0]) pior = [ig, q]; if (ig > .5) muito++; }
+      at = { ...x, perf: { niv: ev.nv, ciclo: ev.k } }; ev = T.tEvolui({ ...r, niv: ev.nv }, at.perf);
+    }
+  }
+  console.log(n + ' treinos, ' + Math.round(fica / tot * 100) + '% continuam, ' + muito + ' com mais da metade igual, pior ' + pior);
+});
