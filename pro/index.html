@@ -2167,7 +2167,7 @@ function ckScan(){const ph=document.querySelector('.phone');if(!ph)return;const 
     catch(e){stopCam();v.style.display='none';st(e.name==='NotAllowedError'?'A câmera ao vivo não está liberada aqui (no app do Claude ela não funciona). Use "Tirar foto do QR" ou digite o código.':'Não encontrei a câmera. Use "Tirar foto do QR" ou digite o código.')}};
   $('ck_cam').click()}
 /* ao abrir a tela, não repete as boas-vindas de quem entrou antes */
-const tvNovo=x=>{const m=h=>{const[a,b]=String(h||'0:0').split(':');return +a*60+ +b};return m(now())-m(x.hora)<=2};
+const tvNovo=x=>{if(x.via==='professor')return false;const m=h=>{const[a,b]=String(h||'0:0').split(':');return +a*60+ +b};return m(now())-m(x.hora)<=2};
 let TVQ=[],TVSEEN=new Set(),TVDAY='',TVT=null;
 function tvMode(on){document.body.classList.toggle('tvm',on);try{on?sessionStorage.setItem('3rexTV','1'):sessionStorage.removeItem('3rexTV')}catch(e){}
   if(on&&location.hash!=='#checkin')location.hash='#checkin'}
@@ -2537,6 +2537,7 @@ const RELS=[
  ['Contratos','porplano','Clientes por plano','Quantos alunos ativos em cada plano'],
  ['Acessos e presenças','checkins','Check-ins','Entradas por dia, modalidade e origem'],
  ['Acessos e presenças','freq','Frequência dos clientes','Quem mais e quem menos treina'],
+ ['Acessos e presenças','pilates','Presença no Pilates','Quem veio e quem faltou em cada turma, marcado pelas professoras'],
  ['Acessos e presenças','faltas','Faltantes','Agendou e não compareceu'],
  ['Agenda','ocup','Ocupação das aulas','Agendados e presentes por turma'],
  ['Financeiro','vendas','Vendas','Vendas do período com descontos'],
@@ -2583,11 +2584,22 @@ async function relCalc(id,f){const t=today(),C=Object.entries(S.cli);
     if(f.mod)l=l.filter(x=>x.mod===f.mod);if(f.org)l=l.filter(x=>(x.origem||'Particular')===f.org);
     if(id==='checkins'){l.sort((x,y)=>(y.d+y.hora).localeCompare(x.d+x.hora));const nd=new Set(l.map(x=>x.d)).size;const po=o=>l.filter(x=>(x.origem||'Particular')===o).length;
       return {kpi:[['Check-ins',l.length],['Média por dia',nd?(l.length/nd).toFixed(1).replace('.',','):'0'],['Particular',po('Particular')],['Wellhub',po('Wellhub')],['TotalPass',po('TotalPass')]],cols:['Data','Hora','Cliente','Modalidade','Origem','Por'],
-        rows:l.map(x=>row([fd(x.d),x.hora,{t:x.nome,h:cl(x.cid,x.nome)},x.mod?mNome(x.mod):'',x.origem||'Particular',x.via==='app'?'App (QR Code)':x.via==='rosto'?'Reconhecimento facial':x.via==='totalpass'?'App TotalPass':x.via==='wellhub'?'App Wellhub':'Recepção']))}}
+        rows:l.map(x=>row([fd(x.d),x.hora,{t:x.nome,h:cl(x.cid,x.nome)},x.mod?mNome(x.mod):'',x.origem||'Particular',x.via==='app'?'App (QR Code)':x.via==='rosto'?'Reconhecimento facial':x.via==='professor'?'Professor':x.via==='totalpass'?'App TotalPass':x.via==='wellhub'?'App Wellhub':'Recepção']))}}
     const g={};l.forEach(x=>{const k=x.cid||x.nome;const y=g[k]=g[k]||{cid:x.cid,nome:x.nome,n:0,ms:new Set(),ult:''};y.n++;if(x.mod)y.ms.add(mNome(x.mod));if(x.d>y.ult)y.ult=x.d});
     const sem=Math.max(1,diasEntre(a,b).length/7),r=Object.values(g).sort((x,y)=>y.n-x.n);
     return {kpi:[['Clientes que treinaram',r.length],['Check-ins',l.length],['Média por cliente',r.length?(l.length/r.length).toFixed(1).replace('.',','):'0']],cols:['#','Cliente','Check-ins','Por semana','Modalidades','Último'],
       rows:r.map((x,i)=>row([i+1,{t:x.nome,h:cl(x.cid,x.nome)},x.n,(x.n/sem).toFixed(1).replace('.',','),[...x.ms].join(', '),fd(x.ult)]))}}
+  if(id==='pilates'){const [a,b0]=perDe(f),b=b0>t?t:b0,agora=now(),R=[];let sem=0;
+    /* chamada = quem era da turma no dia em que a professora marcou. Turma sem nenhuma presença marcada não conta falta para ninguém */
+    await Promise.all(diasEntre(a,b).map(async d=>{const g=await db.doc('agenda/'+d).get(),D=(g.exists&&g.data())||{},l=pxJunta(D.lista,d),X=Object.values(l);
+      Object.entries(S.aul).forEach(([aid,au])=>{if(!isPil(au.mod)||!pxNoTurno(au.hora,f.tur))return;const re=X.filter(x=>x.aula===aid&&(!x._v||rolaDia(d,aid))),ch=D.chamada?.[aid]?.al;if(!re.length&&!ch)return;
+        const g={};re.forEach(x=>{const k=x.cid||x.nome;if(x._v&&ch&&!ch[k])return;g[k]={d,au,cid:x.cid||'',nome:x.nome,exp:x.exp,pres:x.pres||''}});Object.entries(ch||{}).forEach(([cid,nome])=>{if(!g[cid]&&!X.some(x=>x.cid===cid&&((x.fora===aid&&!x.aula)||(x.pres&&isPil(S.aul[x.aula]?.mod)))))g[cid]={d,au,cid,nome,pres:''}});
+        const v=Object.values(g),fim=au.fim||au.hora;if(!v.some(x=>x.pres)){if(v.length&&(d<t||fim<agora))sem++;return}R.push(...v.filter(x=>x.pres||d<t||fim<agora))})}));
+    const l=R.filter(x=>!f.cid||x.cid===f.cid),P=l.filter(x=>x.pres).length,F=l.length-P,kpi=[['Presenças',P],['Faltas',F],['Comparecimento',l.length?Math.round(100*P/l.length)+'%':'0%'],...(f.cid?[]:[['Turmas sem presença marcada',sem]])],nota='Conta as turmas em que a professora marcou a presença. As turmas sem nenhuma presença marcada ficam de fora das faltas.';
+    if(f.cid||f.ver==='dia'){l.sort((x,y)=>(y.d+y.au.hora).localeCompare(x.d+x.au.hora)||x.nome.localeCompare(y.nome,'pt-BR'));
+      return {kpi,nota,cols:['Data','Turma','Aluno','Situação'],rows:l.map(x=>row([fd(x.d),DIAS[semanaDe(x.d)]+' · '+x.au.hora,{t:x.nome,h:cl(x.cid,x.nome)+(x.exp?' <span class="tag xp">Aula experimental</span>':'')},{t:x.pres?'Presente':'Faltou',h:x.pres?`<span class="tag pr">Presente ${esc(x.pres)}</span>`:'<span class="tag at">Faltou</span>'}]))}}
+    const g={};l.forEach(x=>{const y=g[x.cid||x.nome]=g[x.cid||x.nome]||{cid:x.cid,nome:x.nome,p:0,f:0,ult:''};if(x.pres){y.p++;if(x.d>y.ult)y.ult=x.d}else y.f++});
+    return {kpi,nota,cols:['Aluno','Horário fixo','Presenças','Faltas','Frequência','Última vez',''],bars:1,rows:Object.values(g).sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR')).map(x=>{const c=S.cli[x.cid],n=Math.round(100*x.p/(x.p+x.f));return row([{t:x.nome,h:cl(x.cid,x.nome)},pxTxt(c?.fixo),x.p,x.f,{t:n+'%',h:`<span class="rbar"><i style="width:${n}%"></i></span>${n}%`},x.ult?fd(x.ult):'',{t:'',h:wl(c?.telefone,'Oi, '+pn(x.nome)+'! Aqui é da 3REX.')}])})}}
   if(id==='faltas'||id==='ocup'){const [a,b0]=perDe(f),b=b0>t?t:b0,dias=diasEntre(a,b),ag=await lerDias('agenda',dias),agora=now();
     if(id==='faltas'){const l=[];Object.entries(ag).forEach(([d,m])=>Object.values(m).forEach(x=>{const au=S.aul[x.aula];if(!au||x.pres||!rolaDia(d,x.aula))return;if(f.mod&&au.mod!==f.mod)return;if(d===t&&(au.fim||au.hora)>=agora)return;l.push({...x,d,au})}));l.sort((x,y)=>(y.d+y.au.hora).localeCompare(x.d+x.au.hora));
       const tot=Object.values(ag).reduce((s,m)=>s+Object.values(m).filter(x=>S.aul[x.aula]&&(!f.mod||S.aul[x.aula].mod===f.mod)).length,0);
@@ -2619,7 +2631,7 @@ function relFiltros(id){const F=REL.f,per=`<label>Período<select data-f="per">$
     aniv:`<label>Mês<select data-f="mes">${opts(['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].map((m,i)=>[String(i+1),m]),String(+(F.mes||today().slice(5,7))))}</select></label><label class="chk"><input type="checkbox" data-f="todos"${F.todos?' checked':''}> Incluir inativos</label>`,
     risco:`<label>Sem check-in há<select data-f="dias">${opts([['7','7 dias'],['10','10 dias'],['15','15 dias'],['30','30 dias']],F.dias||'7')}</select></label>`,
     vencer:`<label>Vencem nos próximos<select data-f="prox">${opts([['3','3 dias'],['7','7 dias'],['15','15 dias'],['30','30 dias']],F.prox||'7')}</select></label>`,
-    evasao:per,porplano:'',checkins:per+md+og,freq:per+md+og,faltas:per+md,ocup:per+md,
+    evasao:per,pilates:per+`<label>Turno<select data-f="tur">${opts([['','Todos'],['m','Manhã'],['t','Tarde e noite']],F.tur||'')}</select></label><label>Aluno<select data-f="cid"><option value="">Todos</option>${opts(sorted(S.cli).filter(([i,c])=>i===F.cid||pxKs(c).length).map(([i,c])=>[i,c.nome]),F.cid||'')}</select></label>${F.cid?'':`<label>Mostrar<select data-f="ver">${opts([['','Resumo por aluno'],['dia','Dia a dia']],F.ver||'')}</select></label>`}`,porplano:'',checkins:per+md+og,freq:per+md+og,faltas:per+md,ocup:per+md,
     vendas:per+pl+`<label>Tipo<select data-f="tipo"><option value="">Todos</option>${opts([['nova','Plano novo'],['renov','Renovação'],['avulso','Avulso']],F.tipo||'')}</select></label>`,rplano:per,
     leads:per+`<label>Origem<select data-f="lorg"><option value="">Todas</option>${opts(['Agendamento online','Instagram','WhatsApp','Indicação','Passou na frente','Recepção','Outro'].map(x=>[x,x]),F.lorg||'')}</select></label>`}[id]||''}
 async function relRun(){const id=REL.id,key=id+JSON.stringify(REL.f);REL.key=key;if($('rout'))$('rout').innerHTML='<p class="mut">'+GIRA+'</p>';
@@ -3076,7 +3088,7 @@ const AJ=[
 ['Agenda e aulas','date_range',[
  ['Quando a aula abre para o aluno agendar','agendamento liberar libera abre antecedencia 24 horas vaga semana toda marcar agendar proximo dia',['A aula abre para agendamento <b>no dia anterior, assim que termina aquele mesmo horário</b>.','Exemplo: a aula de amanhã das 05:20 às 06:10 abre hoje às 06:10.','Antes disso, o aluno vê no app quando ela vai abrir.','A equipe continua podendo agendar qualquer aluno, em qualquer dia, pela <b>Agenda</b>.','A página de aula experimental não segue essa regra.'],'agenda'],
  ['Agendar ou tirar um aluno da aula','agendar marcar colocar tirar remover aluno turma aula vaga',['Abra a <b>Agenda</b> e toque na aula.','Escolha o aluno na lista e toque em <b>Agendar</b>.','Para tirar alguém, toque em <b>Tirar</b> ao lado do nome.'],'agenda'],
- ['Ver quem veio e quem faltou','presenca presente faltou falta compareceu chegou lista chamada',['Abra a <b>Agenda</b> e toque na aula.','Quem fez check-in aparece como <b>Presente</b>, com o horário. Quem não veio aparece como <b>Faltou</b> depois que a aula termina.','No <b>3REX FIT PRO</b>, o professor vê a mesma lista e pode tocar no vermelho para marcar a presença.','Para ver um período, use <b>Relatórios &gt; Faltantes</b>.'],'agenda'],
+ ['Ver quem veio e quem faltou','presenca presente faltou falta compareceu chegou lista chamada',['Abra a <b>Agenda</b> e toque na aula.','Quem fez check-in aparece como <b>Presente</b>, com o horário. Quem não veio aparece como <b>Faltou</b> depois que a aula termina.','No <b>3REX FIT PRO</b>, o professor vê a mesma lista e pode tocar no vermelho para marcar a presença.','No <b>Pilates</b>, a professora marca a presença no app dela e aparece aqui na hora.','Para ver um período, use <b>Relatórios &gt; Faltantes</b> ou <b>Presença no Pilates</b>.'],'agenda'],
  ['Cadastrar feriado ou horário especial','feriado fechado fechar folga recesso natal ano novo carnaval horario especial diferente municipal dia agenda',['Abra <b>Feriados e horários</b> no menu e toque em <b>+ Novo dia</b>.','Escolha o dia. Se forem vários seguidos, preencha também <b>Até o dia</b>.','Escolha <b>Fechado</b>, ou <b>Horário especial</b> e coloque só o que vai funcionar.','Toque em <b>Salvar</b>. A Agenda, o app do aluno e a aula experimental mudam na hora, e a Duda passa a responder com isso.','Se alguém já tinha reserva em uma aula que não vai acontecer, aparece a lista para avisar e tirar.','Para desfazer, toque no dia e em <b>Voltar ao normal</b>.'],'feriados'],
  ['Mudar os horários e as vagas','grade horario aula criar excluir vagas professor dias horarios',['Abra a <b>Agenda</b> e toque em <b>Grade de horários</b>.','Para criar, escolha a modalidade, o professor, o início, o fim, os dias e as vagas. Depois toque em <b>Adicionar horário</b>.','Para tirar um horário, toque em <b>Excluir</b> e confirme.','Vagas em 0 quer dizer sem limite e sem agendamento, como na musculação.'],'agenda']]],
 ['Check-in','how_to_reg',[
@@ -3384,7 +3396,7 @@ wod(){WD.mes=WD.mes||today().slice(0,7);WD.day=WD.day||today();const mv=n=>{cons
 pro(){proSub();$('prs').onchange=e=>{PRO.prof=e.target.value;PRO.aid=null;proRender()}},
 automacoes(){$('aun').onclick=()=>openModal({kind:'auto'})},
 mensagens(){$('mhq').oninput=FILL.mensagens},
-relatorios(){REL.id=null;REL.out=null},
+relatorios(){REL.id=REL.ir?'pilates':null;REL.f=REL.ir||{};REL.ir=null;REL.out=null},
 ajuda(){$('ajq').oninput=ajMostra;ajMostra()},
 leads(){window.LF=window.LF||'ativos';$('ln').onclick=()=>openModal({kind:'lead'});$('lq').oninput=FILL.leads},
 agendar(){bkSub()},
@@ -3543,9 +3555,9 @@ relatorios(){const el=$('rel');if(!el)return;
   const r=RELS.find(x=>x[1]===REL.id);
   if(el.dataset.v!==REL.id){el.dataset.v=REL.id;el.innerHTML=`<a href="#relatorios" id="rbk" class="back" style="text-decoration:none"><span class="mi">arrow_back</span>Relatórios</a>`+hd(r[2])+`<p class="mut" style="margin-top:-6px">${esc(r[3])}</p><div class="rfil" id="rfil"></div><div id="rout"></div>`;
     $('rbk').onclick=e=>{e.preventDefault();REL.id=null;el.dataset.v='';FILL.relatorios()};
-    const drawF=()=>{$('rfil').innerHTML=relFiltros(REL.id);$('rfil').querySelectorAll('[data-f]').forEach(x=>{const ev=x.type==='search'?'input':'change';x.addEventListener(ev,()=>{const k=x.dataset.f;REL.f[k]=x.type==='checkbox'?x.checked:x.value;if(k==='per')drawF();relRun()})})};
+    const drawF=()=>{$('rfil').innerHTML=relFiltros(REL.id);$('rfil').querySelectorAll('[data-f]').forEach(x=>{const ev=x.type==='search'?'input':'change';x.addEventListener(ev,()=>{const k=x.dataset.f;REL.f[k]=x.type==='checkbox'?x.checked:x.value;if(k==='per'||k==='cid')drawF();relRun()})})};
     drawF();relRun();return}
-  if(REL.out&&!['risco','checkins','freq','faltas','ocup','vendas','rplano','evasao'].includes(REL.id))relRun()},
+  if(REL.out&&!['risco','checkins','freq','pilates','faltas','ocup','vendas','rplano','evasao'].includes(REL.id))relRun()},
 leads(){const q=($('lq').value||'').trim().toLowerCase(),all=Object.entries(S.lea).map(([id,l])=>[id,l,leadStat(l)]);
   const F=[['ativos','Em andamento',x=>!['matriculado','perdido'].includes(x)],['novo','Novos'],['agendada','Experimental agendada'],['compareceu','Compareceram'],['faltou','Faltaram'],['matriculado','Matriculados'],['perdido','Perdidos'],['todos','Todos',()=>true]];
   const fx=f=>F.find(x=>x[0]===f),ok=(f,s)=>(fx(f)[2]||(x=>x===f))(s);
@@ -3804,7 +3816,7 @@ resumo(c){const h=hist(),tot=h?h.filter(v=>v.pagoEm>=addD(today(),-365)).reduce(
   const card=k=>{const[st,cl]=kStat(k),tot=Math.max(1,dBetween(k.inicio,k.fim)),pct=Math.min(100,Math.max(0,dBetween(k.inicio,today())/tot*100)),n=daysTo(k.fim),col=cl==='ok'?'#1fa34a':cl==='at'?'#e5287f':'#f0a500';
     return `<div class="pc" data-pk="${esc(k.venda)}" title="Ver detalhes do plano" style="--pc:${col}"><div class="pc-h"><span class="pc-n">${esc(k.plano)}</span><span class="tag ${cl}">${esc(st)}</span></div>
      <div class="pc-d"><span><span class="mi">event</span>${fd(k.inicio)} → ${fd(k.fim)}</span><span>${n>0?`faltam <b>${n}</b> dia${n>1?'s':''}`:n===0?'<b>vence hoje</b>':`venceu há <b>${-n}</b> dia${n<-1?'s':''}`}</span></div>
-     <div class="bar"><i style="width:${pct}%;background:var(--pc)"></i></div>${plPil(k.planoId,k.plano)&&!kEnc(k)&&!k.diaria?`<div class="pc-d"><span><span class="mi">schedule</span>${c.fixo?'Horário fixo: <b>'+esc(pxTxt(c.fixo))+'</b>':'Sem horário fixo'}</span><button class="s" data-px="${esc(k.venda)}">${c.fixo?'Mudar':'Escolher'}</button></div>`:''}
+     <div class="bar"><i style="width:${pct}%;background:var(--pc)"></i></div>${plPil(k.planoId,k.plano)&&!kEnc(k)&&!k.diaria?`<div class="pc-d"><span><span class="mi">schedule</span>${c.fixo?'Horário fixo: <b>'+esc(pxTxt(c.fixo))+'</b>':'Sem horário fixo'}</span><button class="s" data-px="${esc(k.venda)}">${c.fixo?'Mudar':'Escolher'}</button><button class="s" data-pp>Presenças</button></div>`:''}
      <div class="pc-a">${!k.cancelado?`<button class="ib ren" data-rk="${esc(k.venda)}"><span class="mi">autorenew</span>Renovar</button>${migPode(k)?`<button class="ib" data-mk="${esc(k.venda)}"><span class="mi">swap_horiz</span>Trocar de plano</button>`:''}`:encProg(k)?`<button class="ib" data-ek="${esc(k.venda)}"><span class="mi">event_busy</span>Encerramento</button>`:''}<button class="ib" data-dk="${esc(k.venda)}"><span class="mi">info</span>Detalhes</button></div></div>`};
   $('cpc').innerHTML=`${prAb(c).length?`<section class="box pr-b">${prLinhas(CP.id,c)}</section>`:''}${fPode()?rostoBox(c):''}<section class="box"><div class="hd" style="margin-bottom:10px"><h2 style="margin:0;margin-right:auto">Planos ${ks.length>1?'('+ks.length+')':''}</h2><button class="ib" id="rnp"><span class="mi">add</span>Novo plano</button></div>${ks.length?`<div class="pcs">${ks.map(card).join('')}</div>`:parc(c)?`<div class="pcs"><div class="pc" style="cursor:default;--pc:${dParc(c)?'#1fa34a':'#5b7fb5'}"><div class="pc-h"><span class="pc-n">Diária ${parc(c)}</span><span class="tag ${dParc(c)?'ok':''}">${dParc(c)?'Liberada hoje':'Aguardando check-in'}</span></div><div class="pc-d"><span>${dParc(c)?'Válida até a meia-noite de hoje':'Bloqueado até o próximo check-in no app '+parc(c)}</span></div></div></div>`:'<p class="empty" style="padding:6px 0">Nenhum plano ativo. Toque em Novo plano para vender.</p>'}</section>
   <div class="kp"><div class="big"><b>${prox?fd(prox):'–'}</b><span>${c._ks.some(k=>kAct(k)&&encProg(k)&&k.fim===prox)?'encerramento programado':'próximo vencimento'}</span></div><div><b>${tot===null?'…':brl(tot)}</b><span>pago nos últimos 12 meses</span></div><div><b>${tr}</b><span>treino${tr===1?'':'s'}</span></div><div><b>${av?fd(av.data):'–'}</b><span>última avaliação</span></div></div>
@@ -3815,6 +3827,7 @@ resumo(c){const h=hist(),tot=h?h.filter(v=>v.pagoEm>=addD(today(),-365)).reduce(
   $('cpc').querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>renovar(CP.id,b.dataset.rk));
   /* o quadro inteiro abre os detalhes; os botões de dentro continuam com a função deles */
   $('cpc').querySelectorAll('[data-pk]').forEach(q=>q.onclick=e=>{if(!e.target.closest('button,a')&&!String(getSelection()))q.querySelector('[data-dk]')?.click()});
+  $('cpc').querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{REL.ir={per:'30',cid:CP.id};location.hash='relatorios'});
   $('cpc').querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>openModal({kind:'pxhora',cid:CP.id,kid:b.dataset.px}));
   const abre=(id,mode)=>{const v=kChains(ctrs(hist()||[],CP.id)).find(x=>x._id===id);if(!v)return toast('Carregando o contrato, tente de novo em instantes.');openModal({kind:'contrato',mes:v._m,id:v._id,v,mode})};
   $('cpc').querySelectorAll('[data-dk]').forEach(b=>b.onclick=()=>abre(b.dataset.dk));$('cpc').querySelectorAll('[data-ek]').forEach(b=>b.onclick=()=>abre(b.dataset.ek,'canc'))},

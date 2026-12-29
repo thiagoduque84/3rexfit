@@ -4,7 +4,8 @@
 const { NOVA, SITE, raizDe, erro, soma } = require('./pagamento');
 const { agoraBR } = require('./nucleo');
 const { regras, tudo, turno, noTurno, igual, DIAS, LIM } = require('./pilates');
-const DOM = '@prof.3rexfit.app', CAR = 1, EXTRA = 1; // EXTRA: a quinta vaga, que a equipe e o professor podem usar e o app do aluno nao mostra
+const DOM = '@prof.3rexfit.app', CAR = 1, EXTRA = 1, VOLTA = 7; // EXTRA: a quinta vaga, que a equipe e o professor podem usar e o app do aluno nao mostra. VOLTA: ate quantos dias atras o professor ainda acerta a presenca
+const min = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
 const refOk = s => typeof s === 'string' && /^[\w-]{1,128}$/.test(s);
 const sem = d => new Date(d + 'T12:00:00Z').getUTCDay(), entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const br = d => String(d).split('-').reverse().join('/');
@@ -34,8 +35,11 @@ function criar({ db, auth, APAGA, agora = () => new Date() }) {
   }
   const ficha = (id, c, s) => ({ cid: id, nome: c.nome || '', fixo: c.fixo ? { hora: c.fixo.hora, dias: c.fixo.dias } : null, ...s.d });
 
+  const aulasDo = (B, p, d, e) => Object.entries(B.aulas).filter(([id, a]) => B.ePil(a.mod) && noTurno(a.hora, p.turno) && (e ? (e.aulas || []).includes(id) : !a.data && (a.dias || []).map(Number).includes(sem(d)))).sort((a, b) => a[1].hora.localeCompare(b[1].hora));
+  /* quem tem o horario fixo nesta aula e neste dia. C = {cid: {c, s}} */
+  const doDia = (B, C, hora, d) => Object.entries(C).filter(([, { c, s }]) => s && c.fixo?.hora === hora && c.fixo.dias.includes(sem(d)) && d >= (c.fixo.desde || '') && s.inicio <= d && B.contratos(c).some(k => k.inicio <= d && !cancelou(k, d) && d <= soma(k.fim, LIM))).map(([cid]) => cid);
   async function ver(p) {
-    const t = hoje(), dias = [...Array(7)].map((_, i) => soma(t.dia, i));
+    const t = hoje(), dias = [...Array(7 + VOLTA)].map((_, i) => soma(t.dia, i - VOLTA));
     const [B, q, ...ds] = await Promise.all([base(), fixos(p.turno), ...dias.map(async d => { const [e, a] = await Promise.all([db.doc('diasEspeciais/' + d).get(), db.doc('agenda/' + d).get()]); return { d, e: e.data(), l: a.data()?.lista || {} }; })]);
     const gr = grade(B, p.turno), al = [], avisos = [], C = {};
     for (const x of q.docs) {
@@ -46,17 +50,45 @@ function criar({ db, auth, APAGA, agora = () => new Date() }) {
       if (p.vistos?.[x.id] !== fora && entre(fora, t.dia) <= 30) avisos.push({ cid: x.id, nome: c.nome || '', hora: quando(c.fixo), fim: k.fim, encerrou: cancelou(k, t.dia), fora });
     }
     const lista = ds.map(({ d, e, l }) => {
-      const w = sem(d), au = Object.entries(B.aulas).filter(([id, a]) => B.ePil(a.mod) && noTurno(a.hora, p.turno) && (e ? (e.aulas || []).includes(id) : !a.data && (a.dias || []).map(Number).includes(w))).sort((a, b) => a[1].hora.localeCompare(b[1].hora));
+      const w = sem(d), au = aulasDo(B, p, d, e);
       if (!au.length && !(e && gr.some(a => a.dias.includes(w)))) return null;
       return { d, w, aviso: e ? (e.fechado ? 'Academia fechada' : 'Horário especial') + (e.nome ? ' · ' + e.nome : '') : '', turmas: au.map(([id, a]) => {
-        const reg = Object.values(l), vem = Object.entries(C).filter(([, { c, s }]) => c.fixo.hora === a.hora && c.fixo.dias.includes(w) && d >= (c.fixo.desde || '') && s.inicio <= d && B.contratos(c).some(k => k.inicio <= d && !cancelou(k, d) && d <= soma(k.fim, LIM))).map(([cid]) => cid);
-        const fora = vem.filter(cid => reg.some(x => x.cid === cid && x.fora === id && !x.aula));
+        const reg = Object.entries(l), vem = doDia(B, C, a.hora, d), fora = vem.filter(cid => reg.some(([, x]) => x.cid === cid && x.fora === id && !x.aula)), pres = {};
+        for (const [, x] of reg) if (x.aula === id && x.pres && vem.includes(x.cid)) pres[x.cid] = x.pres;
         // quem marcou so neste dia (reposicao, experimental): aparece, mas o horario fixo dele nao muda
-        const avulsos = reg.filter(x => x.aula === id && !(x.cid && vem.includes(x.cid))).map(x => ({ nome: x.nome || '', exp: !!x.exp }));
-        return { hora: a.hora, fim: a.fim || '', vagas: +a.vagas || 0, al: vem, fora, avulsos };
+        const avulsos = reg.filter(([, x]) => x.aula === id && !(x.cid && vem.includes(x.cid))).map(([k, x]) => ({ id: k, nome: x.nome || '', exp: !!x.exp, pres: x.pres || '' }));
+        return { id, hora: a.hora, fim: a.fim || '', vagas: +a.vagas || 0, al: vem, fora, avulsos, pres };
       }) };
     }).filter(Boolean);
-    return { nome: p.nome, turno: p.turno, hoje: t.dia, extra: EXTRA, grade: gr, al, dias: lista, avisos: avisos.sort((a, b) => b.fora.localeCompare(a.fora)) };
+    return { nome: p.nome, turno: p.turno, hoje: t.dia, extra: EXTRA, grade: gr, al, antes: lista.filter(x => x.d < t.dia), dias: lista.filter(x => x.d >= t.dia), avisos: avisos.sort((a, b) => b.fora.localeCompare(a.fora)) };
+  }
+  /* presenca marcada pelo professor. Fica no mesmo registro da agenda que o sistema le (Presente/Faltou) e conta como check-in do dia.
+     chamada = quem era da turma naquele dia: o relatorio continua certo se o aluno mudar de horario depois */
+  async function presenca(p, b) {
+    const t = hoje(), d = String(b.d || ''), on = b.on === true;
+    if (!refOk(b.aula) || !refOk(b.cid || b.id)) throw erro('Escolha o aluno.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > t.dia || d < soma(t.dia, -VOLTA)) throw erro(d > t.dia ? 'A aula ainda não começou.' : `Só dá para marcar a presença dos últimos ${VOLTA} dias. Peça na recepção.`);
+    const [B, e, q] = await Promise.all([base(), db.doc('diasEspeciais/' + d).get(), fixos(p.turno)]), a = aulasDo(B, p, d, e.data()).find(([id]) => id === b.aula)?.[1];
+    if (!a) throw erro('Esta aula não acontece neste dia.', 409);
+    const ini = min(a.hora), fim = a.fim ? min(a.fim) : ini + 60, n = min(t.hora);
+    if (d === t.dia && n < ini - 30) throw erro('A aula ainda não começou.', 409);
+    const h = d === t.dia && n <= fim ? t.hora : a.hora, C = Object.fromEntries(q.docs.map(x => { const c = x.data(); return [x.id, { c, s: situacao(B, c, t.dia) }]; })), vem = doDia(B, C, a.hora, d);
+    return db.runTransaction(async tr => {
+      const ra = db.doc('agenda/' + d), rk = db.doc('checkins/' + d), [ga, gk] = await Promise.all([tr.get(ra), tr.get(rk)]), l = ga.data()?.lista || {}, ck = gk.data()?.lista || {};
+      const it = b.cid ? Object.entries(l).find(([, x]) => x.cid === b.cid && x.aula === b.aula) : l[b.id]?.aula === b.aula ? [b.id, l[b.id]] : null, foi = it?.[1];
+      if (b.cid ? !foi && (!vem.includes(b.cid) || Object.values(l).some(x => x.cid === b.cid && x.fora === b.aula && !x.aula)) : !foi) throw erro('Este aluno não está nesta turma neste dia.', 409);
+      if (on === !!foi?.pres) return { ok: true, pres: foi?.pres || '' };
+      if (!on && foi.presVia !== 'professor') throw erro('Esta presença foi feita pelo check-in. Para tirar, peça na recepção.', 409);
+      const cid = b.cid || foi.cid || '', nome = foi?.nome || C[cid]?.c.nome || '', k = it?.[0] || `fx-${cid}-${a.hora.replace(':', '')}`, kc = `pf-${cid}-${a.hora.replace(':', '')}`;
+      const reg = on ? { ...(foi ? {} : { aula: b.aula, cid, nome, fixo: true }), pres: h, presVia: 'professor' } : foi.fixo && !foi.via ? APAGA : { pres: APAGA, presVia: APAGA };
+      const al = Object.fromEntries(vem.filter(x => !Object.values(l).some(y => y.cid === x && y.fora === b.aula && !y.aula)).map(x => [x, C[x].c.nome || '']));
+      tr.set(ra, { lista: { [k]: reg }, chamada: { [b.aula]: { hora: a.hora, por: p.nome || '', ...(Object.keys(al).length ? { al } : {}) } } }, { merge: true });
+      // quem reservou pela TotalPass ou pelo Wellhub faz o check-in no app deles
+      if (on && cid && !foi?.tp && !foi?.wh && !Object.values(ck).some(x => x.cid === cid)) tr.set(rk, { lista: { [kc]: { cid, nome, hora: h, origem: 'Particular', via: 'professor', mod: a.mod } } }, { merge: true });
+      if (!on && ck[kc]) tr.set(rk, { lista: { [kc]: APAGA } }, { merge: true });
+      if (foi?.lid) { const rl = db.doc('leads/' + foi.lid); tr.set(rl, { aulas: { [k]: { pres: on ? h : APAGA } } }, { merge: true }); }
+      return { ok: true, pres: on ? h : '' };
+    });
   }
   /* todos os ativos no Pilates que cabem no turno do professor */
   async function alunos(p) {
@@ -70,7 +102,7 @@ function criar({ db, auth, APAGA, agora = () => new Date() }) {
     if (!/^\d\d:\d\d$/.test(hora) || !noTurno(hora, p.turno)) throw erro('Escolha um horário do seu turno.');
     if (!dias.length || !dias.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) throw erro('Escolha os dias da semana.');
     return db.runTransaction(async tr => {
-      const rc = db.doc('clientes/' + b.cid), [x, q] = await Promise.all([tr.get(rc), tr.get(db.collection('clientes').where('fixo.hora', '==', hora))]), c = x.data(), s = c && situacao(B, c, t.dia);
+      const rc = db.doc('clientes/' + b.cid), [x, q, ag] = await Promise.all([tr.get(rc), tr.get(db.collection('clientes').where('fixo.hora', '==', hora)), tr.get(db.doc('agenda/' + t.dia))]), c = x.data(), s = c && situacao(B, c, t.dia);
       if (!s) throw erro('Este aluno não está ativo no Pilates.', 409);
       const tk = B.turnoDe(s.k); if (!noTurno(hora, tk)) throw erro(`O plano deste aluno é ${nomeTurno(tk)}.`, 409);
       if (s.d.vezes && dias.length !== s.d.vezes) throw erro(`O plano é ${s.d.vezes}x por semana: escolha ${s.d.vezes} dia${s.d.vezes > 1 ? 's' : ''}.`);
@@ -80,7 +112,8 @@ function criar({ db, auth, APAGA, agora = () => new Date() }) {
         if (a.vagas && outros.filter(y => y.includes(d)).length >= a.vagas + EXTRA) throw erro(`${hora} está lotado em ${DIAS[d]}. Escolha outro horário.`, 409);
       }
       if (igual(c.fixo, { hora, dias })) return { ok: true };
-      const fixo = { hora, dias, desde: s.inicio > t.dia ? s.inicio : t.dia };
+      const veio = c.fixo && Object.values(ag.data()?.lista || {}).some(y => y.cid === b.cid && y.pres && B.ePil(B.aulas[y.aula]?.mod)); // ja fez a aula de hoje: o novo horario vale a partir de amanha
+      const fixo = { hora, dias, desde: s.inicio > t.dia ? s.inicio : veio ? soma(t.dia, 1) : t.dia };
       tr.update(rc, { fixo }); anota(tr, p, t, b.cid, c.nome || '', c.fixo ? `mudou de ${quando(c.fixo)} para ${quando(fixo)}` : `incluiu em ${quando(fixo)}`);
       return { ok: true };
     });
@@ -122,7 +155,7 @@ function criar({ db, auth, APAGA, agora = () => new Date() }) {
     await db.doc('professores/' + b.uid).delete(); await auth.deleteUser(b.uid).catch(nada); return { ok: true };
   }
   const prof = async uid => { const p = (await db.doc('professores/' + uid).get()).data(); return p && ['m', 't'].includes(p.turno) ? { ...p, uid } : null; };
-  return { prof, doProf: { ver, alunos, mudar, tirar, ciente }, daEquipe: { contas, conta, contaTirar } };
+  return { prof, doProf: { ver, presenca, alunos, mudar, tirar, ciente }, daEquipe: { contas, conta, contaTirar } };
 }
 function porta(S, { cracha, quemE, log = console.log }) {
   return async (req, resp) => {

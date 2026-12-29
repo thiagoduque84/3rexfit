@@ -4,7 +4,7 @@ const { criar, porta } = require('./professor');
 const pega = (o, k) => k.split('.').reduce((x, y) => x?.[y], o), APAGA = { apaga: 1 };
 function monta() {
   const D = {}, U = {}; let n = 0;
-  const mg = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? mg(a[k] || {}, b[k]) : b[k]; return a; };
+  const mg = (a, b) => { for (const k in b) if (b[k]?.apaga) delete a[k]; else a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? mg(a[k] || {}, b[k]) : b[k]; return a; };
   const snap = p => ({ id: p.split('/').pop(), exists: !!D[p], data: () => D[p] && structuredClone(D[p]) }), set = (p, v, o) => { D[p] = o?.merge ? mg(D[p] || {}, structuredClone(v)) : structuredClone(v); };
   const doc = p => ({ p, get: async () => snap(p), set: async (v, o) => set(p, v, o), delete: async () => { delete D[p]; } });
   const op = { '==': (a, b) => a === b, '<': (a, b) => a < b, '>=': (a, b) => a >= b };
@@ -30,7 +30,7 @@ test('agenda: so o turno, com dias que faltam, vencido, bloqueado 10 dias e inat
 test('encerrado pela equipe avisa, suspenso fica, feriado e reposicao aparecem', async () => {
   const x = monta(); x.al('enc', '2027-01-20', ['07:00', [2, 4]], 'pm', { cancelado: { data: '2026-12-27' } }); x.al('susp', '2027-01-20', ['07:00', [2, 4]], 'pm', { susp: [{ ini: '2026-12-20', fim: '2027-01-05' }] });
   x.D['diasEspeciais/2026-12-31'] = { nome: 'Véspera', fechado: true, aulas: [] }; x.D['agenda/2026-12-29'] = { lista: { a: { aula: 'p07', nome: 'Visita', exp: true }, 'fx-susp-0700': { aula: '', fora: 'p07', cid: 'susp', nome: 'susp', pres: '' } } };
-  const v = await x.ver(x.M), t = turma(v, '2026-12-29', '07:00'); assert.equal(v.avisos[0].encerrou, true); assert.equal(v.al[0].st, 'susp'); assert.deepEqual(t.fora, ['susp']); assert.deepEqual(t.avulsos, [{ nome: 'Visita', exp: true }]); assert.match(dia(v, '2026-12-31').aviso, /fechada · Véspera/);
+  const v = await x.ver(x.M), t = turma(v, '2026-12-29', '07:00'); assert.equal(v.avisos[0].encerrou, true); assert.equal(v.al[0].st, 'susp'); assert.deepEqual(t.fora, ['susp']); assert.deepEqual(t.avulsos, [{ id: 'a', nome: 'Visita', exp: true, pres: '' }]); assert.match(dia(v, '2026-12-31').aviso, /fechada · Véspera/);
 });
 test('lista para incluir: ativos do turno, com ou sem horario', async () => {
   const x = monta(); x.al('b', '2027-01-10'); x.al('a', '2027-01-10', ['07:00', [2, 4]]); x.al('bloq', '2026-12-20'); x.al('tarde', '2027-01-10', null, 'pt'); x.al('cross', '2027-01-10', null, 'cr');
@@ -56,4 +56,25 @@ test('porta: aluno e professor nao entram na parte da equipe, e sem login nada s
   const x = monta(); x.D['professores/pp'] = { nome: 'P', turno: 'm' }; const h = porta(x.S, { cracha: async t => { if (t === 'p') return { uid: 'pp' }; if (t === 'aluno') return { uid: 'al' }; throw 1; }, quemE: async t => t === 'eq' ? { equipe: true } : t === 'aluno' ? { cpf: '1' } : null, log() {} });
   const chama = async (a, tk) => { let st; const r = { set() {}, status(s) { st = s; return this; }, json() { return this; }, end() { return this; } }; await h({ method: 'POST', query: { a }, body: {}, get: k => k === 'authorization' ? 'Bearer ' + tk : '' }, r); return st; };
   assert.deepEqual([await chama('ver', 'p'), await chama('ver', 'aluno'), await chama('ver', ''), await chama('contas', 'p'), await chama('contas', 'aluno'), await chama('contas', 'eq'), await chama('constructor', 'eq')], [200, 401, 401, 401, 401, 200, 404]);
+});
+test('presenca: qualquer turma do turno, vai para a agenda e o check-in, e desfaz', async () => {
+  const x = monta(); x.al('a', '2027-01-10', ['08:00', [2, 4]]); x.al('b', '2027-01-10', ['08:00', [2, 4]]); x.al('c', '2027-01-10', ['07:00', [2, 4]]); x.al('t', '2027-01-10', ['18:30', [2, 4]], 'pt'); const D = x.D, H = '2026-12-29';
+  const vai = (cid, aula, d = H, on = true) => x.presenca(x.M, { cid, aula, d, on });
+  D['agenda/' + H] = { lista: { r1: { aula: 'p08', cid: 'z', nome: 'Reposição' }, v1: { aula: 'p08', nome: 'Visita', exp: true, lid: 'L' }, w1: { aula: 'p08', cid: 'w', nome: 'Well', wh: 'x' }, m1: { aula: 'x', cid: 'm', nome: 'Outra' } } }; D['leads/L'] = { aulas: { v1: { aula: 'p08' } } };
+  assert.equal((await vai('a', 'p08')).pres, '08:00'); await vai('a', 'p08'); // a aula ja acabou as 9h: vale o horario dela
+  assert.deepEqual(D['agenda/' + H].lista['fx-a-0800'], { aula: 'p08', cid: 'a', nome: 'a', fixo: true, pres: '08:00', presVia: 'professor' });
+  assert.deepEqual(D['agenda/' + H].chamada, { p08: { hora: '08:00', por: 'Manhã', al: { a: 'a', b: 'b' } } });
+  assert.deepEqual(D['checkins/' + H].lista, { 'pf-a-0800': { cid: 'a', nome: 'a', hora: '08:00', origem: 'Particular', via: 'professor', mod: 'pilates' } });
+  await vai('c', 'p07'); let tu = turma(await x.ver(x.M), H, '08:00'); assert.deepEqual(tu.pres, { a: '08:00' }); assert.deepEqual(tu.al.sort(), ['a', 'b']);
+  for (const id of ['r1', 'v1', 'w1']) await x.presenca(x.M, { id, aula: 'p08', d: H, on: true }); assert.equal(D['leads/L'].aulas.v1.pres, '08:00'); assert.deepEqual(Object.keys(D['checkins/' + H].lista).sort(), ['pf-a-0800', 'pf-c-0700', 'pf-z-0800']);
+  await vai('a', 'p08', H, false); await x.presenca(x.M, { id: 'v1', aula: 'p08', d: H, on: false }); assert.equal(D['agenda/' + H].lista['fx-a-0800'], undefined); assert.equal(D['checkins/' + H].lista['pf-a-0800'], undefined); assert.deepEqual(D['agenda/' + H].lista.v1, { aula: 'p08', nome: 'Visita', exp: true, lid: 'L' });
+  await assert.rejects(vai('t', 'p18'), /não acontece/); await assert.rejects(x.presenca(x.M, { id: 'm1', aula: 'x', d: H, on: true }), /não acontece/); await assert.rejects(vai('c', 'p08'), /não está nesta turma/); await assert.rejects(vai('a', 'p08', '2026-12-31'), /não começou/); await assert.rejects(vai('a', 'p08', '2026-12-21'), /últimos 7/);
+  await assert.rejects(x.presenca({ ...x.M, turno: 't' }, { cid: 't', aula: 'p18', d: H, on: true }), /não começou/);
+});
+test('presenca: dia que passou, check-in que ja existia e mudanca de horario depois da aula', async () => {
+  const x = monta(), D = x.D, H = '2026-12-29'; x.al('a', '2027-01-10', ['07:00', [2, 4]]); D['checkins/' + H] = { lista: { q: { cid: 'a', nome: 'a', hora: '06:50', via: 'app', mod: 'pilates' } } };
+  await x.presenca(x.M, { cid: 'a', aula: 'p07', d: '2026-12-24', on: true }); const v = await x.ver(x.M); assert.deepEqual(v.antes.map(y => y.d), ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28']); assert.deepEqual(v.antes[2].turmas[0].pres, { a: '07:00' });
+  await x.presenca(x.M, { cid: 'a', aula: 'p07', d: H, on: true }); assert.deepEqual(Object.keys(D['checkins/' + H].lista), ['q']);
+  await x.mudar(x.M, { cid: 'a', hora: '08:00', dias: [2, 4] }); assert.equal(D['clientes/a'].fixo.desde, '2026-12-30'); assert.deepEqual(turma(await x.ver(x.M), H, '08:00').al, []);
+  D['agenda/' + H].lista['fx-a-0700'].presVia = ''; await assert.rejects(x.presenca(x.M, { cid: 'a', aula: 'p07', d: H, on: false }), /recepção/);
 });
