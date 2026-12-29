@@ -38,7 +38,9 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .hl-logo{background:#000;border-radius:12px;padding:14px;display:flex;justify-content:center}.hl-logo .lg3 img{height:30px}.hl-logo .fit{height:24px}
 .hl-box h1{font-size:22px;margin:4px 0 0}.hl-box p{margin:0}.hl-box form{display:grid;gap:10px}.hl-box label{display:grid;gap:4px;font-size:14px;font-weight:500}
 .hl-box input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #ccd;border-radius:10px;min-height:46px}
-.hl-b{min-height:48px;border:0;border-radius:10px;background:#1f3a8a;color:#fff;font:inherit;font-weight:700;cursor:pointer}.hl-er{color:#c4124f;min-height:1.2em;font-size:14px}.hl-sm{font-size:13px;color:#555;text-align:center}.hl-sm a{color:#1f3a8a}
+.hl-b{min-height:48px;border:0;border-radius:10px;background:#1f3a8a;color:#fff;font:inherit;font-weight:700;cursor:pointer}.hl-er{color:#c4124f;min-height:1.2em;font-size:14px}.hl-er.al:not(:empty){background:#fde8f1;color:#a00c42;border-radius:10px;padding:12px;font-size:16px;font-weight:700;text-align:center}
+/* espera do login do aluno: clareia a tela toda, com a rodinha e o símbolo da 3REX */
+.hl-esp{position:fixed;inset:0;z-index:70;background:rgb(255 255 255/.85);display:grid;place-content:center;justify-items:center;gap:18px;color:#1c1d20;font:700 22px/1.2 Roboto,system-ui,sans-serif}.hl-esp .abre{min-height:0}.hl-esp .gira{border-color:#e3e5e8;border-top-color:#e5287f;border-right-color:#1c3d8f}.hl-sm{font-size:13px;color:#555;text-align:center}.hl-sm a{color:#1f3a8a}
 body.m-aluno>header,body.m-aluno aside,body.m-aluno #shade,body.m-pro>header,body.m-pro aside,body.m-pro #shade{display:none!important}
 body.m-aluno main,body.m-pro main{max-width:none!important;padding:0!important;margin:0!important}
 body.m-aluno main>.hd,body.m-aluno main>p.mut,body.m-pro main>.hd,body.m-pro main>p.mut{display:none}
@@ -647,6 +649,8 @@ window.blobSrc=id=>String(id||'').startsWith('data:')?id:'data:image/gif;base64,
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LOGO=()=>(document.getElementById('lgsrc')?.innerHTML||'<b>3REX FIT</b>')+(MODE==='pro'?'<span class="probadge">PRO</span>':'');
 function tela(html){let el=document.getElementById('hostlg');if(!el){el=document.createElement('div');el.id='hostlg';document.body.appendChild(el)}el.innerHTML=`<div class="hl-box"><div class="hl-logo">${LOGO()}</div>${html}</div>`;return el}
+/* a espera fica dentro de #hostlg: some sozinha quando a tela é redesenhada ou fechada */
+function espera(on){document.querySelector('.hl-esp')?.remove();if(!on)return;document.activeElement?.blur();const e=document.createElement('div');e.className='hl-esp';e.innerHTML=`<div class="abre">${document.querySelector('#v .abre')?.innerHTML||'<span class="gira"></span>'}</div><span role="status">Entrando…</span>`;document.getElementById('hostlg').appendChild(e)}
 function fechaTela(){document.getElementById('hostlg')?.remove()}
 const dig=s=>String(s||'').replace(/\D/g,'');
 const msgErro=e=>({'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/email-already-in-use':'Este e-mail já tem conta. Use Entrar.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'E-mail inválido.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/network-request-failed':'Sem internet. Confira a conexão.'}[e?.code]||'Não foi possível entrar ('+(e?.code||e?.message||'erro')+').');
@@ -680,19 +684,19 @@ function loginAluno(){let tent=null,aviso='';return new Promise(res=>{
   const draw=msg=>{tela(`<h1>Bem-vindo!</h1><p>Entre com seu CPF e sua senha.</p><form id="hlf"><label>CPF<input id="hl_c" inputmode="numeric" placeholder="000.000.000-00" autocomplete="username"></label>
     <label>Senha<input id="hl_p" type="password" inputmode="numeric" maxlength="10" placeholder="••••••••" autocomplete="current-password"></label>
     <p class="hl-sm" style="text-align:left">Sua senha são os 8 números da sua data de nascimento (DDMMAAAA). Ex.: nasceu em 05/03/1990 → 05031990</p>
-    <button class="hl-b" type="submit">Entrar</button><p class="hl-er" id="hl_er">${esc(msg||'')}</p></form>
+    <button class="hl-b" type="submit">Entrar</button><p class="hl-er al" id="hl_er" role="alert">${esc(msg||'')}</p></form>
     <p class="hl-sm"><a target="_blank" rel="noopener" href="https://wa.me/5527999680024?text=${encodeURIComponent('Olá! Não consigo entrar no app da 3REX.')}">Problemas para entrar? Fale com a 3REX</a></p>`);
     const c=document.getElementById('hl_c');c.oninput=()=>{const d=dig(c.value).slice(0,11);c.value=d.length>9?d.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4'):d.length>6?d.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3'):d.length>3?d.replace(/(\d{3})(\d{0,3})/,'$1.$2'):d};
-    document.getElementById('hlf').onsubmit=async e=>{e.preventDefault();const cpf=dig(c.value),s8=dig(document.getElementById('hl_p').value),pw=chaveDe(s8),er=document.getElementById('hl_er');
-      if(cpf.length!==11)return er.textContent='Confira o CPF.';if(s8.length!==8)return er.textContent=SENHA8;er.textContent='Entrando…';const em=cpf+ALUNO_DOM;
-      tent={pw,s8,novo:false};try{await auth.signInWithEmailAndPassword(em,pw)}catch(x){if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(x.code)){try{const a=await srvAcesso(cpf,pw);tent.srv=true;if(a.ok){await auth.signInWithEmailAndPassword(em,pw);return}if(a.msg){er.textContent=a.msg;return}tent.novo=true;await auth.createUserWithEmailAndPassword(em,pw)}catch(y){er.textContent=y.code==='auth/email-already-in-use'?'CPF ou senha incorretos.':msgErro(y)}}else er.textContent=msgErro(x)}}};
+    document.getElementById('hlf').onsubmit=async e=>{e.preventDefault();if(document.querySelector('.hl-esp'))return;const cpf=dig(c.value),s8=dig(document.getElementById('hl_p').value),pw=chaveDe(s8),er=document.getElementById('hl_er'),erro=m=>{espera(false);er.textContent=m;er.scrollIntoView({block:'center'})};
+      if(cpf.length!==11)return erro('Confira o CPF.');if(s8.length!==8)return erro(SENHA8);er.textContent='';espera(true);const em=cpf+ALUNO_DOM;
+      tent={pw,s8,novo:false};try{await auth.signInWithEmailAndPassword(em,pw)}catch(x){if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(x.code)){try{const a=await srvAcesso(cpf,pw);tent.srv=true;if(a.ok){await auth.signInWithEmailAndPassword(em,pw);return}if(a.msg){erro(a.msg);return}tent.novo=true;await auth.createUserWithEmailAndPassword(em,pw)}catch(y){erro(y.code==='auth/email-already-in-use'?'CPF ou senha incorretos.':msgErro(y))}}else erro(msgErro(x))}}};
   let primeiro=true;
   const entra=async u=>{if(!u){draw(aviso);aviso='';return}
     if(!u.email.endsWith(ALUNO_DOM)){await auth.signOut();return}
     const cpf=u.email.split('@')[0];let q,neg=false;try{q=await fs.collection('clientes').where('cpf','==',cpf).limit(1).get()}catch(e){q=null;neg=e.code==='permission-denied'}
     if(neg&&!tent){await auth.signOut();draw('Entre de novo com seu CPF e sua senha.');return}
     if(neg&&!tent.srv){tent.srv=true;const a=await srvAcesso(cpf,tent.pw);if(a.ok){try{const r=await auth.signInWithEmailAndPassword(u.email,tent.pw);if(r.user.uid===u.uid)return entra(r.user)}catch(e){draw(msgErro(e))}return}}
-    if(!q||q.empty){if(tent&&tent.novo){try{await u.delete()}catch(e){}}else await auth.signOut();tent=null;draw('Não encontramos seu cadastro. Fale com a recepção da 3REX.');return}
+    if(!q||q.empty){aviso='Não encontramos seu cadastro. Fale com a recepção da 3REX.';if(tent&&tent.novo){try{await u.delete()}catch(e){}}else await auth.signOut();tent=null;draw('Não encontramos seu cadastro. Fale com a recepção da 3REX.');return}
     const d=q.docs[0],n8=nasc8(d.data().nascimento),pw=chaveDe(n8);
     if(tent&&(tent.novo?tent.s8!==n8:tent.pw===pw&&tent.s8!==n8)){aviso='CPF ou senha incorretos.';try{if(tent.novo)await u.delete();else await auth.signOut()}catch(e){await auth.signOut()}tent=null;draw('CPF ou senha incorretos.');return}tent=null;
     fechaTela();if(primeiro){primeiro=false;HOST.cpf=cpf;res({cid:d.id})}};
@@ -737,6 +741,7 @@ window.HOST={mode:MODE,wodSub,fs,auth,DB,av,
 {
 const WA='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm0 18.15a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.23 8.23 0 1 1 6.98 3.86Zm4.52-6.16c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.13-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06a6.7 6.7 0 0 1-1.99-1.23 7.5 7.5 0 0 1-1.38-1.72c-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.44.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.44-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.42h-.48a.92.92 0 0 0-.66.31c-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.57c.12.17 1.75 2.67 4.25 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.17-.48-.29Z"/></svg>';
 const GIRA='<span class="gira" role="status" aria-label="Carregando"></span>';
+const ABRE=document.querySelector('#v .abre')?.outerHTML||GIRA; /* rodinha com o símbolo, para o app do aluno enquanto os dados não chegam */
 const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ld=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
@@ -3188,7 +3193,7 @@ checkin:()=>`<div class="tvhide">`+hd('Check-in (TV)','<button class="p" id="ttv
  <section class="box tvhide" style="margin-top:14px"><h2>QR Code do Wi-Fi</h2><p class="mut" style="margin:0 0 8px">Aparece na TV junto dos outros QR Codes. O aluno aponta a câmera e o celular já conecta na rede.</p><div class="tools" style="margin:0"><input id="twfs" placeholder="Nome da rede" value="${esc(S.cfgWifi?.ssid||'')}" aria-label="Nome da rede Wi-Fi"><input id="twfp" placeholder="Senha" value="${esc(S.cfgWifi?.senha||'')}" aria-label="Senha do Wi-Fi" style="max-width:220px"><label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" id="twfl" ${S.cfgWifi?.logo?'checked':''}> Logo da Voe Internet</label><button class="bsv p" id="twfb">Salvar Wi-Fi</button></div></section>`,
 app:()=>hd('App do aluno <span class="tag" style="vertical-align:4px">simulação</span>',`<label style="min-width:260px">Ver o app como<select id="aps">${opts(sorted(S.cli).map(([id,c])=>[id,c.nome]),AP?.cid||'')}</select></label>`)+`
  <p class="mut" style="margin-top:-6px">Prévia do app que cada aluno terá no celular. Os dados são reais: um agendamento feito aqui aparece na Agenda da recepção.</p>
- <div class="phone"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}</span><span id="aph"></span></div><div class="ph-b" id="apc"></div><nav class="ph-n" id="apn"></nav></div>`,
+ <div class="phone"><div class="ph-st"><span>${now()}</span><span class="mi">signal_cellular_alt</span></div><div class="ph-tb"><span class="ph-lg">${$('lgsrc')?.innerHTML||''}</span><span id="aph"></span></div><div class="ph-b" id="apc">${HOST.mode==='aluno'?ABRE:''}</div><nav class="ph-n" id="apn"></nav></div>`,
 inicio:()=>`<div class="in-hi"><div><h1 id="iol"></h1><p id="hoje"></p></div><button class="p" id="iq1">+ Novo cliente</button></div>
  <div class="in-ks" id="ik"></div>
  <div class="in-2"><div>
