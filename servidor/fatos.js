@@ -110,6 +110,14 @@ function paraOutra(t, antes = []) { // antes: as ultimas mensagens da pessoa, se
 /* Quer marcar a experimental: o sistema manda o link, e a propria pessoa marca. */
 const PRAELA = '\n\nVocê pode encaminhar o link pra pessoa ou abrir e preencher com os dados dela.';
 const linkMarcar = (link, outra) => `É só escolher a modalidade, o dia e o horário por aqui: ${link}` + (outra ? PRAELA : '');
+/* A pessoa respondeu ao convite do sistema para a experimental. dela: o que ela escreveu antes. Devolve o texto, ou '' quando a IA deve responder. */
+function respondeConvite(t, dela, { mods, diaria, link }) {
+  const n = /^\s*👍/u.test(t) ? 'sim' : norm(t).replace(/[^a-z0-9 ?]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(?:nao|agora nao|hoje nao|nao obrigad[oa]|nao quero|nao precisa|sem interesse|depois eu vejo|vou pensar|vou ver|quem sabe depois|mais pra frente)(?: (?:muito )?obrigad[oa]| por enquanto| agora| valeu)*$/.test(n)) return 'Tudo bem! Qualquer dúvida, é só me chamar por aqui.';
+  if (!/^(?:(?:oi|ah|opa|sim|ss|s|quero|eu quero|quero sim|queria|gostaria|claro|bora|vamos|vamos sim|vamos la|pode ser|pode|com certeza|tenho interesse|tenho|aceito|topo|ok|beleza|blz|isso|show|otimo|legal|adoraria|manda(?: o link)?|manda ai|me manda(?: o link)?|como (?:eu )?(?:faco|marco|agendo)(?: (?:pra|para) (?:marcar|agendar))?|marcar|agendar|fazer|uma|a|aula|experimental|por favor|sim por favor|muito)(?: |\?|$)+)+$/.test(n)) return '';
+  const q = citadas(dela, mods).filter(k => regra(k) !== 'equipe');
+  return q.some(k => regra(k) !== 'gratis') ? 'Boa! ' + experimental(q, { mods, diaria, link }) : 'Boa! ' + linkMarcar(link, false);
+}
 function pedeExperimental(t, antes, { mods, diaria, link }) {
   const n = norm(t); if (!TESTE.test(n) || n.length > 200 || PARCEIRO.test(n + ' ' + norm(antes)) || !/\b(?:marcar|agendar|fazer|quer\w*|gostaria|interesse|vamos|bora)\b/.test(n)) return '';
   if (/\b(?:cancelar|desmarcar|remarcar|trocar|marquei|marcada|marcado|agendada|agendei|fiz|fizemos|paguei|horarios?|vagas?|quanto|gratis|gratuita|custa|valor|filh\w*|crianca\w*|menor|\d+ anos|planos?|matricul\w*|endereco|onde|estacionamento|diferenca)\b/.test(n)) return '';
@@ -143,4 +151,4 @@ function afirmou(resposta, { exp = [], pago = false, aluno = false, passar = fal
   }
   return !passar && !chamada && frases(resposta).some(s => !/\?\s*$/.test(s.trim()) && CHAMOU.test(semAcento(s)) && !/\b(?:se|caso|quer que|nao)\b/.test(semAcento(s))) ? 'equipe' : '';
 }
-module.exports = { chave, chaves, citadas, nomeDe, grade, planosDe, linhaPlano, experimental, confere, perguntaExperimental, pedeExperimental, paraOutra, linkMarcar, afirmou, TESTE, regra };
+module.exports = { chave, chaves, citadas, nomeDe, grade, planosDe, linhaPlano, experimental, confere, perguntaExperimental, pedeExperimental, respondeConvite, PARCEIRO, paraOutra, linkMarcar, afirmou, TESTE, regra };
