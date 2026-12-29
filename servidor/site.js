@@ -4,7 +4,7 @@
 const zlib = require('zlib');
 const { SITE, RAIZ } = require('./pagamento');
 // o codigo do servidor e os testes nunca passam por aqui. As telas da equipe pedem login, como no endereco antigo
-const LIVRE = /^\/(links|agendar|planos|aluno|face|pro|tv)(\/[\w.-]+)*\/?$|^\/[\w-]+\.(png|ico|jpg|webp|svg)$/;
+const LIVRE = /^\/(links|agendar|planos|aluno|face|pro|pilates|tv)(\/[\w.-]+)*\/?$|^\/[\w-]+\.(png|ico|jpg|webp|svg)$/;
 const TEXTO = /^(text\/|image\/svg|application\/(javascript|json|manifest))/;
 function porta(busca = fetch, log = console.log) {
   return async (req, resp) => {

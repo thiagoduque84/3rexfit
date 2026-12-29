@@ -71,6 +71,9 @@ const { AVISOS_PUBLICA, AVISOS_PRIVADA, AVISOS_CHAVE } = process.env;
 functions.http('avisos', avisos.porta(AVISOS_PUBLICA && AVISOS_PRIVADA ? avisos.criar({ db, envia: avisos.criarEnvio({ publica: AVISOS_PUBLICA, privada: AVISOS_PRIVADA }) }) : null, quemE, { publica: AVISOS_PUBLICA, interna: AVISOS_CHAVE }));
 /* Endereco de divulgacao (3rexfit.web.app): funcao separada, instalada pelo site.sh */
 functions.http('site', require('./site').porta());
+/* App dos professores de Pilates (/pilates/): funcao separada, instalada pelo professor.sh */
+const professor = require('./professor');
+functions.http('professor', professor.porta(professor.criar({ db, auth: getAuth(), APAGA: FieldValue.delete() }), { cracha: x => getAuth().verifyIdToken(x), quemE }));
 /* Wellhub: funcao separada, instalada pelo wellhub.sh */
 const wellhub = require('./wellhub');
 const { WH_TOKEN, WH_SEGREDO, WH_UNIDADE, WH_PRODUTO, WH_AULAS, WH_TESTE, WH_SETUP, WH_CHAVE } = process.env;

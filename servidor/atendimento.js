@@ -58,7 +58,7 @@ function chegadas(a, ehMusc, dia, t) {
 const faltam = (d, dia) => { const n = Math.round((Date.parse(d) - Date.parse(dia)) / 864e5); return n > 1 ? `faltam ${n} dias` : n === 1 ? 'falta 1 dia' : n === 0 ? 'é hoje' : n === -1 ? 'foi ontem' : `faz ${-n} dias`; };
 function textoPlano(c, dia) {
   const k = Object.values({ ...(c.contratos || {}), ...(c.contrato?.venda && !c.contratos?.[c.contrato.venda] ? { _: c.contrato } : {}) }).filter(x => x.fim && !(x.cancelado && (x.cancelado.data || '') <= dia)), por = {};
-  for (const x of k.filter(y => !y.diaria && dia <= soma(y.fim, 16))) { const i = x.planoId || x.plano; if (!por[i] || por[i].fim < x.fim) por[i] = x; }
+  for (const x of k.filter(y => !y.diaria && dia <= soma(y.fim, /pilates/i.test(y.plano || '') ? 11 : 16))) { const i = x.planoId || x.plano; if (!por[i] || por[i].fim < x.fim) por[i] = x; }
   const l = Object.values(por).map(x => { const s = (x.susp || []).find(y => y.ini <= dia && y.fim >= dia); return x.cancelado ? `Seu plano ${x.plano} está com o encerramento programado para ${br(x.cancelado.prog ? soma(x.cancelado.data, -1) : x.cancelado.data)}.` : s ? `Seu plano ${x.plano} está suspenso até ${br(s.fim)}, e vence em ${br(x.fim)}.` : x.fim < dia ? `Seu plano ${x.plano} venceu em ${br(x.fim)} (${faltam(x.fim, dia)}).` : `Seu plano ${x.plano} está ativo e vence em ${br(x.fim)} (${faltam(x.fim, dia)}).`; });
   const dia1 = k.find(x => x.diaria && x.fim >= dia); if (dia1) l.push(`Você tem uma diária para ${br(dia1.inicio)}.`);
   if (Object.values(por).some(x => !x.cancelado && x.fim <= soma(dia, 5))) l.push(`Dá pra renovar pelo app do aluno: ${APP}`);

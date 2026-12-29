@@ -14,9 +14,9 @@ function addP(ini, per) {
   const [a, b, d] = ini.split('-').map(Number), x = new Date(Date.UTC(a, b - 1 + m, 1)), u = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
   x.setUTCDate(Math.min(d, u)); return x.toISOString().slice(0, 10);
 }
-/* Ativo ou bloqueado: renova a partir do vencimento antigo. Inativo (1 dia de carencia + 15 bloqueado, igual ao sistema): e plano novo, com a data de hoje. */
-const LIM = 16, inativo = (k, hoje) => hoje > soma(k.fim, LIM);
-function vigencia(k, per, hoje) { const ini = inativo(k, hoje) ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
+/* Ativo ou bloqueado: renova a partir do vencimento antigo. Inativo (1 dia de carencia + 15 bloqueado, ou 10 no Pilates, igual ao sistema): e plano novo, com a data de hoje. */
+const LIM = 16, inativo = (k, hoje, lim = LIM) => hoje > soma(k.fim, lim);
+function vigencia(k, per, hoje, lim) { const ini = inativo(k, hoje, lim) ? hoje : k.fim; return { ini, fim: addP(ini, per) }; }
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id), hojeBR = () => agoraBR(agora());
   async function cobrar(b, quem, raiz = NOVA) {
@@ -27,10 +27,10 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     const k = c?.contratos?.[kid], t = hojeBR(); if (!k) throw erro('Plano não encontrado. Fale com a recepção.', 404);
     if (k.cancelado) throw erro('Este plano foi cancelado. Fale com a recepção.', 409);
     if ((k.susp || []).some(s => s.ini <= t.dia && s.fim >= t.dia)) throw erro('Este plano está suspenso. Fale com a recepção.', 409);
-    if (inativo(k, t.dia)) throw erro('Este plano já encerrou. Fale com a recepção para contratar um plano novo.', 409);
+    const p = refOk(k.planoId) ? (await db.doc('planos/' + k.planoId).get()).data() : null, per = p?.periodo || 'Mensal', lim = await pilates.limite(db, k, p, LIM);
+    if (inativo(k, t.dia, lim)) throw erro('Este plano já encerrou. Fale com a recepção para contratar um plano novo.', 409);
     if (!quem.equipe && k.fim > soma(t.dia, 10)) throw erro('Este plano já está em dia.', 409);
-    const p = refOk(k.planoId) ? (await db.doc('planos/' + k.planoId).get()).data() : null, per = p?.periodo || 'Mensal';
-    const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia);
+    const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia, lim);
     if (!(valor >= 1) || v.fim <= v.ini) throw erro('Este plano não pode ser pago online. Fale com a recepção.', 409);
     // Pilates tem horario fixo: o aluno escolhe antes de pagar, e ele entra no cadastro junto com a renovacao
     const fixo = quem.equipe ? null : await pilates.confere(db, { cid, k, p, fixo: b.fixo, dia: t.dia }), px = fixo ? { fixo, fixoAnt: c.fixo || null } : {};
@@ -40,7 +40,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     const id = 'mn' + crypto.randomBytes(16).toString('hex'), tel = String(c.telefone || '').replace(/\D/g, '');
     const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: Math.round(valor * 100), description: ('Mensalidade 3REX - ' + (k.plano || 'plano')).slice(0, 80) }], webhook_url: aviso,
       ...(quem.equipe ? {} : { redirect_url: raiz + '/aluno/' }), customer: { name: String(c.nome || 'Aluno 3REX').slice(0, 80), ...(tel.length === 10 || tel.length === 11 ? { phone_number: '+55' + tel } : {}) } });
-    await ped(id).set({ st: 'aguardando', tipo: 'mensalidade', cid, kid, planoId: k.planoId || '', nome: c.nome || '', valor, per, via, dia: t.dia, hora: t.hora, ...px });
+    await ped(id).set({ st: 'aguardando', tipo: 'mensalidade', cid, kid, planoId: k.planoId || '', nome: c.nome || '', valor, per, lim, via, dia: t.dia, hora: t.hora, ...px });
     await pend.set({ id, url, valor, fim: v.fim });
     return { id, url, valor, ...v };
   }
@@ -64,7 +64,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
         tr.set(vend, { lista: { [id]: { ...base, desc: 'Mensalidade paga online · conferir o plano do aluno', tipo: 'avulso' } } }, { merge: true });
         tr.set(ped(id), { st: 'pago', semPlano: true, metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true }); return;
       }
-      const k = ks[kid], novo = inativo(k, t.dia), v = vigencia(k, s.per, t.dia), { anterior, ...velho } = k, novos = { ...ks }; if (!novo) delete novos[kid]; // link pago depois que o plano encerrou vira plano novo
+      const k = ks[kid], novo = inativo(k, t.dia, s.lim), v = vigencia(k, s.per, t.dia, s.lim), { anterior, ...velho } = k, novos = { ...ks }; if (!novo) delete novos[kid]; // link pago depois que o plano encerrou vira plano novo
       novos[id] = { planoId: k.planoId || '', plano: k.plano || '', inicio: !novo && k.inicio < v.ini ? k.inicio : v.ini, fim: v.fim, valor: s.valor, mes: t.dia.slice(0, 7), ...(k.preco != null ? { preco: k.preco } : {}), ...(novo ? {} : { anterior: { venda: kid, k: velho } }) };
       // se a equipe mudou o horario depois que o link saiu, vale o da equipe
       const { fixo, fixoAnt } = a.data(), troca = fixo && pilates.igual(c.fixo, fixoAnt) && !pilates.igual(c.fixo, fixo);

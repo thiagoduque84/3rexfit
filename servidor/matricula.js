@@ -6,9 +6,9 @@ const { NOVA, erro, codOk, txId, metodo, repetido, soma, pessoa, cadastro, limpa
 const { addP } = require('./mensalidade');
 const idOk = s => typeof s === 'string' && /^(mt|st)[a-f0-9]{32}$/.test(s);
 const refOk = s => typeof s === 'string' && /^[\w-]{1,80}$/.test(s);
-const VALE = 16; // vencido ha ate 16 dias ainda renova o plano antigo, igual ao sistema
+const VALE = 16, VALEP = 11; // vencido ha ate 16 dias (11 no Pilates) ainda renova o plano antigo, igual ao sistema
 // a diaria paga da experimental fica como contrato de um dia e nao conta como plano
-const emDia = (c, dia) => Object.values({ ...(c.contratos || {}), ...(c.contrato?.venda ? { _: c.contrato } : {}) }).some(k => !k.cancelado && !k.diaria && dia <= soma(k.fim, VALE));
+const emDia = (c, dia) => Object.values({ ...(c.contratos || {}), ...(c.contrato?.venda ? { _: c.contrato } : {}) }).some(k => !k.cancelado && !k.diaria && dia <= soma(k.fim, /pilates/i.test(k.plano || '') ? VALEP : VALE));
 const pilates = (p, mods) => (p.mods || []).some(m => /pilates/i.test(mods[m]?.nome || m));
 function criar({ db, api, aviso, agora = () => new Date() }) {
   const ped = id => db.doc('pagamentos/' + id);
