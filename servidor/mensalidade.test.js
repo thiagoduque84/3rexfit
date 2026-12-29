@@ -69,3 +69,25 @@ test('bloqueado renova do vencimento antigo; inativo e plano novo', async () => 
   const c = m.db.D['clientes/a'].contratos; assert.ok(c.k1); assert.deepEqual([c[x.id].inicio, c[x.id].fim, c[x.id].anterior], ['2026-12-24', '2027-01-24', undefined]);
   const v = Object.values(m.db.D['vendas/2026-12'].lista)[0]; assert.equal(v.renovacao, undefined); assert.match(v.log[0].t, /Plano novo/);
 });
+test('bolsista renova sozinho sem pagar, uma vez so', async () => {
+  const { db, ped, mn } = monta(), r = await mn.renovar({ kid: 'k9' }, AL); assert.deepEqual(r, { st: 'pago', fim: '2027-01-26', plano: 'BOLSISTA' }); assert.equal(ped.length, 0);
+  const ks = db.D['clientes/a'].contratos, id = Object.keys(ks).find(x => x !== 'k1'); assert.ok(ks.k1); assert.equal(ks.k9, undefined); assert.deepEqual([ks[id].inicio, ks[id].fim, ks[id].valor, ks[id].anterior.venda], ['2026-11-26', '2027-01-26', 0, 'k9']);
+  const v = Object.values(db.D['vendas/2026-12'].lista); assert.equal(v.length, 1); assert.deepEqual([v[0].valor, v[0].renovacao, v[0].renovaDe], [0, true, 'k9']); assert.equal(db.D['mensagens/' + id].txt, 'Ana, BOLSISTA até 26/01/2027');
+  await assert.rejects(mn.renovar({ kid: 'k9' }, AL), /não encontrado/); await assert.rejects(mn.renovar({ kid: id }, AL), /em dia/);
+  // dois toques ao mesmo tempo: os dois passam na conferencia, e a transacao (uma de cada vez, como no banco) so deixa um
+  const m = monta(), rt = m.db.runTransaction; let fila = Promise.resolve(); m.db.runTransaction = f => (fila = fila.catch(() => {}).then(() => rt(f)));
+  const d = await Promise.allSettled([m.mn.renovar({ kid: 'k9' }, AL), m.mn.renovar({ kid: 'k9' }, AL)]); assert.equal(d.filter(x => x.status === 'fulfilled').length, 1); assert.equal(Object.keys(m.db.D['vendas/2026-12'].lista).length, 1);
+});
+test('quem paga nunca renova de graca', async () => {
+  const { db, mn } = monta(), c = db.D['clientes/a'].contratos, nao = (e, q = AL, kid = 'k1') => assert.rejects(mn.renovar({ kid, cid: 'a', valor: 0, preco: 0 }, q), e);
+  await nao(/tem mensalidade/); c.k1.valor = 0; delete c.k1.preco; await nao(/tem mensalidade/); // vendido com 100% de desconto
+  c.k1.planoId = 'apagado'; await nao(/tem mensalidade/); c.k9.preco = 50; await nao(/tem mensalidade/, AL, 'k9'); delete c.k9.preco;
+  await nao(/não encontrado/, { cpf: '22222222222' }, 'k9'); await nao(/equipe/, EQ, 'k9');
+  c.k9.cancelado = { data: '2026-12-26' }; await nao(/cancelado/, AL, 'k9'); delete c.k9.cancelado; c.k9.susp = [{ ini: '2026-12-20', fim: '2026-12-30' }]; await nao(/suspenso/, AL, 'k9'); delete c.k9.susp;
+  c.k9.fim = '2026-12-01'; await nao(/encerrou/, AL, 'k9'); assert.equal(db.D['vendas/2026-12'], undefined);
+});
+test('porta: renovar pede login e o GET avisa o app', async () => {
+  const { mn, pg } = monta(), P = porta(pg, mn, async c => c === 'ok' ? AL : null, () => {});
+  const vai = async (method, a, body, auth) => { const r = {}; await P({ method, query: { a }, body, get: () => auth }, { set() {}, status(s) { r.s = s; return this; }, json(j) { r.j = j; }, end() {} }); return r; };
+  assert.equal((await vai('GET')).j.bolsa, true); assert.equal((await vai('POST', 'renovar', { kid: 'k9' })).s, 401); assert.equal((await vai('POST', 'renovar', { kid: 'k9' }, 'Bearer ok')).j.fim, '2027-01-26');
+});

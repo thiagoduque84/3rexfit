@@ -172,7 +172,7 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
       if (!mt) return resp.status(503).end();
       try { return resp.status(200).json(await mt.vitrine()); } catch (e) { log('pagamento erro: planos', e.message); return resp.status(500).end(); }
     }
-    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg, pilates: !!mn });
+    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg, pilates: !!mn, bolsa: !!mn });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
     const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a, raiz = raizDe(req.get?.('origin'));
     const doMes = [mn, mt].find(x => x?.idOk(b.order_nsu || b.id)) || pg;
@@ -183,10 +183,10 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
       else if (a === 'estado') z = await doMes.estado(b.id);
       else if (a === 'agendar') z = await pg.agendar(b);
       else if (a === 'matricular' && mt) z = await mt.pedir(b, raiz);
-      else if (a === 'cobrar' && mn) {
+      else if ((a === 'cobrar' || a === 'renovar') && mn) {
         const u = await quem(String(req.get('authorization') || '').replace(/^Bearer /, '')).catch(() => null);
         if (!u) throw erro('Entre de novo no sistema para continuar.', 401);
-        z = await mn.cobrar(b, u, raiz);
+        z = a === 'renovar' ? await mn.renovar(b, u) : await mn.cobrar(b, u, raiz);
       }
       if (!z) return resp.status(404).end();
       log('pagamento:', a, z.st || 'ok');
