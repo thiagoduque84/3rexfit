@@ -3265,8 +3265,12 @@ async function imDesfaz(tag){let n=0,f=0;toast('Desfazendo…');for(const [id,c]
 const ctrs=(h,cid)=>{const l=h.filter(v=>v.tipo==='plano'),tem=new Set(l.map(v=>v._id)),c=S.cli[cid],add=(id,k)=>{if(k?.nf&&!tem.has(id)){tem.add(id);l.push({...k,_id:id,_m:'',tipo:'plano',cid,nome:c.nome,cpf:c.cpf,desc:k.plano,pagoEm:k.inicio,hora:'00:00',comp:''})}if(k?.anterior)add(k.anterior.venda,k.anterior.k)};const ks=c?._raw?.contratos||{},tr={};Object.entries(ks).forEach(([i,k])=>{add(i,k);[[i,k],[k?.anterior?.venda,k?.anterior?.k]].forEach(([x,y])=>{if(x&&y?.troca)tr[x]=y})});
   /* quem trocou de plano no meio do contrato: as telas mostram o plano de agora; a venda original (_o) continua como foi paga */
   return l.map(v=>tr[v._id]?{...v,_o:v,desc:tr[v._id].plano,planoId:tr[v._id].planoId}:v)};
+/* cada aplicativo só tem a própria tela: qualquer outro endereço, ou o voltar do celular, cai sempre nela */
+const TELA={aluno:'app',pro:'pro',agendar:'agendar'}[window.HOST?.mode];
+const irTela=()=>history.replaceState(history.state,'','#'+TELA);
 function go(){
   if(!db)return;
+  if(TELA&&location.hash!=='#'+TELA)irTela();
   const h=location.hash.slice(1),cm=h.match(/^cliente-([A-Za-z0-9]+)$/);
   if(cm){view='cliente';if(!CP||CP.id!==cm[1])openCP(cm[1])}else{view=VIEWS.includes(h)?h:'inicio';closeCP()}
   if(view!=='atendimento')AT.u?.();if(view!=='app')closeAP();if(view!=='pro')proClose();if(view!=='agendar'&&BK){BK.u.forEach(f=>f());BK=null}if(view!=='checkin'){document.body.classList.remove('tvm');clearTimeout(TVT);TVT=null}
@@ -4099,7 +4103,7 @@ function renderAP(){if(!AP||!$('apc'))return;if(!AP.logged)return loginAP();cons
   $('aph').innerHTML=`<button class="ap-bell" id="ap_bell" aria-label="Mensagens"><span class="mi">notifications</span>${nUn?`<i>${nUn>9?'9+':nUn}</i>`:''}</button><button class="ap-me" id="ap_me" aria-label="Meu perfil">`+(c.foto?`<img class="mini" style="margin:0;width:30px;height:30px" src="${esc(blobSrc(c.foto))}" alt="">`:`<span class="ph-av">${esc(inic(c.nome))}</span>`)+'</button>';$('ap_me').onclick=()=>{AP.tab='perfil';renderAP();$('apc').scrollTop=0};$('ap_bell').onclick=()=>{AP.tab='msgs';renderAP();$('apc').scrollTop=0};
   $('apn').innerHTML=apTabs.map(([k,ic,t])=>`<button data-at="${k}" class="${AP.tab===k?'on':''}"><span class="mi">${ic}</span>${t}</button>`).join('');
   $('apn').querySelectorAll('button').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.at;renderAP();$('apc').scrollTop=0});
-  const el=$('apc'),st=el.scrollTop;lk=APLK[AP.tab]&&apBloq(c);el.innerHTML=lk?apLock(c):APV[AP.tab](c);el.scrollTop=st;if(!lk)APB[AP.tab]?.(c);el.querySelectorAll('[data-pgk]').forEach(b=>b.onclick=()=>openModal({kind:'pgm',kid:b.dataset.pgk}));const pc=el.querySelector('[data-pgc]');if(pc)pc.onclick=()=>{PGM.st='conferindo';renderAP();pgmVe(3)};apPushCheck(c)}
+  const el=$('apc'),st=el.scrollTop;lk=APLK[AP.tab]&&apBloq(c);el.innerHTML=lk?apLock(c):APV[AP.tab](c);el.scrollTop=st;if(!lk)APB[AP.tab]?.(c);el.querySelectorAll('[data-pgk]').forEach(b=>b.onclick=()=>openModal({kind:'pgm',kid:b.dataset.pgk}));const pc=el.querySelector('[data-pgc]');if(pc)pc.onclick=()=>{PGM.st='conferindo';renderAP();pgmVe(3)};apPushCheck(c);volSinc()}
 /* o que é do dia recomeça à meia-noite, mesmo com o app aberto */
 let DIAC='',UNDIA=null;
 function subDia(){DIAC=today();if(UNDIA)UNDIA();S.chk={};UNDIA=subMap('checkins/'+DIAC,l=>{S.chk=l;fill()})}
@@ -4357,8 +4361,25 @@ async function fotoUpOld(cid,f){if(!f)return;if(!/^image\//.test(f.type))return 
     await db.doc('clientes/'+cid).update({foto:r.id});toast('Foto salva.')}catch(e){console.error(e);toast(e?.message?'Não foi possível salvar a foto: '+e.message:'Não foi possível salvar a foto.');$('avw')?.classList.remove('up')}}
 
 /* ---------- janelas ---------- */
-function openModal(m){M=m;renderModal();$('mo').style.display='flex';setTimeout(()=>$('mb').querySelector('input:not([type=radio]):not([type=checkbox]),select')?.focus(),30)}
-function closeModal(){M=null;$('mo').style.display='none'}
+function openModal(m){M=m;renderModal();$('mo').style.display='flex';setTimeout(()=>$('mb').querySelector('input:not([type=radio]):not([type=checkbox]),select')?.focus(),30);volSinc()}
+function closeModal(){M=null;$('mo').style.display='none';volSinc()}
+/* botão voltar do celular no app do aluno: fecha a janela aberta, sai da série para a lista, volta ao Início e só então sai do app.
+   O histórico do navegador guarda em que nível o aluno está, e as duas coisas andam sempre juntas. */
+let volEsp=false;
+const volTr=()=>AP.tab==='treinos'&&Object.keys(AP.tre).length>0;
+const volNivel=()=>!AP?0:(AP.tab!=='inicio')+(volTr()?AP.troca?1:(Object.keys(AP.tre).length>1&&!!AP.tid)+(AP.ses!=null):0)+!!M+!!document.querySelector('.ap-scan');
+function volPasso(){const sc=document.querySelector('.ap-scan');
+  if(sc)return sc.querySelector('button').click();
+  if(M){if(M.kind==='rosto')$('m_x')?.click();if(M)closeModal();return}
+  if(volTr()&&AP.troca){AP.troca=false;AP.q=null}else if(volTr()&&AP.ses!=null)AP.ses=null;else if(volTr()&&AP.tid&&Object.keys(AP.tre).length>1)AP.tid=null;else AP.tab='inicio';
+  renderAP();$('apc').scrollTop=0}
+function volSinc(){if(window.HOST?.mode!=='aluno'||!AP||volEsp)return;const n=volNivel();let k=history.state?.n||0;
+  if(n<k){volEsp=true;history.go(n-k);return}
+  while(k<n)history.pushState({n:++k},'','#'+TELA)}
+if(window.HOST?.mode==='aluno'){addEventListener('popstate',()=>{if(!AP)return;const meu=volEsp;volEsp=true;
+    if(!meu)for(let i=0;i<9&&volNivel()>(history.state?.n||0);i++)volPasso();
+    volEsp=false;volSinc()});
+  document.addEventListener('click',()=>setTimeout(volSinc,0))}
 $('mo').onclick=e=>{if(e.target.id==='mo')closeModal()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M)closeModal()});
 const val=i=>$(i)?.value?.trim()??'';
@@ -4812,7 +4833,7 @@ setInterval(()=>{if(AP&&!AP.off&&view==='app'&&Object.keys(AP.treAll||{}).length
 function mktOpen(){const s=$('mkts'),b=$('mktb');if(!s||!b)return;if(/^#(automacoes|mensagens)/.test(location.hash)&&s.hidden){s.hidden=false;b.setAttribute('aria-expanded','true');b.querySelector('.car').textContent='expand_less'}}
 addEventListener('hashchange',mktOpen);mktOpen();
 pgLiga();
-function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k));subDias();location.hash='#agendar';go()}
+function agendarInit(){[['modalidades','mod'],['aulas','aul']].forEach(([c,k])=>subCol(c,k));subDias();irTela();go()}
 function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abriu tocando em um aviso */
   navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(M?.kind==='avis'&&!['negado','instalar'].includes(HOST.av.st)){closeModal();if(HOST.av.st==='ligado')toast('Pronto! As notificações estão ligadas.')}if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();document.addEventListener('visibilitychange',()=>{if(!document.hidden)HOST.av.volta()});
   rosSub(cid);
@@ -4822,10 +4843,10 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   subDia();
   db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};fill()},errSnap);
   HOST.DB.query('mensagens','cpf',S.cli[cid]?.cpf||HOST.cpf).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.msg=o;fill()},errSnap);
-  location.hash='#app';go()}
+  irTela();go();volSinc()}
 (async()=>{
   timer=setTimeout(()=>st('Sem resposta do banco. Os dados podem estar desatualizados.'),10000);
-  document.body.classList.add('m-'+HOST.mode);if(HOST.mode==='pro')location.hash='#pro';if(HOST.mode==='tv'){location.hash='#checkin';try{sessionStorage.setItem('3rexTV','1')}catch(e){}}
+  document.body.classList.add('m-'+HOST.mode);if(HOST.mode==='pro')irTela();if(HOST.mode==='tv'){location.hash='#checkin';try{sessionStorage.setItem('3rexTV','1')}catch(e){}}
   try{db=await HOST.start()}catch(e){console.error(e);db=null}
   if(!db){clearTimeout(timer);st('Banco indisponível');$('v').innerHTML='<p class="empty">Não foi possível conectar ao banco de dados. Entre na sua conta do Claude e abra o 3REX FIT de novo.</p>';return}
   ready=true;if(HOST.mode==='aluno'){alunoInit();return}if(HOST.mode==='agendar'){agendarInit();return}
