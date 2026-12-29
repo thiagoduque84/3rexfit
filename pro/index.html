@@ -374,6 +374,7 @@ body.tvm{background:#0b0b0d}body.tvm main{max-width:none;padding:0;margin:0}
 .f4{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
 .ck2{display:flex;flex-wrap:wrap;gap:6px}
 .ck2 label{display:flex;align-items:center;gap:6px;background:var(--pn);border-radius:6px;padding:0 10px;min-height:40px;color:var(--ink)}
+.px{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}.px-n{display:block;margin-top:5px;font-size:12.5px;line-height:1.4}.px-l{display:flex;flex-wrap:wrap;gap:8px}.px-l button{min-width:66px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);display:grid;place-items:center;align-content:center;padding:6px 10px;line-height:1.25}.px-l button small{font-weight:400;font-size:12px;color:var(--mut)}.px-l button.on{background:var(--blueb);border-color:var(--blueb);color:#fff}.px-l button.on small{color:#fff}.px-l button:disabled{opacity:.5}
 .ck2 input{width:auto;min-height:0;margin:0}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .acts .l{margin-right:auto}
@@ -798,7 +799,7 @@ const planosAtivos=c=>(c._ks||[]).filter(kAct).map(k=>k.plano).join(' + ');
 function comK(cid,fn){const r=S.cli[cid]?._raw;if(!r)return null;const m={};kList(r).forEach(({venda,...x})=>m[venda]=x);fn(m);const{contrato,...rest}=r;return {...rest,contratos:m}}
 async function storeK(cid,fn){const d=comK(cid,fn);if(d)await db.doc('clientes/'+cid).set(d)}
 /* a venda e o plano entram juntos: se um falhar, nenhum fica salvo e dá para tentar de novo sem repetir a venda */
-async function salvaVenda(vm,id,v,cid,fn){const d=fn&&comK(cid,fn);if(fn&&!d)throw new Error('cadastro não encontrado');await db.lote([['vendas/'+vm,{lista:{[id]:v}},true],...(d?[['clientes/'+cid,d]]:[])])}
+async function salvaVenda(vm,id,v,cid,fn,mais){const d=fn&&comK(cid,fn);if(d&&mais)Object.assign(d,mais);if(fn&&!d)throw new Error('cadastro não encontrado');await db.lote([['vendas/'+vm,{lista:{[id]:v}},true],...(d?[['clientes/'+cid,d]]:[])])}
 const suspHoje=k=>(k?.susp||[]).find(s=>s.ini<=today()&&s.fim>=today());
 const susFutura=k=>(k?.susp||[]).find(s=>s.ini>today());
 function kStat(v){if(cancOk(v))return ['Encerrado','at'];if(v.cancelado)return ['Encerra em '+fd(encDia(v)),'pe'];const s=suspHoje(v);if(s)return ['Suspenso até '+fd(s.fim),'pe'];if(v.inicio>today())return v.renovacao?['Renovação · vale a partir de '+fd(v.inicio),'ok']:['A iniciar','pe'];if(v.fim>=today())return ['Vigente','ok'];if(kAct(v))return ['Venceu · carência','pe'];if(kBlq(v))return ['Vencido · bloqueado','at'];return ['Encerrado','']}
@@ -828,7 +829,7 @@ const okSnap=s=>{if(!s.metadata.fromCache){clearTimeout(timer);st('Online')}};
 const errSnap=e=>{clearTimeout(timer);st(e?.code==='revoked'?'Sem acesso ao banco':'Erro de conexão')};
 function subCol(col,key,cb){return db.collection(col).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S[key]=o;okSnap(s);cb?cb():fill()},errSnap)}
 function subMap(path,cb){return db.doc(path).onSnapshot(s=>{cb((s.exists&&s.data().lista)||{});okSnap(s)},errSnap)}
-async function putItems(path,items){const r=db.doc(path);if(window.HOST?.mode==='agendar')return r.update({lista:items});const g=await r.get();if(g.exists)await r.update({lista:items});else await r.set({lista:items})}
+async function putItems(path,items){const r=db.doc(path);if(window.HOST?.mode==='agendar')return r.update({lista:items});const g=await r.get();let tem=g.exists;if(path.startsWith('agenda/'))tem=await pxGrava(r,path.slice(7),items,g);if(tem)await r.update({lista:items});else await r.set({lista:items})}
 async function delItem(path,id){const r=db.doc(path),g=await r.get();if(!g.exists)return;if(window.HOST)return r.update({lista:{[id]:{__delete__:true}}}); /* só o item: não atropela reserva que chega na mesma hora */
   const d=g.data(),l={...d.lista};delete l[id];await r.set({...d,lista:l})}
 async function getMonths(ms){const out={};await Promise.all(ms.map(async m=>{if(m===today().slice(0,7)){out[m]=S.vAt;return}try{const g=await db.doc('vendas/'+m).get();out[m]=(g.exists&&g.data().lista)||{}}catch(e){out[m]={}}}));return out}
@@ -2303,7 +2304,7 @@ const PGU=window.SRV+'/pagamento';
 const bkPub=()=>window.HOST?.mode==='agendar';
 async function pgPost(a,b,lg){const tk=lg?await HOST.auth.currentUser?.getIdToken():'';const r=await fetch(PGU+'?a='+a,{method:'POST',headers:{'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{})},body:JSON.stringify(b),signal:AbortSignal.timeout(25000)}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.erro||'Não deu certo agora. Tente de novo.'),{pg:true,http:r.status});return j}
 /* mensalidade por link: aparece só quando o servidor de pagamento está ligado */
-let PGON=false,PGM=null;
+let PGON=false,PGPX=false,PGM=null;
 const kVal=k=>Math.round((+(k.preco??S.pla[k.planoId]?.valor??k.valor)||0)*100)/100;
 const kVig=k=>{const per=S.pla[k.planoId]?.periodo||'Mensal',ini=k.fim;return{ini,fim:addP(ini,per)}};
 const kPg=k=>PGON&&!k.cancelado&&(kAct(k)||kBlq(k))&&!suspHoje(k)&&kVal(k)>=1&&kVig(k).fim>kVig(k).ini;
@@ -2313,7 +2314,7 @@ const apPgSt=()=>!PGM?'':PGM.st==='pago'?`<div class="bk-pg"><span class="mi">ch
 async function pgmVe(n){for(let i=0;i<n;i++){if(i)await new Promise(f=>setTimeout(f,3000));try{const s=await pgPost('conferir',PGM.p);if(s.st==='pago'){PGM={...PGM,st:'pago',fim:s.fim};break}}catch(e){}if(i===n-1)PGM.st='espera'}if(typeof AP!=='undefined'&&AP)renderAP()}
 function pgLiga(){const m=window.HOST?.mode;if(!m||m==='agendar'||m==='tv')return;
   if(m==='aluno'){const q=new URLSearchParams(location.search),o=q.get('order_nsu')||'';if(/^mn/.test(o)){PGM={st:'conferindo',p:{order_nsu:o,transaction_nsu:q.get('transaction_nsu')||'',slug:q.get('slug')||''}};history.replaceState(null,'',location.pathname+location.hash);pgmVe(8)}}
-  fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{if(j.ligado===true&&j.mensal===true){PGON=true;fill();if(AP)renderAP()}},()=>{})}
+  fetch(PGU,{signal:AbortSignal.timeout(12000)}).then(r=>r.json()).then(j=>{if(j.ligado===true&&j.mensal===true){PGON=true;PGPX=j.pilates===true;fill();if(AP)renderAP()}},()=>{})}
 const pgLoc=v=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('3rexPed')||'null');v?localStorage.setItem('3rexPed',JSON.stringify(v)):localStorage.removeItem('3rexPed')}catch(e){return null}};
 let PGV=null;
 function bkPagIni(){if(!bkPub()){BK.srv=false;return}const B=BK;
@@ -2361,7 +2362,7 @@ async function diaGrava(ds,cfg){const b=HOST.fs.batch(),R=p=>HOST.fs.doc(p),sobr
 const rPar=x=>x?.tp?'TotalPass':x?.wh?'Wellhub':'';
 const filaPar=(x,d,nome)=>rPar(x)?db.doc((x.tp?'tpFila/':'whFila/')+(x.tp||x.wh)).set({feito:'',nome,dia:d,em:today(),por:window.HOST?.auth?.currentUser?.email||''}):null;
 /* tira uma reserva da agenda: avisa o app parceiro e a oportunidade, se for o caso */
-async function tiraReserva(d,id,it){await filaPar(it,d,it?.nome||'');
+async function tiraReserva(d,id,it){if(isFx(id))return putItems('agenda/'+d,{[id]:{aula:'',fora:it?.aula||'',pres:''}});await filaPar(it,d,it?.nome||'');
   await delItem('agenda/'+d,id);if(it?.lid&&S.lea[it.lid])await db.doc('leads/'+it.lid).update({aulas:{[id]:{cancel:true}}}).catch(()=>{})}
 const FD={ag:{},k:'',ant:false};
 function fdCarrega(ds){const k=ds.join();if(FD.k===k)return;FD.k=k;docsLista('agenda',ds).then(o=>{FD.ag=o;if(view==='feriados')FILL.feriados()})}
@@ -2406,6 +2407,61 @@ function mDiaRes(b){const cab='<h2>Reservas para resolver</h2>',fe='<div class="
   const tira=async l=>{b.querySelectorAll('button').forEach(x=>x.disabled=true);try{for(const r of l){await tiraReserva(r.d,r.id,r.x);delete M?.l?.[r.d]?.[r.id]}toast(l.length>1?'Reservas tiradas.':'Reserva tirada.')}catch(e){fail(e)}FD.k='';if(M?.kind==='diares')mDiaRes(b);fill()};
   b.querySelectorAll('[data-dt]').forEach(x=>twoStep(x,()=>tira([t[+x.dataset.dt]]),'Confirmar'));if($('m_dta'))twoStep($('m_dta'),()=>tira(t),'Confirmar: tirar todas');
   $('m_x').onclick=closeModal}
+/* ---------- Pilates: horário fixo ---------- */
+/* clientes/{cid}.fixo = {hora,dias:[1,3],desde}. Fica no cadastro, e não no contrato, para continuar valendo em qualquer renovação, inclusive a paga pelo aluno no app.
+   O nome entra na agenda por conta feita na hora (registro com _v, que não está no banco) enquanto o contrato de Pilates estiver ativo, suspenso ou bloqueado; quando fica inativo, some sozinho.
+   Só vira registro de verdade (id fx-...) quando há presença ou quando a equipe tira a pessoa de um dia: aí fica com aula vazia e fora = aula. */
+const isPil=id=>id==='pilates'||/pilates/i.test(S.mod[id]?.nome||''),isFx=id=>/^fx-/.test(id);
+const plPil=(pid,nome)=>{const p=S.pla[pid];return p?.mods?.length?p.mods.some(isPil):/pilates/i.test(p?.nome||nome||'')};
+/* turno pelo nome do plano: "PILATES 2X - Manhã", "PILATES 3X - Tarde/Noite" */
+const pxTurno=n=>{n=semAc(n);const m=/manha/.test(n),t=/tarde|noite/.test(n);return m===t?'':m?'m':'t'},pxNoTurno=(h,t)=>!t||(t==='m')===(h<'12:00');
+const pxLim=pid=>Math.max(0,...Object.entries(S.pla[pid]?.lim||{}).filter(([m])=>isPil(m)).map(([,n])=>+n||0));
+const pxKs=c=>(c?._ks||[]).filter(k=>!kEnc(k)&&!k.diaria&&plPil(k.planoId,k.plano));
+const pxGrade=()=>sorted(S.aul,'hora').filter(([,a])=>!a.data&&isPil(a.mod)&&(a.dias||[]).length);
+const pxVale=(c,d)=>!!c?.fixo&&d>=(c.fixo.desde||'')&&c.fixo.dias.includes(semanaDe(d))&&pxKs(c).some(k=>k.inicio<=d&&!cancOk(k,d));
+const pxTxt=f=>f?(l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l.at(-1))(f.dias.map(d=>DIAS[d]))+' às '+f.hora:'';
+function pxDia(d){const cs=Object.entries(S.cli).filter(([,c])=>c.fixo&&pxVale(c,d)),r={};if(!cs.length)return r;const au=aulasDia(d).filter(([,a])=>isPil(a.mod));
+  for(const [cid,c] of cs){const a=au.find(([,x])=>x.hora===c.fixo.hora);if(a)r['fx-'+cid+'-'+dig(c.fixo.hora)]={aula:a[0],cid,nome:c.nome,fixo:true,_v:1}}return r}
+function pxJunta(l,d){const r={};for(const k in l||{})if(!l[k]._v)r[k]=l[k];const real=Object.values(r);for(const [k,x] of Object.entries(pxDia(d)))if(!r[k]&&!real.some(y=>y.cid===x.cid&&y.aula===x.aula))r[k]=x;return r}
+function pxAplica(){for(const o of [S.wk,AP?.ag,PRO.ag])for(const d in o||{})o[d]=pxJunta(o[d],d);pxConta()}
+async function pxGrava(r,d,items,g){const l=(g.exists&&g.data().lista)||{};let tem=g.exists;for(const k of Object.keys(items)){const v=isFx(k)&&!l[k]&&pxDia(d)[k];if(!v)continue;const b={aula:v.aula,cid:v.cid,nome:v.nome};
+    if(HOST.mode==='aluno'){const p={lista:{[k]:{...b,via:'app'}}};await (tem?r.update(p):r.set(p));tem=true}else items[k]={...b,fixo:true,...items[k]}}return tem}
+/* o aluno não enxerga o cadastro dos outros: o sistema da equipe publica só a quantidade de fixos por horário e dia, para o app mostrar as vagas certas */
+let pxT=null;
+function pxConta(){if(window.HOST?.mode!=='sistema'||S.fx===undefined||![S.cli,S.pla,S.mod,S.aul].every(o=>Object.keys(o).length))return;
+  const n={},gr=pxGrade();Object.values(S.cli).forEach(c=>{if(c.fixo&&pxKs(c).length)c.fixo.dias.forEach(d=>{const a=gr.find(([,x])=>x.hora===c.fixo.hora&&x.dias.map(Number).includes(d));if(a)(n[a[0]]=n[a[0]]||{})[d]=(n[a[0]][d]||0)+1})});
+  const j=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,Object.entries(o[k]).sort()]));clearTimeout(pxT);if(j(n)!==j(S.fx?.n))pxT=setTimeout(()=>db.doc('config/fixos').set({n}).catch(()=>{}),3000)}
+const pxSub=()=>db.doc('config/fixos').onSnapshot(s=>{S.fx=s.exists?s.data():null;fill()},()=>{});
+/* app do aluno: quantas pessoas a aula tem, contando os fixos que ele não vê */
+const pxOcup=(aid,d,l)=>(+S.fx?.n?.[aid]?.[semanaDe(d)]||0)+Object.entries(l||{}).reduce((n,[k,x])=>n+(isFx(k)?x.fora===aid&&!x.aula?-1:0:x.aula===aid?1:0),0);
+/* app do aluno: quem é só do Pilates vê só o Pilates, no turno do plano; quem não é do Pilates não vê o Pilates */
+function pxAgenda(c,l){const ks=(c._ks||[]).filter(k=>kAct(k)&&!k.diaria),pk=ks.filter(k=>plPil(k.planoId,k.plano)),so=!!pk.length&&pk.length===ks.length&&pk.every(k=>(S.pla[k.planoId]?.mods||[]).every(isPil)),tu=pk.map(k=>pxTurno(S.pla[k.planoId]?.nome||k.plano));
+  return {so,l:l.filter(([,a])=>isPil(a.mod)?tu.some(t=>pxNoTurno(a.hora,t))||(!!pk.length&&c.fixo?.hora===a.hora):!so)}}
+/* escolha do horário, usada na venda, na renovação e na troca. E = {hora,dias}, guardado no modal */
+function pxIni(cid,pid,nome){const f=S.cli[cid]?.fixo,t=pxTurno(S.pla[pid]?.nome||nome),n=pxLim(pid);return f&&pxNoTurno(f.hora,t)&&pxGrade().some(([,a])=>a.hora===f.hora)?{hora:f.hora,dias:!n||f.dias.length<=n?[...f.dias]:[]}:{hora:'',dias:[]}}
+/* vagas livres. A equipe ainda tem uma a mais por horário (a 5ª), que o aluno não vê no app */
+const pxMais=()=>window.HOST?.mode==='aluno'?0:1;
+function pxLivre(cid,h,d){const [aid,a]=pxGrade().find(([,x])=>x.hora===h&&x.dias.map(Number).includes(d))||[];if(!a)return null;const v=+a.vagas||0,eu=S.cli[cid];if(v&&window.HOST?.mode==='aluno')return v-(+S.fx?.n?.[aid]?.[d]||0)+(eu?.fixo?.hora===h&&eu.fixo.dias.includes(d)&&pxKs(eu).length?1:0);return v?v-Object.entries(S.cli).filter(([i,c])=>i!==cid&&c.fixo?.hora===h&&c.fixo.dias.includes(d)&&pxKs(c).length).length:99}
+function pxCampo(E,cid,pid,nome){const g=pxGrade(),t=pxTurno(S.pla[pid]?.nome||nome),n=pxLim(pid);if(!g.length)return pxCria();
+  const hs=[...new Set(g.map(([,a])=>a.hora))].filter(h=>pxNoTurno(h,t)),ds=[...new Set(g.filter(([,a])=>E.hora?a.hora===E.hora:pxNoTurno(a.hora,t)).flatMap(([,a])=>a.dias.map(Number)))].sort();
+  const vg=h=>{const l=(E.dias.length?E.dias:ds).map(d=>pxLivre(cid,h,d)).filter(x=>x!==null);return l.length?E.dias.length?Math.min(...l):Math.max(...l):0};
+  return `<div class="px"><b>Horário fixo do Pilates${t?' · '+(t==='m'?'manhã':'tarde e noite'):''}</b>
+   <span class="mut">1. Dias da semana${n?` (o plano é ${n}x: escolha ${n} dia${n>1?'s':''})`:''}</span><div class="px-l">${ds.map(d=>`<button type="button" data-pxd="${d}" class="${E.dias.includes(d)?'on':''}" aria-pressed="${E.dias.includes(d)}">${DIAS[d]}</button>`).join('')}</div>
+   <span class="mut">2. Horário</span><div class="px-l">${hs.map(h=>{const v=vg(h),on=E.hora===h;return `<button type="button" data-pxh="${h}" class="${on?'on':''}" aria-pressed="${on}"${v+pxMais()<=0&&!on?' disabled':''}><b>${h}</b><small>${v+pxMais()<=0?'lotado':v===0?'vaga extra':v>90?'livre':v+(v===1?' vaga':' vagas')}</small></button>`}).join('')||'<span class="mut">Nenhum horário deste turno na Grade de horários.</span>'}</div></div>`}
+function pxLiga(b,E,cid,pid,re){b.querySelectorAll('[data-pxd]').forEach(x=>x.onclick=()=>{const d=+x.dataset.pxd,n=pxLim(pid);if(E.dias.includes(d))E.dias=E.dias.filter(y=>y!==d);else{if(n&&E.dias.length>=n)return toast(`O plano é ${n}x por semana. Tire um dia para trocar.`);E.dias=[...E.dias,d].sort()}re()});
+  b.querySelectorAll('[data-pxh]').forEach(x=>x.onclick=()=>{E.hora=x.dataset.pxh;re()});pxCriaLiga(re)}
+function pxFalta(E,cid,pid){const n=pxLim(pid);if(!pxGrade().length)return 'Crie primeiro os horários do Pilates.';if(!E.dias.length||(n&&E.dias.length!==n))return n?`Escolha ${n} dia${n>1?'s':''} da semana para o Pilates.`:'Escolha os dias do Pilates.';if(!E.hora)return 'Escolha o horário do Pilates.';
+  const ch=E.dias.filter(d=>!(pxLivre(cid,E.hora,d)+pxMais()>0));return ch.length?`${E.hora} não tem vaga em: ${ch.map(d=>DIAS[d]).join(', ')}.`:''}
+const pxNovo=(E,cid,ini)=>{const f=S.cli[cid]?.fixo,t=today();return {fixo:f&&f.hora===E.hora&&f.dias.join()===E.dias.join()?f:{hora:E.hora,dias:[...E.dias],desde:ini&&ini>t?ini:t}}};
+/* Pilates ainda fora da grade: cria os horários da academia de uma vez */
+const PXH=['06:00','07:00','08:00','09:00','10:00','15:30','16:30','17:30','18:30','19:30'];
+const pxCria=()=>Object.keys(S.mod).some(isPil)?`<div class="px"><b>Criar os horários do Pilates</b><span class="mut">Segunda a quinta: ${PXH.slice(0,5).join(', ')} e ${PXH.slice(5).join(', ')}, com 1 hora cada.</span><div class="f2"><label class="req">Alunos por horário<input id="px_v" type="number" min="1" max="60" inputmode="numeric" value="4"></label><label>Professor<input id="px_p"></label></div><button type="button" class="p" id="px_c">Criar os 10 horários</button></div>`:'<div class="px"><span class="mut">Cadastre a modalidade Pilates em Planos e modalidades.</span></div>';
+function pxCriaLiga(re){const bt=$('px_c');if(bt)bt.onclick=async()=>{const v=parseInt(val('px_v')),m=Object.keys(S.mod).find(isPil);if(!(v>0))return toast('Diga quantos alunos cabem em cada horário.');if(pxGrade().length)return re();bt.disabled=true;
+  try{await db.lote(PXH.map(h=>['aulas/pil'+dig(h),{mod:m,hora:h,fim:p2(+h.slice(0,2)+1)+h.slice(2),dias:[1,2,3,4],vagas:v,prof:val('px_p')}]));toast('Horários do Pilates criados.');setTimeout(re,400)}catch(e){bt.disabled=false;fail(e)}}}
+/* trocar o horário fora da venda */
+function mPx(b){const c=S.cli[M.cid],k=c&&(pxKs(c).find(x=>x.venda===M.kid)||pxKs(c)[0]);if(!k)return closeModal();const vt=()=>M.volta?openModal({kind:'aula',...M.volta}):closeModal(),E=M.px=M.px||pxIni(M.cid,k.planoId,k.plano),re=()=>M?.kind==='pxhora'&&renderModal();
+  b.innerHTML=`<h2>Horário do Pilates</h2><p style="margin:0"><b>${esc(c.nome)}</b><br><span class="mut">${esc(k.plano)}${c.fixo?' · hoje: '+esc(pxTxt(c.fixo)):''}</span></p>${pxCampo(E,M.cid,k.planoId,k.plano)}<div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">Salvar horário</button></div>`;
+  pxLiga(b,E,M.cid,k.planoId,re);$('m_x').onclick=vt;$('m_ok').onclick=async e=>{const f=pxFalta(E,M.cid,k.planoId);if(f)return toast(f);e.target.disabled=true;try{await db.doc('clientes/'+M.cid).update(pxNovo(E,M.cid));vt();toast('Horário salvo na agenda e no cadastro.')}catch(x){e.target.disabled=false;fail(x)}}}
 /* ---------- regras de acesso por plano ---------- */
 const semIni=d=>addD(d,-((new Date(d+'T12:00').getDay()+6)%7));
 const semDias=d=>[...Array(7)].map((_,i)=>addD(semIni(d),i));
@@ -2415,9 +2471,9 @@ function acesso(cid,dia){const c=S.cli[cid];if(!c||parc(c))return null;
   const ks=(c._ks||[]).filter(k=>kAct(k)&&!cancOk(k,dia));if(!ks.length)return {none:true};const r={};
   for(const k of ks){const p=S.pla[k.planoId];if(!p||!(p.mods||[]).length)return null;
     for(const m of p.mods){const l=+(p.lim?.[m])||0;r[m]=!(m in r)?l:(r[m]===0||l===0)?0:Math.max(r[m],l)}}return r}
-async function docsLista(col,dias){const o={};await Promise.all(dias.map(async d=>{if(col==='checkins'&&d===today()){o[d]=S.chk;return}try{const g=await db.doc(col+'/'+d).get();o[d]=(g.exists&&g.data().lista)||{}}catch(e){o[d]={}}}));return o}
-async function usoSem(cid,mod,date){const dias=semDias(date);
-  if(livreMod(mod)){const ck=await docsLista('checkins',dias);return Object.values(ck).reduce((n,l)=>n+Object.values(l).filter(x=>x.cid===cid&&!nPar(x.origem)&&(x.mod||'musc')===mod).length,0)}
+async function docsLista(col,dias){const o={};await Promise.all(dias.map(async d=>{if(col==='checkins'&&d===today()){o[d]=S.chk;return}try{const g=await db.doc(col+'/'+d).get();o[d]=(g.exists&&g.data().lista)||{};if(col==='agenda')o[d]=pxJunta(o[d],d)}catch(e){o[d]={}}}));return o}
+async function usoSem(cid,mod,date,porCk){const dias=semDias(date);
+  if(porCk||livreMod(mod)){const ck=await docsLista('checkins',dias);return Object.values(ck).reduce((n,l)=>n+Object.values(l).filter(x=>x.cid===cid&&!nPar(x.origem)&&(x.mod||'musc')===mod).length,0)}
   const ag=await docsLista('agenda',dias);return Object.entries(ag).reduce((n,[d,l])=>n+Object.values(l).filter(x=>x.cid===cid&&!rPar(x)&&S.aul[x.aula]?.mod===mod&&(x.pres||rolaDia(d,x.aula))).length,0)}
 const migra=m=>/pilates/i.test(mNome(m))?'Para fazer mais aulas, fale com a recepção sobre mudar de plano.':'Para fazer mais, migre para o plano Plus. Procure a recepção.';
 /* Wellhub e TotalPass: agendam e fazem check-in no app deles. Com plano da 3REX em dia, valem as regras do plano */
@@ -2432,11 +2488,11 @@ async function podeAgendar(cid,aid,date){const a=acesso(cid,date),mod=S.aul[aid]
   const lim=a[mod];if(!lim)return {ok:true};const n=await usoSem(cid,mod,date);
   if(n>=lim)return {ok:false,msg:`Você já usou ${lim>1?'as '+lim+' aulas':'a aula'} de ${mNome(mod)} desta semana (limite do seu plano). ${migra(mod)}`};
   return {ok:true,n:n+1,lim}}
-async function regraCheckin(cid){const a=acesso(cid),ag=agHoje(cid),wm=a&&!a.none?Object.keys(a).filter(livreMod):[],mod=ag?S.aul[S.wk[today()][ag].aula]?.mod:(wm.find(isM)||wm[0]||Object.keys(S.mod).find(isM)||'musc');
+async function regraCheckin(cid){const a=acesso(cid),ag=agHoje(cid),wm=a&&!a.none?Object.keys(a).filter(m=>livreMod(m)||isPil(m)):[],mod=ag?S.aul[S.wk[today()][ag].aula]?.mod:(wm.find(isM)||wm[0]||Object.keys(S.mod).find(isM)||'musc');
   if(!a)return {ok:true,mod};if(a.none)return {ok:true,mod};
   if(!(mod in a))return {ok:false,mod,msg:ag?`Seu plano não inclui ${mNome(mod)}. Procure a recepção.`:`Seu plano não inclui ${mNome(mod)}. Para ${Object.keys(a).map(mNome).join(' ou ')}, agende a aula pelo app.`};
-  const lim=a[mod];if(!lim)return {ok:true,mod,ilim:true};const n=await usoSem(cid,mod,today());
-  if(livreMod(mod)){if(n>=lim)return {ok:false,mod,n,lim,msg:`Limite semanal atingido: você já fez ${n} de ${lim} check-ins de ${mNome(mod)} nesta semana. ${migra(mod)}`};return {ok:true,mod,n:n+1,lim}}
+  const lim=a[mod];if(!lim)return {ok:true,mod,ilim:true};const ck=livreMod(mod)||(!ag&&isPil(mod)),n=await usoSem(cid,mod,today(),ck);
+  if(ck){if(n>=lim)return {ok:false,mod,n,lim,msg:`Limite semanal atingido: você já fez ${n} de ${lim} check-ins de ${mNome(mod)} nesta semana. ${migra(mod)}`};return {ok:true,mod,n:n+1,lim}}
   return {ok:true,mod,n,lim}}
 async function negar(cid,mot){const c=S.cli[cid];try{const res=await resumoSem(cid,null).catch(()=>null);await putItems('negados/'+today(),{[nid()]:{cid,nome:c?.nome||'',hora:now(),msg:mot,res}})}catch(e){}}
 const diasMod=m=>{const s=new Set();if(false)return s;Object.values(S.aul).forEach(a=>{if(a.mod===m)(a.dias||[]).forEach(x=>s.add(+x))});return s};
@@ -2853,7 +2909,7 @@ const ePro=()=>window.HOST?.mode==='pro';
 /* apaga tudo o que é do aluno; o cadastro sai por último, para poder tentar de novo se a internet cair no meio */
 async function excluirCli(id){
   const ds=[...Array(15)].map((_,i)=>addD(today(),i)),ag=await docsLista('agenda',ds);
-  for(const d of ds)for(const [k,x] of Object.entries(ag[d]||{})){if(x?.cid!==id||x.pres)continue;await filaPar(x,d,'');await delItem('agenda/'+d,k)}
+  for(const d of ds)for(const [k,x] of Object.entries(ag[d]||{})){if(x?.cid!==id||x._v||x.pres)continue;await filaPar(x,d,'');await delItem('agenda/'+d,k)}
   if(window.HOST?.fs)for(const s of ['treinos','avaliacoes']){const q=await HOST.fs.collection('clientes/'+id+'/'+s).get();for(const x of q.docs)await HOST.fs.doc('clientes/'+id+'/'+s+'/'+x.id).delete()}
   await db.doc('assinaturas/'+id).delete(); /* sobra do antigo 3REX Pay, que saiu do sistema */
   if(fPode())await db.doc('rostos/'+id).delete();
@@ -3068,7 +3124,7 @@ function go(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(view==='cliente'||view==='importar'?'clientes':view==='recepcao'?'inicio':view)));
   iniAlvoLe(h);$('v').innerHTML=SHELL[view]();bind[view]?.();fill();window.scrollTo(0,0);iniAlvo();
 }
-function fill(){if(!ready)return;FILL[view]?.();if(M&&M.live)renderModal();if(ALVO)iniAlvo()}
+function fill(){if(!ready)return;pxAplica();FILL[view]?.();if(M&&M.live)renderModal();if(ALVO)iniAlvo()}
 /* endereços que abrem um ponto certo da página inicial (usados pelo widget do celular, em android-widget/):
    #inicio-vencendo, #inicio-matriculas, #inicio-experimentais, #inicio-aniversarios e #inicio-aula-AAAA-MM-DD-<aula> */
 let ALVO=null;
@@ -3547,7 +3603,7 @@ agenda(){
   $('awk').innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addD(wkStart,i),dw=semanaDe(d),ag=Object.values(S.wk[d]||{}),e=S.dia[d],sb=diaSobra(d,S.wk[d]).length;
     const aulas=aulasDia(d);
     return `<div class="wd${d===today()?' hj':''}"><h3>${DIAS[dw]} ${d.slice(8)}/${d.slice(5,7)}</h3>${e?`<span class="de-h${e.fechado?' fe':''}">${esc(diaTit(e))}</span>`:''}${sb&&d>=today()?`<button class="de-n" data-fr="${d}"><span class="mi">warning</span>${sb} reserva${sb>1?'s':''} para resolver</button>`:''}${aulas.map(([id,a])=>{const n=ag.filter(x=>x.aula===id).length;
-      return `<button class="blk ${modCls(a.mod)}" data-a="${esc(id)}" data-d="${d}"><b>${esc(a.hora)}${a.fim?' – '+esc(a.fim):''}</b>${esc(S.mod[a.mod]?.nome||'Aula')}<br><i>${n} / ${+a.vagas||'∞'}${(e=>e?' · '+e+' exp.':'')(ag.filter(x=>x.aula===id&&x.exp).length)}</i></button>`}).join('')||(e?.fechado?'':'<p class="mut" style="text-align:center">Sem aulas</p>')}</div>`}).join('');
+      return `<button class="blk ${modCls(a.mod)}" data-a="${esc(id)}" data-d="${d}"><b>${esc(a.hora)}${a.fim?' – '+esc(a.fim):''}</b>${esc(S.mod[a.mod]?.nome||'Aula')}<br><i>${n} / ${+a.vagas||'∞'}${(e=>e?' · '+e+' exp.':'')(ag.filter(x=>x.aula===id&&x.exp).length)}</i>${isPil(a.mod)&&n?`<span class="px-n">${ag.filter(x=>x.aula===id).map(x=>esc((p=>p[0]+(p.length>1?' '+p.at(-1)[0]+'.':''))(String(x.nome||'?').trim().split(/\s+/)))).sort().join('<br>')}</span>`:''}</button>`}).join('')||(e?.fechado?'':'<p class="mut" style="text-align:center">Sem aulas</p>')}</div>`}).join('');
   $('awk').querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>openModal({kind:'diares',ds:[b.dataset.fr]}));
   $('awk').querySelectorAll('.blk').forEach(b=>b.onclick=()=>openModal({kind:'aula',aid:b.dataset.a,date:b.dataset.d}));
 },
@@ -3651,7 +3707,7 @@ resumo(c){const h=hist(),tot=h?h.filter(v=>v.pagoEm>=addD(today(),-365)).reduce(
   const card=k=>{const[st,cl]=kStat(k),tot=Math.max(1,dBetween(k.inicio,k.fim)),pct=Math.min(100,Math.max(0,dBetween(k.inicio,today())/tot*100)),n=daysTo(k.fim),col=cl==='ok'?'#1fa34a':cl==='at'?'#e5287f':'#f0a500';
     return `<div class="pc" data-pk="${esc(k.venda)}" title="Ver detalhes do plano" style="--pc:${col}"><div class="pc-h"><span class="pc-n">${esc(k.plano)}</span><span class="tag ${cl}">${esc(st)}</span></div>
      <div class="pc-d"><span><span class="mi">event</span>${fd(k.inicio)} → ${fd(k.fim)}</span><span>${n>0?`faltam <b>${n}</b> dia${n>1?'s':''}`:n===0?'<b>vence hoje</b>':`venceu há <b>${-n}</b> dia${n<-1?'s':''}`}</span></div>
-     <div class="bar"><i style="width:${pct}%;background:var(--pc)"></i></div>
+     <div class="bar"><i style="width:${pct}%;background:var(--pc)"></i></div>${plPil(k.planoId,k.plano)&&!kEnc(k)&&!k.diaria?`<div class="pc-d"><span><span class="mi">schedule</span>${c.fixo?'Horário fixo: <b>'+esc(pxTxt(c.fixo))+'</b>':'Sem horário fixo'}</span><button class="s" data-px="${esc(k.venda)}">${c.fixo?'Mudar':'Escolher'}</button></div>`:''}
      <div class="pc-a">${!k.cancelado?`<button class="ib ren" data-rk="${esc(k.venda)}"><span class="mi">autorenew</span>Renovar</button>`:encProg(k)?`<button class="ib" data-ek="${esc(k.venda)}"><span class="mi">event_busy</span>Encerramento</button>`:''}<button class="ib" data-dk="${esc(k.venda)}"><span class="mi">info</span>Detalhes</button></div></div>`};
   $('cpc').innerHTML=`${fPode()?rostoBox(c):''}<section class="box"><div class="hd" style="margin-bottom:10px"><h2 style="margin:0;margin-right:auto">Planos ${ks.length>1?'('+ks.length+')':''}</h2><button class="ib" id="rnp"><span class="mi">add</span>Novo plano</button></div>${ks.length?`<div class="pcs">${ks.map(card).join('')}</div>`:parc(c)?`<div class="pcs"><div class="pc" style="cursor:default;--pc:${dParc(c)?'#1fa34a':'#5b7fb5'}"><div class="pc-h"><span class="pc-n">Diária ${parc(c)}</span><span class="tag ${dParc(c)?'ok':''}">${dParc(c)?'Liberada hoje':'Aguardando check-in'}</span></div><div class="pc-d"><span>${dParc(c)?'Válida até a meia-noite de hoje':'Bloqueado até o próximo check-in no app '+parc(c)}</span></div></div></div>`:'<p class="empty" style="padding:6px 0">Nenhum plano ativo. Toque em Novo plano para vender.</p>'}</section>
   <div class="kp"><div class="big"><b>${prox?fd(prox):'–'}</b><span>${c._ks.some(k=>kAct(k)&&encProg(k)&&k.fim===prox)?'encerramento programado':'próximo vencimento'}</span></div><div><b>${tot===null?'…':brl(tot)}</b><span>pago nos últimos 12 meses</span></div><div><b>${tr}</b><span>treino${tr===1?'':'s'}</span></div><div><b>${av?fd(av.data):'–'}</b><span>última avaliação</span></div></div>
@@ -3661,6 +3717,7 @@ resumo(c){const h=hist(),tot=h?h.filter(v=>v.pagoEm>=addD(today(),-365)).reduce(
   $('cpc').querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>renovar(CP.id,b.dataset.rk));
   /* o quadro inteiro abre os detalhes; os botões de dentro continuam com a função deles */
   $('cpc').querySelectorAll('[data-pk]').forEach(q=>q.onclick=e=>{if(!e.target.closest('button,a')&&!String(getSelection()))q.querySelector('[data-dk]')?.click()});
+  $('cpc').querySelectorAll('[data-px]').forEach(b=>b.onclick=()=>openModal({kind:'pxhora',cid:CP.id,kid:b.dataset.px}));
   const abre=(id,mode)=>{const v=kChains(ctrs(hist()||[],CP.id)).find(x=>x._id===id);if(!v)return toast('Carregando o contrato, tente de novo em instantes.');openModal({kind:'contrato',mes:v._m,id:v._id,v,mode})};
   $('cpc').querySelectorAll('[data-dk]').forEach(b=>b.onclick=()=>abre(b.dataset.dk));$('cpc').querySelectorAll('[data-ek]').forEach(b=>b.onclick=()=>abre(b.dataset.ek,'canc'))},
 contratos(c){const h=hist();const l=h?kChains(ctrs(h,CP.id)):null;
@@ -3888,14 +3945,14 @@ treinos(c){const ids=Object.keys(AP.tre);if(AP.troca&&!tVenc(AP.treAll))AP.troca
   ${feitos===ex.length&&ex.length?'<div class="ap-card" style="justify-content:center;background:#e3f4e8;color:#14692f;font-weight:700">🎉 Série concluída! Bom treino.</div>':''}
   <p class="ap-note">Toque no exercício para abrir as séries.</p>`},
 agenda(c){const dias=[...Array(7)].map((_,i)=>addD(today(),i)),d=AP.day;
-  const aulas=aulasDia(d),agd=Object.entries(AP.ag[d]||{}),pa=parc(c);
+  const {so,l:aulas}=pxAgenda(c,aulasDia(d)),fx=so&&c.fixo,agd=Object.entries(AP.ag[d]||{}),pa=parc(c);
   const livres=aulas.filter(([,a])=>!(+a.vagas>0)),turmas=aulas.filter(([,a])=>+a.vagas>0);
   return `<div class="ap-days">${dias.map(x=>{const dt=new Date(x+'T12:00');return `<button data-dy="${x}" class="${x===d?'on':''}${S.dia[x]?.fechado?' fe':''}"><small>${x===today()?'Hoje':DIAS[dt.getDay()]}</small><b>${x.slice(8)}</b></button>`}).join('')}</div>
   ${apDia(d)}${livres.length?`<div class="ap-card ap-mut" style="display:block"><b style="font-size:14px">${esc([...new Set(livres.map(([,a])=>S.mod[a.mod]?.nome))].join(', '))} · livre, sem agendamento</b><small>${livres.map(([,a])=>esc(a.hora)+' – '+esc(a.fim||'')).join(' e ')} · é só chegar e fazer check-in</small></div>`:''}
-  ${turmas.length?`<p class="ap-reg">${pa?`Você agenda as aulas e faz o check-in pelo app ${pa}.`:'Cada aula abre para agendamento no dia anterior, quando termina aquele mesmo horário.'}</p>`:''}
-  ${turmas.length?turmas.map(([id,a])=>{const ins=agd.filter(([,x])=>x.aula===id),meu=ins.find(([,x])=>x.cid===AP.cid),v=+a.vagas,rest=v-ins.length,pas=d===today()&&a.hora<=now(),pd=podeAula(c,a,d);
-    let btn;if(meu&&meu[1].pres)btn='<span class="tag pr">Presente</span>';else if(meu)btn=pas?'<span class="tag ok">Agendada</span>':rPar(meu[1])?`<span class="ap-ab">Para cancelar, use o<b>app ${rPar(meu[1])}</b></span>`:meu[1].pago?'<span class="ap-ab">Para remarcar,<b>fale com a 3REX</b></span>':`<button class="bcn ap-sm out" data-cx="${esc(meu[0])}">Cancelar</button>`;else if(pas)btn='<span class="tag">Encerrada</span>';else if(rest<=0)btn='<span class="tag at">Lotada</span>';else if(pa)btn=`<span class="ap-ab">Agende no<b>app ${pa}</b></span>`;else if(!pd.ok)btn=`<span class="tag">${esc(pd.msg)}</span>`;else if(!jaAbriu(d,a))btn=`<span class="ap-ab">Abre<b>${abreTxt(d,a)}</b></span>`;else btn=`<button class="ap-sm" data-bk="${esc(id)}">Agendar</button>`;
-    return `<div class="ap-cls ${modCls(a.mod)}b${meu?' meu':''}"><div class="t"><b>${esc(a.hora)}</b><small>${esc(a.fim||'')}</small></div><div class="i"><b>${esc(S.mod[a.mod]?.nome||'Aula')}</b><small>${meu?'Você está agendado':rest>0?rest+' vaga'+(rest>1?'s':'')+' de '+v:'Sem vagas'}${a.prof?' · '+esc(a.prof):''}</small></div>${btn}</div>`}).join(''):S.dia[d]?.fechado?'':'<div class="ap-empty"><span class="mi">event_busy</span>Sem aulas com agendamento neste dia.</div>'}`},
+  ${turmas.length?`<p class="ap-reg">${fx?`Seu horário no Pilates é fixo: <b>${esc(pxTxt(c.fixo))}</b>. Não precisa agendar.`:pa?`Você agenda as aulas e faz o check-in pelo app ${pa}.`:'Cada aula abre para agendamento no dia anterior, quando termina aquele mesmo horário.'}</p>`:''}
+  ${turmas.length?turmas.map(([id,a])=>{const ins=agd.filter(([,x])=>x.aula===id),meu=ins.find(([,x])=>x.cid===AP.cid),v=+a.vagas,pil=isPil(a.mod),rest=v-(pil?pxOcup(id,d,AP.ag[d]):ins.length),pas=d===today()&&a.hora<=now(),pd=podeAula(c,a,d);
+    let btn;if(meu&&meu[1].pres)btn='<span class="tag pr">Presente</span>';else if(meu&&isFx(meu[0]))btn='<span class="tag ok">Seu horário</span>';else if(meu)btn=pas?'<span class="tag ok">Agendada</span>':rPar(meu[1])?`<span class="ap-ab">Para cancelar, use o<b>app ${rPar(meu[1])}</b></span>`:meu[1].pago?'<span class="ap-ab">Para remarcar,<b>fale com a 3REX</b></span>':`<button class="bcn ap-sm out" data-cx="${esc(meu[0])}">Cancelar</button>`;else if(pas)btn='<span class="tag">Encerrada</span>';else if(rest<=0)btn='<span class="tag at">Lotada</span>';else if(pa)btn=`<span class="ap-ab">Agende no<b>app ${pa}</b></span>`;else if(pil&&c.fixo)btn='<span class="ap-ab">Para trocar,<b>fale com a 3REX</b></span>';else if(!pd.ok)btn=`<span class="tag">${esc(pd.msg)}</span>`;else if(!jaAbriu(d,a))btn=`<span class="ap-ab">Abre<b>${abreTxt(d,a)}</b></span>`;else btn=`<button class="ap-sm" data-bk="${esc(id)}">Agendar</button>`;
+    return `<div class="ap-cls ${modCls(a.mod)}b${meu?' meu':''}"><div class="t"><b>${esc(a.hora)}</b><small>${esc(a.fim||'')}</small></div><div class="i"><b>${esc(S.mod[a.mod]?.nome||'Aula')}</b><small>${meu?isFx(meu[0])?'Seu horário fixo':'Você está agendado':rest>0?rest+' vaga'+(rest>1?'s':'')+' de '+v:'Sem vagas'}${a.prof?' · '+esc(a.prof):''}</small></div>${btn}</div>`}).join(''):S.dia[d]?.fechado?'':'<div class="ap-empty"><span class="mi">event_busy</span>Sem aulas com agendamento neste dia.</div>'}`},
 avaliacao(c){if(!Object.keys(AP.ava).length)return '<div class="ap-empty"><span class="mi">monitor_weight</span>Você ainda não fez avaliação física. Agende com seu professor.</div>';
   const L=avLista(AP.ava,c),x=avSel(L,AP.avS).x;return `<div class="ap-hi" style="padding-top:6px"><small>${x.a.proxima&&x.i===undefined&&x.a.proxima>=today()?'Próxima avaliação em '+fd(x.a.proxima):'Seu corpo em números'}</small><h2 style="font-size:20px">Avaliação física</h2></div>${avPainel(c,L,AP.avS,true)}`},
 perfil(c){const ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)||k.inicio>today());
@@ -3982,7 +4039,7 @@ async function updK(m,patch,txt){const v=m.v,log=[...(v.log||[]),{d:today(),h:no
   Object.assign(v,p);if(CP)loadHist()}
 /* aulas reservadas para depois do encerramento saem da agenda, menos as de app parceiro, as pagas e as que outro contrato do aluno cobre */
 async function tiraDepois(cid,kid,data){const t=today(),ini=data>t?data:t,ds=[...Array(15)].map((_,i)=>addD(ini,i)),ag=await docsLista('agenda',ds),ot=(S.cli[cid]?._ks||[]).filter(k=>k.venda!==kid);let n=0;
-  for(const d of ds)for(const [id,x] of Object.entries(ag[d]||{})){const au=S.aul[x?.aula];if(x?.cid!==cid||x.pres||x.exp||x.pago||rPar(x)||(d===t&&au&&au.hora<=now()))continue;
+  for(const d of ds)for(const [id,x] of Object.entries(ag[d]||{})){const au=S.aul[x?.aula];if(x?.cid!==cid||x._v||x.pres||x.exp||x.pago||rPar(x)||(d===t&&au&&au.hora<=now()))continue;
     if(ot.some(k=>{const m=S.pla[k.planoId]?.mods;return !cancOk(k,d)&&k.inicio<=d&&d<=addD(k.fim,k.diaria?0:CAR)&&(!m?.length||m.includes(au?.mod))}))continue;await delItem('agenda/'+d,id);n++}
   return n}
 /* dia = último dia de acesso no programado; vazio encerra agora */
@@ -4018,7 +4075,7 @@ const checks=n=>[...$('mb').querySelectorAll(`[name="${n}"]:checked`)].map(x=>x.
 const twoStep=(btn,fn,txt='Confirmar exclusão')=>btn.onclick=e=>{if(e.target.dataset.c)fn();else{e.target.dataset.c=1;e.target.textContent=txt;e.target.classList.add('p','bcn')}};
 const steps=n=>`<div class="steps">${['Plano','Desconto','Recebimento','Comprovante'].map((s,i)=>`<span class="${i<n?'on':''}">${s}</span>`).join('')}</div>`;
 
-const MIC={excli:'delete',cli:'person_add',plano:'sell',venda:'shopping_cart',renovar:'autorenew',escRen:'autorenew',contrato:'description',aula:'event',grade:'calendar_month',diaesp:'event_busy',diares:'event_busy',avulsa:'payments',avulso:'how_to_reg',comp:'receipt_long',lead:'person_search',auto:'notifications',exv:'play_arrow',yt:'smart_display',pgm:'payments',rosto:'face',crop:'crop',fsrc:'photo_camera',avis:'notifications',novoTreino:'fitness_center'};
+const MIC={excli:'delete',cli:'person_add',plano:'sell',venda:'shopping_cart',renovar:'autorenew',escRen:'autorenew',contrato:'description',aula:'event',grade:'calendar_month',diaesp:'event_busy',diares:'event_busy',pxhora:'schedule',avulsa:'payments',avulso:'how_to_reg',comp:'receipt_long',lead:'person_search',auto:'notifications',exv:'play_arrow',yt:'smart_display',pgm:'payments',rosto:'face',crop:'crop',fsrc:'photo_camera',avis:'notifications',novoTreino:'fitness_center'};
 function mTopo(){const b=$('mb'),h=b.querySelector(':scope>h2');if(M&&h&&!h.classList.contains('mh')){h.classList.add('mh');const s=document.createElement('span');s.append(...h.childNodes);const i=document.createElement('span');i.className='mi';i.setAttribute('aria-hidden','true');i.textContent=MIC[M.kind]||'edit';const x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Fechar');x.innerHTML='<span class="mi">close</span>';x.onclick=()=>closeModal();h.append(i,s,x);b.prepend(h)}}
 new MutationObserver(mTopo).observe($('mb'),{childList:true});
 const reqPoe=()=>document.querySelectorAll('label.req:not([data-rq])').forEach(l=>{l.dataset.rq=1;const n=[...l.childNodes].find(x=>x.nodeType===3&&x.data.trim());if(n){n.data=n.data.trimEnd();n.after(Object.assign(document.createElement('span'),{className:'rq',textContent:' *'}))}});
@@ -4110,7 +4167,12 @@ function renderModal(){
     if(M.step===1&&k==='venda'){
       b.innerHTML=`<h2>Vender plano</h2>${steps(1)}${quem}<div class="pick">${sorted(S.pla).map(([id,p])=>`<label><input type="radio" name="pl" value="${esc(id)}"${id===M.planoId?' checked':''}>${esc(p.nome)}<b>${brl(p.valor)}${p.periodo&&p.periodo!=='Mensal'?' / '+esc(p.periodo):''}</b></label>`).join('')||'<p class="mut">Nenhum plano cadastrado.</p>'}</div>
       <div class="acts"><button class="l" id="m_x">Agora não</button><button class="p" id="m_nx">Continuar</button></div>`;
-      $('m_nx').onclick=()=>{sv();if(!M.planoId||!S.pla[M.planoId])return toast('Escolha um plano.');M.step=2;renderModal()};
+      $('m_nx').onclick=()=>{sv();if(!M.planoId||!S.pla[M.planoId])return toast('Escolha um plano.');if(plPil(M.planoId)){if(M.pxp!==M.planoId){M.pxp=M.planoId;M.px=pxIni(a,M.planoId)}M.step='h'}else{M.px=null;M.pxp='';M.step=2}renderModal()};
+    }
+    else if(M.step==='h'){
+      b.innerHTML=`<h2>Horário do aluno</h2>${steps(1)}${quem}<p class="mut" style="margin:0">${esc(S.pla[M.planoId]?.nome)}</p>${pxCampo(M.px,a,M.planoId)}<div class="acts"><button class="l" id="m_bk">Voltar</button><button class="p" id="m_nx">Continuar</button></div>`;
+      pxLiga(b,M.px,a,M.planoId,()=>M?.step==='h'&&renderModal());$('m_bk').onclick=()=>{M.step=1;renderModal()};
+      $('m_nx').onclick=()=>{const f=pxFalta(M.px,a,M.planoId);if(f)return toast(f);M.step=2;renderModal()};
     }
     else if(M.step===1){
       b.innerHTML=`<h2>Recebimento avulso</h2>${steps(1).replace('Plano','Item')}
@@ -4128,13 +4190,13 @@ function renderModal(){
       <div class="acts"><button class="l" id="m_bk">Voltar</button><button class="p" id="m_nx">Ir para o recebimento</button></div>`;
       $('mb').querySelectorAll('[name=dt]').forEach(x=>x.onchange=()=>{sv();if(M.dt==='v')M.dv='';renderModal();$('m_dv')?.focus()});
       $('m_dv').oninput=()=>{sv();const r2=calc(M);$('m_sd').textContent='− '+brl(r2.desc);$('m_st').textContent=brl(r2.total)};
-      $('m_bk').onclick=()=>{sv();M.step=1;renderModal()};
+      $('m_bk').onclick=()=>{sv();M.step=k==='venda'&&M.px?'h':1;renderModal()};
       $('m_nx').onclick=()=>{sv();if(M.dt==='p'&&+M.dv>100)return toast('A porcentagem vai até 100%.');M.step=3;renderModal()};
     }
     else if(M.step===3){const r=calc(M),per=k==='venda'?r.p?.periodo||'Mensal':'',fim=k==='venda'?addP(M.venc||today(),per):'';
       b.innerHTML=`<h2>Recebimento</h2>${steps(3)}${quem}
       <div class="sum"><div><span>${esc(k==='venda'?r.p?.nome:M.descr)}</span><span>${brl(r.bruto)}</span></div>${r.desc?`<div><span>Desconto</span><span>− ${brl(r.desc)}</span></div>`:''}<div class="t"><span>A receber</span><span>${brl(r.total)}</span></div></div>
-      ${k==='venda'?`<label>Data de vencimento (início do plano)<input id="m_venc" type="date" value="${esc(M.venc||today())}"></label><p class="mut" id="m_fim">Plano válido até ${fd(fim)}.</p>`:''}
+      ${k==='venda'&&M.px?`<p style="margin:0">Horário fixo: <b>${esc(pxTxt(M.px))}</b></p>`:''}${k==='venda'?`<label>Data de vencimento (início do plano)<input id="m_venc" type="date" value="${esc(M.venc||today())}"></label><p class="mut" id="m_fim">Plano válido até ${fd(fim)}.</p>`:''}
       <div class="acts"><button class="l" id="m_bk">Voltar</button><button class="bsv p" id="m_ok">Confirmar recebimento</button></div>`;
       if($('m_venc'))$('m_venc').onchange=()=>{sv();if(M.venc)$('m_fim').textContent='Plano válido até '+fd(addP(M.venc,per))+'.'};
       $('m_bk').onclick=()=>{sv();M.step=2;renderModal()};
@@ -4142,7 +4204,7 @@ function renderModal(){
         const cid=k==='venda'?a:(M.cid||''),cc=S.cli[cid],id=M.vid=M.vid||nid(),vm=today().slice(0,7);
         const v={cid,nome:cc?.nome||String(M.nomeAv).trim(),cpf:cc?.cpf||'',desc:k==='venda'?r.p.nome:M.descr,bruto:r.bruto,desconto:r.desc,valor:r.total,pagoEm:today(),hora:now(),comp:String(Date.now()).slice(-7),tipo:k==='venda'?'plano':'avulso'};
         if(k==='venda'){v.planoId=M.planoId;v.inicio=venc;v.fim=addP(venc,per)}
-        try{await salvaVenda(vm,id,v,cid,k==='venda'?mm=>{mm[id]={planoId:M.planoId,plano:r.p.nome,inicio:v.inicio,fim:v.fim,valor:v.valor,mes:vm}}:null);
+        try{await salvaVenda(vm,id,v,cid,k==='venda'?mm=>{mm[id]={planoId:M.planoId,plano:r.p.nome,inicio:v.inicio,fim:v.fim,valor:v.valor,mes:vm}}:null,k==='venda'&&M.px?pxNovo(M.px,cid,v.inicio):null);
           if(k==='venda'){setTimeout(()=>autoEvento('venda',cid,{plano:r.p.nome,fim:v.fim}),800)}
           toast('Pagamento recebido.');M={kind:'comp',mes:vm,id,v};renderModal()}catch(err){e.target.disabled=false;fail(err)}};
     }
@@ -4227,29 +4289,34 @@ function renderModal(){
     <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="p" id="m_ok">Continuar</button></div>`;
     $('m_ok').onclick=()=>{const kid=checks('kr')[0];if(!kid)return toast('Escolha o plano.');openModal({kind:'renovar',cid:M.cid,kid,dt:'v',dv:''})};
   }
-  else if(k==='pgm'){const c=S.cli[AP.cid],x=c?._ks.find(q=>q.venda===M.kid);if(!x)return closeModal();const v=kVig(x);
+  else if(k==='pgm'){const c=S.cli[AP.cid],x=c?._ks.find(q=>q.venda===M.kid);if(!x)return closeModal();const v=kVig(x),px=PGPX&&plPil(x.planoId,x.plano)&&pxGrade().length?M.px=M.px||pxIni(AP.cid,x.planoId,x.plano):null;
     b.innerHTML=`<h2>Pagar mensalidade</h2><div class="sum"><div><span>Plano</span><b>${esc(x.plano)}</b></div><div><span>Vencimento atual</span><b>${fd(x.fim)}${x.fim<today()?' (vencido)':''}</b></div><div><span>Novo vencimento</span><b>${fd(v.fim)}</b></div><div class="t"><span>Total</span><span>${brl(kVal(x))}</span></div></div>
+    ${px?`<p style="margin:0">${c.fixo?'Confira os seus dias e o seu horário.':'Marque os dias e o horário que você já faz.'}</p>${pxCampo(px,AP.cid,x.planoId,x.plano)}<p class="mut" style="margin:0">Seu horário está lotado ou não aparece? <a target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Vou renovar o Pilates e meu horário não aparece no app. Sou '+c.nome+'.'))}">Fale com a 3REX</a>.</p>`:''}
     <p class="mut" style="margin:0">Pix ou cartão, na página da InfinitePay. Assim que o pagamento for confirmado, o seu plano renova sozinho. No cartão, parcelar pode ter acréscimo.</p>
     <div class="acts"><button class="bcn" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">Ir para o pagamento</button></div>`;
-    $('m_ok').onclick=async e=>{e.target.disabled=true;e.target.textContent='Abrindo…';try{const z=await pgPost('cobrar',{kid:M.kid},true);location.href=z.url}catch(er){e.target.disabled=false;e.target.textContent='Ir para o pagamento';toast(er.pg?er.message:'Sem conexão com o pagamento agora. Tente de novo.')}}}
+    if(px)pxLiga(b,px,AP.cid,x.planoId,()=>M?.kind==='pgm'&&renderModal());
+    $('m_ok').onclick=async e=>{const pf=px&&pxFalta(px,AP.cid,x.planoId);if(pf)return toast(pf);e.target.disabled=true;e.target.textContent='Abrindo…';try{const z=await pgPost('cobrar',{kid:M.kid,...(px?{fixo:{hora:px.hora,dias:px.dias}}:{})},true);location.href=z.url}catch(er){e.target.disabled=false;e.target.textContent='Ir para o pagamento';toast(er.pg?er.message:'Sem conexão com o pagamento agora. Tente de novo.')}}}
   else if(k==='renovar'){const c=S.cli[M.cid],kk=c?._ks.find(x=>x.venda===M.kid);if(!kk)return closeModal();
+    const px=plPil(kk.planoId,kk.plano)?M.px=M.px||pxIni(M.cid,kk.planoId,kk.plano):null;
     const p=S.pla[kk.planoId],per=p?.periodo||'Mensal',bruto=+(kk.preco??p?.valor??kk.valor)||0,ini=kk.fim,fim=addP(kk.fim,per);
     const dv=+String(M.dv||'').replace(',','.')||0;let dsc=M.dt==='p'?bruto*dv/100:M.dt==='r'?dv:0;dsc=Math.max(0,Math.min(bruto,Math.round(dsc*100)/100));const tot=Math.round((bruto-dsc)*100)/100;
     b.innerHTML=`<h2>Renovar plano</h2><p style="margin:0"><b>${esc(c.nome)}</b></p>
     <div class="sum"><div><span>Plano</span><b>${esc(kk.plano)}</b></div><div><span>Vencimento atual</span><b>${fd(kk.fim)}${kk.fim<today()?' (vencido)':''}</b></div><div><span>Nova vigência</span><b>${fd(ini)} a ${fd(fim)}</b></div><div><span>Próximo vencimento</span><b>${fd(fim)}</b></div></div>
     ${p?'':'<p class="mut">Este plano não existe mais na lista de planos; o valor é o da última venda.</p>'}
+    ${px?pxCampo(px,M.cid,kk.planoId,kk.plano):''}
     <div class="ck2">${[['v','Sem desconto'],['r','Desconto em R$'],['p','Desconto em %']].map(([x,tx])=>`<label><input type="radio" name="dt" value="${x}"${(M.dt||'v')===x?' checked':''}>${tx}</label>`).join('')}</div>
     ${(M.dt||'v')==='v'?'':`<label>${M.dt==='p'?'Porcentagem de desconto':'Valor do desconto (R$)'}<input id="m_dv" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(M.dv)}"></label>`}
     <div class="sum"><div><span>Valor</span><span>${brl(bruto)}</span></div>${dsc?`<div><span>Desconto</span><span>− ${brl(dsc)}</span></div>`:''}<div class="t"><span>A receber</span><span>${brl(tot)}</span></div></div>
     <div class="acts"><button class="bcn l" id="m_x">Cancelar</button><button class="bsv p" id="m_ok">Renovar e confirmar recebimento</button></div>`;
+    if(px)pxLiga(b,px,M.cid,kk.planoId,()=>M?.kind==='renovar'&&renderModal());
     b.querySelectorAll('[name=dt]').forEach(x=>x.onchange=()=>{M.dt=x.value;if(M.dt==='v')M.dv='';renderModal();$('m_dv')?.focus()});
     if($('m_dv'))$('m_dv').onchange=()=>{M.dv=$('m_dv').value;renderModal()};
-    $('m_ok').onclick=async e=>{if($('m_dv'))M.dv=$('m_dv').value;if(M.dt==='p'&&+M.dv>100)return toast('A porcentagem vai até 100%.');if(!(bruto>0))return toast('Este plano não tem valor. Use Vender novo plano.');
+    $('m_ok').onclick=async e=>{if($('m_dv'))M.dv=$('m_dv').value;if(M.dt==='p'&&+M.dv>100)return toast('A porcentagem vai até 100%.');if(!(bruto>0))return toast('Este plano não tem valor. Use Vender novo plano.');const pf=px&&pxFalta(px,M.cid,kk.planoId);if(pf)return toast(pf);
       const dv2=+String(M.dv||'').replace(',','.')||0;let d2=M.dt==='p'?bruto*dv2/100:M.dt==='r'?dv2:0;d2=Math.max(0,Math.min(bruto,Math.round(d2*100)/100));const t2=Math.round((bruto-d2)*100)/100;
       if(!S.cli[M.cid]?._ks.some(x=>x.venda===M.kid)){closeModal();return toast('Este plano já foi renovado. Confira o vencimento na ficha.')}
       e.target.disabled=true;const id=nid(),vm=today().slice(0,7);
       const v={cid:M.cid,nome:c.nome,cpf:c.cpf||'',desc:kk.plano,bruto,desconto:d2,valor:t2,pagoEm:today(),hora:now(),comp:String(Date.now()).slice(-7),tipo:'plano',planoId:kk.planoId,inicio:ini,fim,renovacao:true,renovaDe:M.kid,log:[{d:today(),h:now(),t:'Renovação: vencimento passou de '+fd(kk.fim)+' para '+fd(fim)+' ('+brl(t2)+').'}]};
-      try{await salvaVenda(vm,id,v,M.cid,mm=>{const old={...mm[M.kid]};delete old.anterior;delete mm[M.kid];mm[id]={planoId:kk.planoId,plano:kk.plano,inicio:kk.inicio<ini?kk.inicio:ini,fim,valor:t2,mes:vm,anterior:{venda:M.kid,k:old}}});
+      try{await salvaVenda(vm,id,v,M.cid,mm=>{const old={...mm[M.kid]};delete old.anterior;delete mm[M.kid];mm[id]={planoId:kk.planoId,plano:kk.plano,inicio:kk.inicio<ini?kk.inicio:ini,fim,valor:t2,mes:vm,anterior:{venda:M.kid,k:old}}},px?pxNovo(px,M.cid):null);
         if(CP)loadHist();autoEvento('renov',M.cid,{plano:kk.plano,fim});toast('Plano renovado até '+fd(fim)+'.');M={kind:'comp',mes:vm,id,v};renderModal()}catch(err){e.target.disabled=false;fail(err)}};
   }
   else if(k==='yt'){const x=exInfo(M.n)||{};
@@ -4351,22 +4418,27 @@ function renderModal(){
     b.querySelectorAll('[data-nf]').forEach(x=>x.onclick=()=>{if(x.dataset.nf==='bl')return start({nome:'Treino',sessoes:[{nome:'A',ex:[]}]});ft=x.dataset.nf;if(ft!=='mod')carrega();draw()});
     ['m_q','m_ob','m_nv','m_ds'].forEach(x=>$(x).oninput=draw);draw();
   }
-  else if(k==='diaesp')return mDiaEsp(b);else if(k==='diares')return mDiaRes(b);
+  else if(k==='diaesp')return mDiaEsp(b);else if(k==='diares')return mDiaRes(b);else if(k==='pxhora')return mPx(b);
   else if(k==='aula'){M.live=true;const au=S.aul[M.aid];if(!au)return closeModal();const ag=Object.entries(S.wk[M.date]||{}).filter(([,x])=>x.aula===M.aid),v=+au.vagas||0,cheia=v&&ag.length>=v;
     const keep=val('m_al');
     b.innerHTML=`<h2>${esc(S.mod[au.mod]?.nome||'Aula')} · ${esc(au.hora)}${au.fim?' – '+esc(au.fim):''}</h2><p class="mut" style="margin:0">${esc(new Date(M.date+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))} · ${ag.length} / ${v||'∞'} agendados${au.prof?' · '+esc(au.prof):''}</p>
     <div>${ag.length?ag.map(([id,x])=>{const c=x.cid&&S.cli[x.cid],ld=x.lid&&S.lea[x.lid];
      const nm=c?`<a href="#cliente-${esc(x.cid)}">${esc(x.nome)}</a>`:ld?`<a href="#leads" data-ld="${esc(x.lid)}">${esc(x.nome)}</a>`:esc(x.nome);
      const av=c?.foto?`<img class="gav" src="${esc(blobSrc(c.foto))}" alt="">`:`<span class="gav">${esc(inic(x.nome))}</span>`;
-     const sub=x.exp?['Oportunidade',x.hora&&isM(au.mod)?'chega às '+x.hora:'',expVe(au.mod,x)?expTxt(x):''].filter(Boolean).join(' · '):c?'Aluno · '+(parc(c)||'Particular')+(rPar(x)?' · reservou no app '+rPar(x):'')+(x.presVia==='totalpass'?' · check-in no app TotalPass':x.presVia==='wellhub'?' · check-in no app Wellhub':''):'Aluno';
+     const sub=x.exp?['Oportunidade',x.hora&&isM(au.mod)?'chega às '+x.hora:'',expVe(au.mod,x)?expTxt(x):''].filter(Boolean).join(' · '):c?(isFx(id)?'Horário fixo'+(cStat(c)==='venc'?' · plano vencido (bloqueado)':cStat(c)==='susp'?' · plano suspenso':''):'Aluno · '+(parc(c)||'Particular'))+(rPar(x)?' · reservou no app '+rPar(x):'')+(x.presVia==='totalpass'?' · check-in no app TotalPass':x.presVia==='wellhub'?' · check-in no app Wellhub':''):'Aluno';
      const st=x.pres?`<span class="tag pr">Presente ${esc(x.pres)}</span>`:M.date<today()||(M.date===today()&&(au.fim||au.hora)<now())?'<span class="tag at">Faltou</span>':'<span class="tag">Agendado</span>';
      return `<div class="agr${x.exp?' agx':''}">${av}<div class="gai"><div class="gan">${nm}${x.exp?'<span class="tag xp">Aula experimental</span>':''}</div><div class="gsm">${esc(sub)}</div></div>
-      <div class="gaa">${st}${x.exp&&!x.pres&&M.date<=today()?`<button class="s" data-pr="${esc(id)}">Compareceu</button>`:''}<button class="s" data-rm="${esc(id)}">${M.tpx===id?'Confirmar: cancelar no app '+rPar(x):'Tirar'}</button></div></div>`}).join(''):'<p class="empty">Ninguém agendado ainda.</p>'}</div>
-    <div class="tools"><select id="m_al" aria-label="Aluno"><option value="">Escolher aluno…</option>${opts(sorted(S.cli).filter(([cid])=>!ag.some(([,x])=>x.cid===cid)).map(([cid,c])=>[cid,c.nome]),keep)}</select><button class="p" id="m_ag"${cheia?' disabled':''}>${cheia?'Turma cheia':'Agendar'}</button></div>
+      <div class="gaa">${st}${x.exp&&!x.pres&&M.date<=today()?`<button class="s" data-pr="${esc(id)}">Compareceu</button>`:''}${isFx(id)&&c&&pxKs(c).length?`<button class="s" data-mh="${esc(x.cid)}">Mudar horário</button>`:''}<button class="s" data-rm="${esc(id)}">${M.tpx===id?'Confirmar: cancelar no app '+rPar(x):isFx(id)?'Tirar só neste dia':'Tirar'}</button></div></div>`}).join(''):'<p class="empty">Ninguém agendado ainda.</p>'}${Object.entries(S.wk[M.date]||{}).filter(([,x])=>x.fora===M.aid&&!x.aula).map(([id,x])=>`<div class="agr"><span class="gav">${esc(inic(x.nome))}</span><div class="gai"><div class="gan">${esc(x.nome)}</div><div class="gsm">Horário fixo · fora só neste dia</div></div><div class="gaa"><button class="s" data-vt="${esc(id)}">Voltar</button></div></div>`).join('')}</div>
+    <div class="tools"><select id="m_al" aria-label="Aluno"><option value="">Escolher aluno…</option>${opts(sorted(S.cli).filter(([cid])=>!ag.some(([,x])=>x.cid===cid)).map(([cid,c])=>[cid,c.nome]),keep)}</select><button class="p" id="m_ag"${cheia?' disabled':''}>${cheia?'Turma cheia':isPil(au.mod)?'Só neste dia':'Agendar'}</button>${isPil(au.mod)?'<button id="m_fx">Horário fixo</button>':''}</div>
     <div class="acts"><button id="m_x">Fechar</button></div>`;
     b.querySelectorAll('[data-rm]').forEach(x=>x.onclick=async()=>{const it=(S.wk[M.date]||{})[x.dataset.rm];
       if(rPar(it)){if(M.tpx!==x.dataset.rm){M.tpx=x.dataset.rm;return renderModal()}M.tpx=null}
       tiraReserva(M.date,x.dataset.rm,it).then(()=>rPar(it)&&toast('Tirado da aula. A reserva será cancelada no app '+rPar(it)+' em até 5 minutos.'),fail)});
+    const mh=(cid,px)=>openModal({kind:'pxhora',cid,px,volta:{aid:M.aid,date:M.date}});
+    b.querySelectorAll('[data-mh]').forEach(x=>x.onclick=()=>mh(x.dataset.mh));
+    if($('m_fx'))$('m_fx').onclick=()=>{const cid=val('m_al'),c=S.cli[cid];if(!c)return toast('Escolha o aluno na lista.');const k=pxKs(c)[0];if(!k)return toast(pn(c.nome)+' não tem plano de Pilates. Venda o plano na ficha.');
+      const t=pxTurno(S.pla[k.planoId]?.nome||k.plano);if(!pxNoTurno(au.hora,t))return toast('O plano de '+pn(c.nome)+' é só '+(t==='m'?'de manhã.':'de tarde e noite.'));mh(cid,c.fixo?null:{hora:au.hora,dias:[semanaDe(M.date)]})};
+    b.querySelectorAll('[data-vt]').forEach(x=>x.onclick=()=>{x.disabled=true;delItem('agenda/'+M.date,x.dataset.vt).catch(fail)});
     b.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{const id=x.dataset.pr,it=(S.wk[M.date]||{})[id],h=M.date===today()?now():(au.hora||'');try{await putItems('agenda/'+M.date,{[id]:{pres:h}});if(it?.lid&&S.lea[it.lid])await db.doc('leads/'+it.lid).update({aulas:{[id]:{pres:h}}});toast('Presença marcada.')}catch(e){fail(e)}});
     b.querySelectorAll('[data-ld]').forEach(x=>x.onclick=e=>{e.preventDefault();openModal({kind:'lead',arg:x.dataset.ld})});
     $('m_ag').onclick=async()=>{const cid=val('m_al');if(!cid)return toast('Escolha o aluno.');try{const pa=await podeAgendar(cid,M.aid,M.date);if(!pa.ok)return toast('Não agendado: '+pa.msg);await putItems('agenda/'+M.date,{[nid()]:{aula:M.aid,cid,nome:S.cli[cid].nome}});$('m_al').value='';toast('Aluno agendado.')}catch(e){fail(e)}};
@@ -4403,12 +4475,13 @@ function renderModal(){
   else if(k==='grade'){M.live=true;const l=sorted(S.aul,'hora').filter(([,x])=>!x.data),keep={hora:val('m_hora'),fim:val('m_fim'),vag:val('m_vag'),prof:val('m_prof'),mod:val('m_mod')};
     b.innerHTML=`<h2>Grade de horários</h2><p class="mut" style="margin:0">Estes horários se repetem toda semana. Para um feriado ou um dia diferente, use <a href="#feriados" onclick="document.getElementById('mo').click()">Feriados e horários</a>.</p>
     <div style="max-height:40vh;overflow-y:auto">${l.length?l.map(([id,x])=>`<div class="row"><span class="n">${esc(x.hora)}${x.fim?' – '+esc(x.fim):''} · ${esc(S.mod[x.mod]?.nome||'?')}<br><span class="mut">${(x.dias||[]).map(d=>DIAS[d]).join(', ')} · ${x.vagas?esc(x.vagas)+' vagas':'sem limite'}${x.prof?' · '+esc(x.prof):''}</span></span><button class="s" data-rm="${esc(id)}">Excluir</button></div>`).join(''):'<p class="mut">Nenhuma aula cadastrada.</p>'}</div>
-    <h3 style="font-size:15px">Adicionar horário</h3>
+    ${Object.keys(S.mod).some(isPil)&&!pxGrade().length?pxCria():''}<h3 style="font-size:15px">Adicionar horário</h3>
     <div class="f2"><label>Modalidade<select id="m_mod">${opts(sorted(S.mod).map(([id,m])=>[id,m.nome]),keep.mod)}</select></label><label>Professor<input id="m_prof" value="${esc(keep.prof)}"></label></div>
     <div class="f2"><label>Início<input id="m_hora" type="time" value="${esc(keep.hora||'07:00')}"></label><label>Fim<input id="m_fim" type="time" value="${esc(keep.fim||'07:50')}"></label></div>
     <div class="ck2">${DIAS.map((d,i)=>`<label><input type="checkbox" name="dias" value="${i}"${i>0&&i<6?' checked':''}>${d}</label>`).join('')}</div>
     <label>Vagas (0 = sem limite)<input id="m_vag" type="number" min="0" value="${esc(keep.vag||'28')}"></label>
     <div class="acts"><button id="m_x">Fechar</button><button class="p" id="m_ok">Adicionar horário</button></div>`;
+    pxCriaLiga(()=>M?.kind==='grade'&&renderModal());
     b.querySelectorAll('[data-rm]').forEach(x=>twoStep(x,()=>db.doc('aulas/'+x.dataset.rm).delete().catch(fail),'Confirmar'));
     $('m_ok').onclick=async()=>{const dias=checks('dias').map(Number);if(!val('m_mod'))return toast('Cadastre uma modalidade primeiro.');if(!dias.length)return toast('Marque pelo menos um dia.');
       try{await db.doc('aulas/'+nid()).set({mod:val('m_mod'),hora:val('m_hora'),fim:val('m_fim'),dias,vagas:+val('m_vag')||0,prof:val('m_prof')});toast('Horário adicionado.')}catch(e){fail(e)}};
@@ -4452,7 +4525,7 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='avisos'&&!apVerMsgs())ir=true});HOST.av.muda=()=>{if(M?.kind==='avis'&&!['negado','instalar'].includes(HOST.av.st)){closeModal();if(HOST.av.st==='ligado')toast('Pronto! As notificações estão ligadas.')}if(AP&&['inicio','perfil'].includes(AP.tab))renderAP()};HOST.av.ini();document.addEventListener('visibilitychange',()=>{if(!document.hidden)HOST.av.volta()});
   rosSub(cid);
   db.doc('clientes/'+cid).onSnapshot(s=>{if(s.exists){S.cli={[cid]:deco(s.data(),cid)};if(!AP||AP.cid!==cid)openAP(cid);AP.logged=true;if(ir){ir=false;AP.tab='msgs'}}okSnap(s);fill();renderAP()},errSnap);
-  [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));subDias();
+  [['planos','pla'],['modalidades','mod'],['aulas','aul'],['exercicios','exs'],['automacoes','aut']].forEach(([c,k])=>subCol(c,k));subDias();pxSub();
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg},errSnap);
   subDia();
   db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};fill()},errSnap);
@@ -4464,7 +4537,7 @@ function alunoInit(){const cid=HOST.cid;let ir=location.hash==='#avisos'; /* abr
   try{db=await HOST.start()}catch(e){console.error(e);db=null}
   if(!db){clearTimeout(timer);st('Banco indisponível');$('v').innerHTML='<p class="empty">Não foi possível conectar ao banco de dados. Entre na sua conta do Claude e abra o 3REX FIT de novo.</p>';return}
   ready=true;if(HOST.mode==='aluno'){alunoInit();return}if(HOST.mode==='agendar'){agendarInit();return}
-  fAviso();subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea',()=>{leadPres();fill()});subCol('automacoes','aut');subCol('mensagens','msg');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subDias();subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
+  fAviso();subCol('clientes','cli',()=>{for(const k in S.cli)S.cli[k]=deco(S.cli[k],k);fill()});subCol('leads','lea',()=>{leadPres();fill()});subCol('automacoes','aut');subCol('mensagens','msg');subCol('planos','pla');subCol('modalidades','mod');subCol('aulas','aul');subDias();if(HOST.mode==='sistema')pxSub();subCol('exercicios','exs');subCol('treinosModelo','mdl',()=>{for(const k in S.mdl)S.mdl[k]=normT(S.mdl[k]);exNames();fill()});
   db.doc('config/checkin').onSnapshot(s=>{if(s.exists&&s.data().seg)CKS=s.data().seg;else db.doc('config/checkin').set({seg:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}).catch(()=>{})},errSnap);
   if(HOST.mode==='sistema')atAviso();
   subDia();db.doc('config/app').onSnapshot(s=>{S.cfgApp=s.exists?s.data():{};fill()},errSnap);db.doc('config/treino').onSnapshot(s=>{S.cfgTre=s.exists?s.data():{};if($('tmin')&&document.activeElement!==$('tmin'))$('tmin').value=String(tMin());fill()},errSnap);if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/totalpass').onSnapshot(s=>{S.tpSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});if(!window.HOST||HOST.mode==='sistema')db.doc('integracoes/wellhub').onSnapshot(s=>{S.whSt=s.exists?s.data():null;if(view==='agenda')fill()},()=>{});db.doc('config/pix').onSnapshot(s=>{S.cfgPix=s.exists?s.data():{};fill()},errSnap);db.doc('config/wifi').onSnapshot(s=>{S.cfgWifi=s.exists?s.data():{};fill()},errSnap);subMap('negados/'+today(),l=>{S.neg=l;fill()});subVen();setWeek(today());

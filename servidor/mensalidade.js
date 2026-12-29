@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
 const { NOVA, erro, codOk, txId, metodo, repetido, soma } = require('./pagamento');
+const pilates = require('./pilates');
 const idOk = s => typeof s === 'string' && /^mn[a-f0-9]{32}$/.test(s);
 const brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
 const br = d => String(d).split('-').reverse().join('/');
@@ -31,13 +32,15 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     const p = refOk(k.planoId) ? (await db.doc('planos/' + k.planoId).get()).data() : null, per = p?.periodo || 'Mensal';
     const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia);
     if (!(valor >= 1) || v.fim <= v.ini) throw erro('Este plano não pode ser pago online. Fale com a recepção.', 409);
+    // Pilates tem horario fixo: o aluno escolhe antes de pagar, e ele entra no cadastro junto com a renovacao
+    const fixo = quem.equipe ? null : await pilates.confere(db, { cid, k, p, fixo: b.fixo, dia: t.dia }), px = fixo ? { fixo, fixoAnt: c.fixo || null } : {};
     // o mesmo link vale enquanto nada mudou, para nao existirem dois links abertos da mesma mensalidade
     const via = quem.equipe ? 'equipe' : 'app', pend = db.doc('pagamentosAbertos/' + cid + '_' + kid + '_' + via), a = (await pend.get()).data();
-    if (a && a.valor === valor && a.fim === v.fim && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, ...v };
+    if (a && a.valor === valor && a.fim === v.fim && (await ped(a.id).get()).data()?.st === 'aguardando') { if (fixo) await ped(a.id).set(px, { merge: true }); return { id: a.id, url: a.url, valor, ...v }; }
     const id = 'mn' + crypto.randomBytes(16).toString('hex'), tel = String(c.telefone || '').replace(/\D/g, '');
     const url = await api.link({ order_nsu: id, items: [{ quantity: 1, price: Math.round(valor * 100), description: ('Mensalidade 3REX - ' + (k.plano || 'plano')).slice(0, 80) }], webhook_url: aviso,
       ...(quem.equipe ? {} : { redirect_url: raiz + '/aluno/' }), customer: { name: String(c.nome || 'Aluno 3REX').slice(0, 80), ...(tel.length === 10 || tel.length === 11 ? { phone_number: '+55' + tel } : {}) } });
-    await ped(id).set({ st: 'aguardando', tipo: 'mensalidade', cid, kid, planoId: k.planoId || '', nome: c.nome || '', valor, per, via, dia: t.dia, hora: t.hora });
+    await ped(id).set({ st: 'aguardando', tipo: 'mensalidade', cid, kid, planoId: k.planoId || '', nome: c.nome || '', valor, per, via, dia: t.dia, hora: t.hora, ...px });
     await pend.set({ id, url, valor, fim: v.fim });
     return { id, url, valor, ...v };
   }
@@ -63,7 +66,9 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
       }
       const k = ks[kid], novo = inativo(k, t.dia), v = vigencia(k, s.per, t.dia), { anterior, ...velho } = k, novos = { ...ks }; if (!novo) delete novos[kid]; // link pago depois que o plano encerrou vira plano novo
       novos[id] = { planoId: k.planoId || '', plano: k.plano || '', inicio: !novo && k.inicio < v.ini ? k.inicio : v.ini, fim: v.fim, valor: s.valor, mes: t.dia.slice(0, 7), ...(k.preco != null ? { preco: k.preco } : {}), ...(novo ? {} : { anterior: { venda: kid, k: velho } }) };
-      tr.update(rc, { contratos: novos });
+      // se a equipe mudou o horario depois que o link saiu, vale o da equipe
+      const { fixo, fixoAnt } = a.data(), troca = fixo && pilates.igual(c.fixo, fixoAnt) && !pilates.igual(c.fixo, fixo);
+      tr.update(rc, { contratos: novos, ...(troca ? { fixo: { ...fixo, desde: t.dia } } : {}) });
       tr.set(vend, { lista: { [id]: { ...base, desc: k.plano || 'Mensalidade', tipo: 'plano', planoId: k.planoId || '', inicio: v.ini, fim: v.fim, ...(novo ? {} : { renovacao: true, renovaDe: kid }), log: [{ d: t.dia, h: t.hora, t: novo ? `Plano novo pago online (${metodo(m.metodo)}): vale de ${br(v.ini)} a ${br(v.fim)} (${brl(s.valor)}).` : `Renovação online (${metodo(m.metodo)}): vencimento passou de ${br(k.fim)} para ${br(v.fim)} (${brl(s.valor)}).` }] } } }, { merge: true });
       tr.set(ped(id), { st: 'pago', fim: v.fim, plano: k.plano || '', metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
       if (aut) {
