@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>3REX Pilates · Professor</title>
+<meta name="theme-color" content="#04161d">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Pilates">
+<style>
+@font-face{font-family:Mont;font-weight:300;font-display:swap;src:url(../links/f/montserrat-latin-300-normal.woff2)}
+@font-face{font-family:Mont;font-weight:600;font-display:swap;src:url(../links/f/montserrat-latin-600-normal.woff2)}
+@font-face{font-family:Mont;font-weight:800;font-display:swap;src:url(../links/f/montserrat-latin-800-normal.woff2)}
+:root{color-scheme:dark;--fundo:#060a14;--suave:#c3cad8;--rosa2:#ff6bdc;--ciano:#5fe3f0;--azul:#0c86b5;--cinza:#dfe3ea;--linha:#ffffff2e;--amb:#ffd27a;--ver:#ff9aa8;--faixa:linear-gradient(90deg,#1fb6dc,#7a5fd0 50%,#e000b4)}
+*{box-sizing:border-box;margin:0;min-width:0}
+[hidden]{display:none!important}
+body{min-height:100dvh;background:radial-gradient(560px 420px at 0 0,#0a4650,transparent),radial-gradient(560px 460px at 100% 340px,#2e0a38,transparent),var(--fundo);background-repeat:no-repeat;color:#fff;font:600 16px/1.45 Mont,system-ui,sans-serif;-webkit-text-size-adjust:100%;padding-bottom:max(28px,env(safe-area-inset-bottom))}
+h1,h2{font-weight:300;letter-spacing:-.02em;line-height:1.15}h1 b,h2 b{font-weight:800}h1{font-size:30px}h2{font-size:25px}
+button,input{font:inherit}button{cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--ciano);outline-offset:2px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.c{width:min(1180px,100% - 32px);margin-inline:auto}.sv{color:var(--suave)}
+.b{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;width:100%;padding:8px 18px;border:0;border-radius:16px;background:var(--cinza);color:#10131c;font-weight:800;font-size:17px;line-height:1.2}.b:disabled{opacity:.45;cursor:default}
+.b.v{background:#ffffff14;color:#fff;box-shadow:inset 0 0 0 2px var(--linha)}.b.x{background:#c22f45;color:#fff;box-shadow:none}
+header{padding:max(14px,env(safe-area-inset-top)) 0 0}header .c{display:flex;align-items:center;gap:12px}header img{height:34px;width:auto;display:block}header .sl{background:var(--azul);border-radius:99px;padding:3px 12px;font-size:14px}
+.ib{width:46px;height:46px;border:0;border-radius:50%;background:#ffffff1a;display:grid;place-items:center;padding:0;flex:none}
+.oi{padding:22px 0 16px}
+/* dias */
+.ds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:8px;overflow-x:auto;padding:3px;margin:0 -3px;scrollbar-width:none;max-width:560px}
+.ds button{min-height:62px;border:0;border-radius:16px;background:#ffffff12;box-shadow:inset 0 0 0 2px var(--linha);display:grid;place-content:center;justify-items:center;line-height:1.2;font-size:14px;color:var(--suave)}.ds b{font-size:19px;font-weight:800;color:#fff}.ds .on{background:#fff;color:#3b4252;box-shadow:none}.ds .on b{color:#10131c}
+/* avisos: aluno que ficou inativo */
+.av{margin-top:16px;border-radius:22px;border:2px solid transparent;background:linear-gradient(160deg,#12303f,#1c1534) padding-box,var(--faixa) border-box;padding:16px;display:grid;gap:12px}.av p{line-height:1.4}.av b{font-weight:800}.av .sv{font-size:15px}.av .b{min-height:46px}
+.es{margin-top:16px;border-radius:16px;background:#ffd27a24;color:var(--amb);padding:12px 16px}
+/* turmas */
+.ts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px;margin-top:18px;align-items:start}
+.t{--c:var(--ciano);border-radius:26px;border:2px solid var(--linha);background:linear-gradient(160deg,#ffffff1f,#ffffff0d);padding:18px 14px 14px}.t:nth-child(even){--c:var(--rosa2)}
+.t>div:first-child{display:flex;align-items:center;gap:10px;padding:0 6px 12px}.t h3{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}.t .n{margin-left:auto;font-size:15px;color:var(--suave)}.t .pt{display:flex;gap:5px}.t .pt i{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff59}.t .pt i.c1{background:var(--c);box-shadow:none}
+.al{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:9px 10px 9px 6px;border:0;border-top:1px solid #ffffff24;background:none;text-align:left}button.al:hover{background:#ffffff0f}
+.al .f{width:40px;height:40px;border-radius:50%;background:#ffffff1f;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}.al>span:nth-child(2){flex:1;display:grid;line-height:1.3}.al b{font-weight:800;font-size:17px;overflow-wrap:anywhere}.al small{font-size:14.5px;color:var(--suave)}.al svg{color:#aab2c2;width:17px}
+.al small.am{color:var(--amb)}.al small.ve{color:var(--ver)}.tg{display:inline-block;background:#c22f45;color:#fff;border-radius:99px;padding:1px 9px;font-size:12.5px;font-weight:800;margin-left:6px;vertical-align:1px}.al.fo{opacity:.62}
+.t .mais{margin-top:10px;min-height:50px;font-size:16px}.vz{padding:16px 6px;border-top:1px solid #ffffff24;color:var(--suave)}
+/* janelas */
+dialog{border:0;padding:0;color:inherit;background:none;width:min(560px,100%);max-width:none;max-height:none;margin:auto auto 0}dialog::backdrop{background:#03050bd9}
+.cx{background:radial-gradient(420px 260px at 0 0,#0a4650,transparent),radial-gradient(460px 300px at 100% 100%,#2e0a38,transparent),#0b0f1c;border:2px solid var(--linha);border-bottom:0;border-radius:28px 28px 0 0;max-height:92dvh;display:flex;flex-direction:column}
+.cx .h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:22px 20px 12px}.cx .m{overflow-y:auto;padding:4px 20px 20px;display:grid;gap:16px}.cx .p{padding:14px 20px max(18px,env(safe-area-inset-bottom));border-top:1px solid var(--linha);display:grid;gap:10px}
+@media(min-width:700px){dialog{margin:auto}.cx{border-bottom:2px solid var(--linha);border-radius:28px}}
+.in{width:100%;min-height:52px;border-radius:14px;border:2px solid #ffffff3d;background:#070b15;color:#fff;font-size:17px;padding:8px 14px}.in:focus{border-color:var(--ciano);outline:0}.in::placeholder{color:#8f98aa}
+.op{display:flex;flex-wrap:wrap;gap:8px}.op button{min-width:78px;min-height:56px;border:0;border-radius:14px;background:none;box-shadow:inset 0 0 0 2px var(--linha);display:grid;place-content:center;justify-items:center;padding:6px 12px;line-height:1.25;font-weight:800;font-size:17px}.op small{font-weight:600;font-size:13px;color:var(--suave)}.op .on{background:#fff;color:#10131c;box-shadow:none}.op .on small{color:#3b4252}.op button:disabled{opacity:.4;cursor:default}
+.st{display:grid;gap:8px}.rs{border-radius:18px;background:#ffffff14;padding:14px 16px;display:grid;gap:3px}.rs .am{color:var(--amb)}.rs .ve{color:var(--ver)}
+.gp{font-size:15px;color:var(--suave);margin-bottom:-8px}.ls{display:grid}.ls .al:first-child{border-top:0}
+.er{color:var(--ver);line-height:1.4}.er:empty{display:none}
+.lg{min-height:92dvh;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:20px;max-width:400px;margin:auto}.lg img{height:46px;width:auto;justify-self:start}.lg form{display:grid;gap:14px}.lg label{display:grid;gap:6px}.sn{position:relative}.sn .in{padding-right:58px}.sn button{position:absolute;right:4px;bottom:4px;background:none}
+.gira{width:46px;height:46px;border-radius:50%;border:5px solid #ffffff2e;border-top-color:var(--ciano);animation:g 1s linear infinite;margin:18vh auto}.m .gira{margin:26px auto}@keyframes g{to{transform:rotate(1turn)}}
+#msg{position:fixed;left:16px;right:16px;bottom:max(20px,env(safe-area-inset-bottom));margin:auto;max-width:460px;width:fit-content;background:#fff;color:#10131c;border-radius:16px;padding:13px 18px;box-shadow:0 12px 40px #000a;border:0;inset-block-start:auto}
+@media(prefers-reduced-motion:reduce){.gira{animation-duration:4s}}
+</style>
+</head>
+<body>
+<main id="v"><div class="gira" role="status" aria-label="Carregando"></div></main>
+<dialog id="dl"><div class="cx" id="cx"></div></dialog>
+<div id="msg" popover="manual" role="status"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script>
+{
+/* App dos professores de Pilates. Só conversa com servidor/professor.js: esta página nunca lê nem grava no banco. */
+const SRV='https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/professor',DOM='@prof.3rexfit.app';
+const auth=firebase.initializeApp({apiKey:"AIzaSyDGHSS8ZGUGrEY-9-XUE5QUB1eZc6WoHPc",authDomain:"rex-fit-10f0d.firebaseapp.com",projectId:"rex-fit-10f0d"},'pilates').auth();
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],LOGO='<img src="../links/f/logo.png" alt="3REX" width="640" height="174">';
+const I={sai:'<svg class="i" viewBox="0 0 24 24"><path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/></svg>',at:'<svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>',vai:'<svg class="i" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>',x:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',mais:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',ver:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>'};
+let D=null,dia='',J=null,ult=0;
+const br=d=>d.split('-').reverse().join('/'),ds=n=>n===1?'1 dia':n+' dias',sem=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const junta=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l.at(-1),quando=f=>f?junta(f.dias.map(d=>DIAS[d]))+' às '+f.hora:'';
+const inic=n=>{const p=String(n||'?').trim().split(/\s+/);return (p[0][0]+(p.length>1?p.at(-1)[0]:'')).toUpperCase()},pn=n=>String(n||'').trim().split(/\s+/)[0];
+/* popover: aparece por cima da janela aberta */
+const toast=t=>{const m=$('msg');m.textContent=t;try{m.hidePopover();m.showPopover()}catch(e){}clearTimeout(toast.t);toast.t=setTimeout(()=>{try{m.hidePopover()}catch(e){}},3500)};
+async function srv(a,b={}){let r;try{r=await fetch(SRV+'?a='+a,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await auth.currentUser.getIdToken()},body:JSON.stringify(b),signal:AbortSignal.timeout(30000)})}catch(e){throw new Error('Sem resposta. Confira a internet e tente de novo.')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.erro||'Não deu certo agora. Tente de novo em instantes.'),{http:r.status});return j}
+/* o que falta do plano: [texto, cor] */
+function sit(a){const sai=a.sai<=1?'amanhã':'em '+ds(a.sai);
+  if(a.st==='susp')return ['Plano suspenso',''];if(a.st==='encerra')return [a.n>0?'Encerra em '+ds(a.n):'Último dia hoje','am'];
+  if(a.st==='ativo')return a.n===0?['Vence hoje','am']:[(a.n===1?'Falta 1 dia':'Faltam '+ds(a.n)),a.n<=5?'am':''];
+  return ['Vencido há '+ds(-a.n)+(a.st==='bloq'?' · sai da agenda '+sai:''),'ve']}
+/* ---------- entrar ---------- */
+function login(msg=''){D=null;if($('dl').open)$('dl').close();$('v').innerHTML=`<div class="c lg">${LOGO}<h1>App do <b>Pilates</b></h1><form id="lf"><label>Login<input class="in" id="l_u" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label class="sn">Senha<input class="in" id="l_s" type="password" autocomplete="current-password" required><button type="button" class="ib" id="l_v" aria-label="Mostrar a senha">${I.ver}</button></label><p class="er" id="l_e" role="alert">${esc(msg)}</p><button class="b" id="l_b">Entrar</button></form><p class="sv">Esqueceu a senha? Peça uma nova na recepção.</p></div>`;
+  $('l_v').onclick=()=>{const s=$('l_s');s.type=s.type==='password'?'text':'password'};
+  $('lf').onsubmit=async e=>{e.preventDefault();const b=$('l_b'),u=$('l_u').value.trim().toLowerCase();b.disabled=true;b.textContent='Entrando…';$('l_e').textContent='';
+    try{await auth.signInWithEmailAndPassword(u.includes('@')?u:u+DOM,$('l_s').value)}catch(x){b.disabled=false;b.textContent='Entrar';$('l_e').textContent=x.code==='auth/network-request-failed'?'Sem internet. Confira a conexão.':x.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Login ou senha incorretos.'}}}
+/* ---------- agenda ---------- */
+async function carrega(quieto){try{const d=await srv('ver');D=d;ult=Date.now();if(!d.dias.some(x=>x.d===dia))dia=d.dias[0]?.d||'';agenda();return true}
+  catch(e){if(e.http===401){await auth.signOut();login(e.message);return}if(quieto)return;if(D)return toast(e.message);$('v').innerHTML=`<div class="c lg"><h2>Não consegui abrir a agenda</h2><p class="sv">${esc(e.message)}</p><button class="b" id="tn">Tentar de novo</button></div>`;$('tn').onclick=()=>{$('v').innerHTML='<div class="gira"></div>';carrega()}}}
+const A=cid=>D.al.find(a=>a.cid===cid);
+function agenda(){const hoje=D.dias.find(x=>x.d===dia);
+  $('v').innerHTML=`<header><div class="c">${LOGO}<span class="sl">${D.turno==='m'?'Manhã':'Tarde e noite'}</span><span style="flex:1"></span><button class="ib" id="at" aria-label="Atualizar">${I.at}</button><button class="ib" id="sa" aria-label="Sair">${I.sai}</button></div></header>
+  <div class="c"><h1 class="oi">Olá, <b>${esc(pn(D.nome))}</b></h1>
+  ${D.dias.length?`<div class="ds" role="group" aria-label="Dia">${D.dias.map(x=>`<button data-d="${x.d}" class="${x.d===dia?'on':''}" aria-pressed="${x.d===dia}"><b>${x.d===D.hoje?'Hoje':DIAS[x.w]}</b>${x.d.slice(8)}/${x.d.slice(5,7)}</button>`).join('')}</div>`:''}
+  ${D.avisos.map((a,i)=>`<div class="av" role="status"><p><b>${esc(a.nome)}</b> saiu da agenda porque está inativo.<br><span class="sv">${a.encerrou?'O contrato foi encerrado':'O plano venceu em '+br(a.fim)+' e não foi renovado'}. Era ${esc(a.hora)}.</span></p><button class="b v" data-ok="${i}">Entendi</button></div>`).join('')}
+  ${hoje?.aviso?`<p class="es">${esc(hoje.aviso)}</p>`:''}
+  <div class="ts">${hoje?hoje.turmas.map((t,i)=>{const q=t.al.length-t.fora.length+t.avulsos.length,cheia=t.vagas&&t.al.length>=t.vagas+D.extra,ult=t.vagas&&t.al.length===t.vagas;
+    return `<section class="t"><div><h3>${t.hora}</h3>${t.vagas?`<span class="pt" aria-hidden="true">${[...Array(Math.max(t.vagas,q))].map((_,k)=>`<i class="${k<q?'c1':''}"></i>`).join('')}</span><span class="n">${q>t.vagas?`${t.vagas} + ${q-t.vagas} extra`:`${q} de ${t.vagas}`}</span>`:`<span class="n">${q}</span>`}</div>
+     ${t.al.map(A).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(a=>{const [x,c]=sit(a),f=t.fora.includes(a.cid);return `<button class="al${f?' fo':''}" data-al="${esc(a.cid)}"><span class="f">${esc(inic(a.nome))}</span><span><b>${esc(a.nome)}${a.st==='bloq'?'<span class="tg">Bloqueado</span>':''}</b><small class="${c}">${f?'Não vem neste dia':x}</small></span>${I.vai}</button>`}).join('')}
+     ${t.avulsos.map(a=>`<div class="al"><span class="f">${esc(inic(a.nome))}</span><span><b>${esc(a.nome)}</b><small>${a.exp?'Aula experimental':'Só neste dia'}</small></span></div>`).join('')}${t.al.length+t.avulsos.length?'':'<p class="vz">Nenhum aluno neste horário.</p>'}
+     <button class="b v mais" data-in="${i}"${cheia?' disabled':''}>${cheia?'Turma cheia':I.mais+(ult?'Incluir na vaga extra':'Incluir aluno')}</button></section>`}).join(''):'<p class="sv">Ainda não há horários de Pilates cadastrados para o seu turno.</p>'}</div></div>`;
+  $('sa').onclick=async()=>{await auth.signOut()};$('at').onclick=async()=>{if(await carrega())toast('Agenda atualizada.')};
+  const q=(s,f)=>$('v').querySelectorAll(s).forEach(f);
+  q('[data-d]',b=>b.onclick=()=>{dia=b.dataset.d;agenda()});q('[data-al]',b=>b.onclick=()=>abre({t:'aluno',a:A(b.dataset.al)}));
+  q('[data-in]',b=>b.onclick=()=>abre({t:'incluir',hora:hoje.turmas[+b.dataset.in].hora,w:hoje.w,q:''}));
+  q('[data-ok]',b=>b.onclick=async()=>{const a=D.avisos[+b.dataset.ok];b.disabled=true;try{await srv('ciente',{cid:a.cid,fora:a.fora});D.avisos=D.avisos.filter(x=>x!==a);agenda()}catch(e){b.disabled=false;toast(e.message)}})}
+/* ---------- janelas: aluno, incluir, escolher horário ---------- */
+function abre(j){J=j;jan();if(!$('dl').open)$('dl').showModal();$('cx').querySelector('.m')?.scrollTo(0,0)}
+const fecha=()=>$('dl').close();$('dl').onclose=()=>{J=null};$('dl').onclick=e=>{if(e.target===$('dl'))fecha()};
+const cab=t=>`<div class="h"><h2>${t}</h2><button class="ib" data-x aria-label="Fechar">${I.x}</button></div>`;
+function jan(){if(!J)return;const c=$('cx');({aluno:jAluno,incluir:jIncluir,horario:jHorario})[J.t](c);c.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha)}
+const ficha=a=>{const [x,c]=sit(a);return `<div class="rs"><span class="${c}">${x}</span><span class="sv">${esc(a.plano)}${a.st==='ativo'||a.st==='venceu'||a.st==='bloq'?' · '+(a.n<0?'venceu':'vence')+' em '+br(a.fim):''}</span>${a.fixo?`<span>${esc(quando(a.fixo))}</span>`:''}</div>`};
+function jAluno(c){const a=J.a;c.innerHTML=cab(`<b>${esc(a.nome)}</b>`)+`<div class="m">${ficha(a)}${a.st==='bloq'?'<p class="sv">O check-in volta a funcionar assim que o plano for renovado.</p>':''}</div><div class="p"><button class="b" id="j_m">Mudar de horário</button><button class="b v" id="j_t">Tirar da agenda</button></div>`;
+  $('j_m').onclick=()=>abre({t:'horario',a,hora:a.fixo.hora,dias:[...a.fixo.dias]});
+  $('j_t').onclick=e=>{const b=e.currentTarget;if(!b.dataset.c){b.dataset.c=1;b.className='b x';b.textContent=`Confirmar: tirar ${pn(a.nome)} de ${quando(a.fixo)}`;return}grava(b,'tirar',{cid:a.cid},`${pn(a.nome)} saiu da agenda.`)}}
+function jIncluir(c){if(!J.al){c.innerHTML=cab(`Incluir às <b>${J.hora}</b>`)+(J.er?`<div class="m"><p class="er">${esc(J.er)}</p></div>`:'<div class="m"><div class="gira" role="status" aria-label="Carregando"></div></div>');if(!J.er){const j=J;srv('alunos').then(r=>j.al=r.al,e=>j.er=e.message).then(()=>J===j&&jan())}return}
+  c.innerHTML=cab(`Incluir às <b>${J.hora}</b>`)+'<div class="m"><input class="in" id="j_q" type="search" placeholder="Buscar pelo nome" aria-label="Buscar aluno" autocomplete="off"><div id="j_l" class="st"></div></div>';
+  const j=J,li=()=>{const q=sem($('j_q').value.trim()),ja=a=>a.fixo?.hora===j.hora&&a.fixo.dias.includes(j.w),l=j.al.filter(a=>!ja(a)&&sem(a.nome).includes(q)),g=(t,x)=>x.length?`<p class="gp" style="margin:6px 0 0">${t}</p><div class="ls">${x.map(a=>`<button class="al" data-a="${esc(a.cid)}"><span class="f">${esc(inic(a.nome))}</span><span><b>${esc(a.nome)}</b><small>${a.fixo?esc(quando(a.fixo)):esc(a.plano)}</small></span>${I.vai}</button>`).join('')}</div>`:'';
+    $('j_l').innerHTML=g('Ainda sem horário',l.filter(a=>!a.fixo))+g('Já têm horário (vai mudar para este)',l.filter(a=>a.fixo))||`<p class="sv">${q?'Nenhum aluno ativo com esse nome.':'Todos os alunos ativos já estão neste horário.'}</p>`;
+    $('j_l').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=j.al.find(x=>x.cid===b.dataset.a),f=a.fixo?.dias||[];abre({t:'horario',a,hora:j.hora,dias:f.includes(j.w)&&(!a.vezes||f.length===a.vezes)?[...f]:[j.w],volta:j})})};
+  $('j_q').oninput=li;li()}
+/* vagas naquele horário e dia, sem contar o próprio aluno. null = não tem aula */
+function livre(h,d,cid){const g=D.grade.find(x=>x.hora===h&&x.dias.includes(d));if(!g)return null;return g.vagas?g.vagas-D.al.filter(a=>a.cid!==cid&&a.fixo.hora===h&&a.fixo.dias.includes(d)).length:99}
+function jHorario(c){const a=J.a,n=a.vezes,hs=[...new Set(D.grade.map(g=>g.hora))],dd=[...new Set(D.grade.flatMap(g=>g.dias))].sort();
+  const vg=h=>{const l=(J.dias.length?J.dias:dd).map(d=>livre(h,d,a.cid));return l.includes(null)&&J.dias.length?-9:Math[J.dias.length?'min':'max'](...l.filter(x=>x!==null))};
+  const falta=!J.dias.length?'Escolha os dias.':n&&J.dias.length<n?`Falta escolher ${ds(n-J.dias.length)}: o plano é ${n}x por semana.`:!J.hora?'Escolha o horário.':vg(J.hora)+D.extra<=0?`${J.hora} não tem vaga nesses dias.`:'',novo={hora:J.hora,dias:J.dias},igual=!falta&&a.fixo&&quando(a.fixo)===quando(novo);
+  c.innerHTML=cab(`Horário de <b>${esc(pn(a.nome))}</b>`)+`<div class="m">${a.fixo?`<p class="sv">Hoje: ${esc(quando(a.fixo))}</p>`:''}<div class="st"><span>Dias da semana${n?` <span class="sv">(plano ${n}x)</span>`:''}</span><div class="op">${dd.map(d=>`<button data-w="${d}" class="${J.dias.includes(d)?'on':''}" aria-pressed="${J.dias.includes(d)}">${DIAS[d]}</button>`).join('')}</div></div>
+   <div class="st"><span>Horário</span><div class="op">${hs.map(h=>{const v=vg(h),on=J.hora===h,t=v===-9?'não tem':v+D.extra<=0?'lotado':v===0?'vaga extra':v>90?'livre':v+(v===1?' vaga':' vagas');return `<button data-h="${h}" class="${on?'on':''}" aria-pressed="${on}"${v+D.extra<=0&&!on?' disabled':''}>${h}<small>${t}</small></button>`}).join('')}</div></div></div>
+   <div class="p"><p class="${falta?'sv':''}" role="status">${falta||(igual?'Este já é o horário atual.':`${esc(pn(a.nome))} fica ${esc(quando(novo))}.`)}</p><button class="b" id="j_s"${falta||igual?' disabled':''}>Salvar</button></div>`;
+  c.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const d=+b.dataset.w;if(J.dias.includes(d))J.dias=J.dias.filter(x=>x!==d);else if(n===1)J.dias=[d];else if(n&&J.dias.length>=n)return toast(`O plano é ${n}x por semana. Desmarque um dia para trocar.`);else J.dias=[...J.dias,d].sort();jan()});
+  c.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{J.hora=b.dataset.h;jan()});
+  $('j_s').onclick=e=>grava(e.currentTarget,'mudar',{cid:a.cid,...novo},`${pn(a.nome)}: ${quando(novo)}.`)}
+async function grava(b,a,d,ok){b.disabled=true;const t=b.textContent;b.textContent='Salvando…';try{await srv(a,d);fecha();toast(ok);await carrega(true)}catch(e){toast(e.message);b.disabled=false;b.textContent=t;if(e.http===409&&await carrega(true)&&J){if(J.a)J.a=A(J.a.cid)||J.a;jan()}}}
+/* a recepção pode mudar algo enquanto o app está aberto: busca de novo ao voltar para a tela e a cada 3 minutos */
+const olha=()=>{if(D&&!J&&!document.hidden&&Date.now()-ult>20000)carrega(true)};document.addEventListener('visibilitychange',olha);setInterval(olha,180000);
+auth.onAuthStateChanged(u=>{if(!u)return $('l_u')||login();$('v').innerHTML='<div class="gira" role="status" aria-label="Carregando"></div>';carrega()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
