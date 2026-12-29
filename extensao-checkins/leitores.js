@@ -64,12 +64,14 @@ async function lerHistoricoTP(dia) {
 /* TotalPass, agenda: quem reservou as aulas de hoje que começam perto dos horários pedidos (em minutos). Abre a aula, lê "Alunos inscritos" e volta. */
 async function lerAulasTP(dia, horas) {
   const dorme = ms => new Promise(r => setTimeout(r, ms)), min = h => { const [a, b] = h.split(':'); return +a * 60 + +b; };
-  const ate = async (f, t = 12000) => { for (let i = 0; i < t / 300; i++) { const v = f(); if (v) return v; await dorme(300); } return null; };
+  // em aba escondida o Chrome estica as esperas: conta pelo relógio e para no total de 75 segundos
+  const lim = Date.now() + 75000, ate = async (f, t = 12000) => { const fim = Math.min(Date.now() + t, lim); for (;;) { const v = f(); if (v) return v; if (Date.now() >= fim) return null; await dorme(300); } };
   const eventos = () => [...document.querySelectorAll(`td[data-date="${dia}"] a`)].map(a => ({ a, h: (a.textContent.match(/(\d{2}:\d{2}) - \d{2}:\d{2}/) || [])[1] })).filter(x => x.h);
   await ate(() => document.querySelector(`td[data-date="${dia}"]`)); await ate(() => eventos().length, 6000);
   const perto = [...new Set(eventos().map(x => x.h))].filter(h => horas.some(c => min(h) >= c - 60 && min(h) <= c + 150)), out = [];
   let falta = !document.querySelector(`td[data-date="${dia}"]`);
   for (const h of perto) {
+    if (Date.now() >= lim) { falta = true; break; }
     const ev = (await ate(() => eventos().length && eventos(), 9000) || []).find(x => x.h === h); if (!ev) { falta = true; continue; }
     ev.a.click();
     const ok = await ate(() => /\/event\//.test(location.pathname) && document.querySelector('input[name="startTime"]')?.value === h);
@@ -93,7 +95,7 @@ async function gravar3rex(dia, itens) {
   const cli = await mem('clientes'), aul = await mem('aulas'); if (!cli.length || !aul.length) return { erro: 'espera' };
   const dow = new Date(dia + 'T12:00:00').getDay(), tem = m => aul.some(a => a.mod === m && (a.dias || []).map(Number).includes(dow));
   const modDe = t => { let m = /hyrox/i.test(t) ? 'hyrox' : /cross/i.test(t) ? 'cross' : /pilates/i.test(t) ? 'pilates' : 'musc'; if (m === 'cross' && !tem('cross') && tem('hyrox')) m = 'hyrox'; return m; }; // no dia de HYROX o Wellhub pode continuar escrevendo Cross
-  const ref = fs.doc('checkins/' + dia), hoje = new Set(Object.values((await ref.get({ source: 'server' })).data()?.lista || {}).map(x => x.cid));
+  const ref = fs.doc('checkins/' + dia), hoje = new Map(Object.values((await ref.get({ source: 'server' })).data()?.lista || {}).map(x => [x.cid, x]));
   const comPlano = c => Object.values(c.contratos || {}).concat(c.contrato || []).some(k => k?.fim >= dia && !k.cancelado);
   const daW = c => /^(wellhub|gympass)/i.test(c.origem || '');
   const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 18);
@@ -115,7 +117,7 @@ async function gravar3rex(dia, itens) {
     const id = 'wn' + await hash(n), meu = cli.find(c => c.id === id); if (meu) return [meu, 'nome']; // criado antes por aqui, mesmo que o nome tenha sido corrigido
     if (iguais.length) { const y = um(iguais) || um(iguais.filter(daW)); return y ? [y, 'nome'] : [null, 'duvida']; }
     const a = toks(x.nome), par = a.length < 2 ? [] : cli.filter(c => { const b = toks(c.nome), [p, g] = a.length <= b.length ? [a, b] : [b, a]; return p.length >= 2 && p[0] === g[0] && p.every(w => g.includes(w)); });
-    const y = um(par); if (y && daW(y) && !comPlano(y) && !hoje.has(y.id) && !usado.has(y.id)) return [y, 'parecido'];
+    const y = um(par); if (y && daW(y) && !comPlano(y) && !usado.has(y.id) && (!hoje.has(y.id) || (hoje.get(y.id).via === 'wellhub' && hoje.get(y.id).hora === x.hora))) return [y, 'parecido'];
     return [await novo(x, id, par.length ? ' Confira: pode ser a mesma pessoa de ' + par.slice(0, 3).map(c => c.nome).join(', ') + '.' : ''), 'novo'];
   };
   for (const x of itens) {

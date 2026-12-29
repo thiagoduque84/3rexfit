@@ -38,3 +38,7 @@ test('quem já entrou hoje não conta duas vezes, nem lendo de novo', async () =
 });
 test('dia só de HYROX: Cross do Wellhub vira HYROX', async () => { const d = banco({ c1: { nome: 'ANA LIMA' } }, {}, { b: { mod: 'hyrox', dias: [2] } }); await gravar3rex(DIA, [W('Ana Lima', 'Cross training')]); assert.equal(lista(d)[0].mod, 'hyrox'); });
 test('sem login não grava', async () => { banco({}); window.HOST.auth.currentUser = null; assert.equal((await gravar3rex(DIA, [W('A B')])).erro, 'login'); });
+test('nome parecido lido de novo no mesmo dia continua sendo a mesma pessoa', async () => {
+  const d = banco({ c1: { nome: 'ANA LIMA COSTA', origem: 'Wellhub' } }); await gravar3rex(DIA, [W('Ana Lima')]); const r = await gravar3rex(DIA, [W('Ana Lima')]);
+  assert.equal(r.res[0].cid, 'c1'); assert.equal(clis(d).length, 1); assert.equal(lista(d).length, 1);
+});
