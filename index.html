@@ -3547,7 +3547,7 @@ function iniTrans(){const t=today(),de=addD(t,-6),l=Object.entries(iniVendas()).
   iniMnVia(l.filter(x=>x.mn).map(x=>x.id));return l}
 /* cadastros novos ainda sem plano */
 function iniFalta(){const t=today(),de=addD(t,-6);
-  return Object.entries(S.cli).filter(([,c])=>c.criado>=de&&c.criado<=t&&!c._ks.length&&!parc(c)&&!c.imp).map(([cid,c])=>({cid,nome:c.nome,d:c.criado,tel:c.telefone,or:ID_WA.test(cid)?'wa':'sis'})).sort((a,b)=>b.d.localeCompare(a.d))}
+  return Object.entries(S.cli).filter(([,c])=>c.criado>=de&&c.criado<=t&&!c._ks.length&&!parc(c)&&!nPar(c.origem)&&!c.imp).map(([cid,c])=>({cid,nome:c.nome,d:c.criado,tel:c.telefone,or:ID_WA.test(cid)?'wa':'sis'})).sort((a,b)=>b.d.localeCompare(a.d))}
 /* em = quando foi marcada. Nas marcadas antes de existir esse campo, vale o dia do pagamento ou o da entrada do interessado */
 function iniExp(){const vs=iniVendas(),o=[];Object.entries(S.lea).forEach(([lid,l])=>{const p=l.pagoExp,pag=()=>({d:p.dia||'',h:vs[p.id]?.hora||''});
   leadAulas(l).forEach((x,i)=>{if(x.cancel)return;const v=x.via||S.wk[x.data]?.[x.id]?.via||'',em=x.em||(x.pago&&p&&x.ped===p.id?pag():i?{d:'',h:''}:{d:l.criado||'',h:l.hora||''});
@@ -3704,7 +3704,7 @@ checkin(){totTick();tvBarra();{const u=S.cfgApp?.url||'',el=$('tapp');if(el&&el.
 app(){renderAP()},
 inicio(){
   if(INI.dia!==today())iniCarrega();
-  const cs=Object.entries(S.cli),at=cs.filter(([,c])=>ativo(c)).length,t=today(),h=now(),oc=iniOlho();
+  const cs=Object.entries(S.cli),dh=cs.filter(([,c])=>!ativo(c)&&dParc(c)).length,at=cs.filter(([,c])=>ativo(c)).length+dh,t=today(),h=now(),oc=iniOlho();
   const vs=Object.values(S.vAt),rec=vs.reduce((s,v)=>s+(+v.valor||0),0);
   const venc=cs.flatMap(([id,c])=>c._ks.filter(k=>!k.cancelado&&!k.diaria&&daysTo(k.fim)<=5&&daysTo(k.fim)>=-30&&!(kEnc(k)&&ativo(c))).map(k=>[id,c,k])).sort((a,b)=>a[2].fim.localeCompare(b[2].fim)),nv=venc.filter(([,,k])=>k.fim<t).length;
   $('hoje').textContent=(s=>s[0].toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}));
@@ -3713,7 +3713,7 @@ inicio(){
   /* recebido até o mesmo dia do mês passado */
   const pm=(d=>{d.setDate(1);d.setMonth(d.getMonth()-1);return ld(d).slice(0,7)})(new Date()),ant=INI.ms?Object.values(INI.ms[pm]||{}).filter(v=>(v.pagoEm||'').slice(8)<=t.slice(8)).reduce((s,v)=>s+(+v.valor||0),0):0,df=ant?Math.round((rec-ant)/ant*100):null;
   const cd=(ic,v,r,sub,href,cl='')=>`<a class="in-k ${cl}" href="${href}"><span class="mi">${ic}</span><b>${v}</b><span>${r}</span><small>${sub}</small></a>`,av=Object.values(S.chk),ul=av.slice().sort((a,b)=>b.hora.localeCompare(a.hora));
-  $('ik').innerHTML=iniAgora(aulas,ag)+cd('people',at,'alunos ativos',`${cs.length} cadastrados`,'#clientes','ch gr')+cd('how_to_reg',av.length,'check-ins hoje',ul[0]?'último às '+esc(ul[0].hora):'nenhum ainda','#recepcao','vd')
+  $('ik').innerHTML=iniAgora(aulas,ag)+cd('people',at,'alunos ativos',`${dh?dh+' com diária hoje · ':''}${cs.length} cadastrados`,'#clientes','ch gr')+cd('how_to_reg',av.length,'check-ins hoje',ul[0]?'último às '+esc(ul[0].hora):'nenhum ainda','#recepcao','vd')
    +`<div class="in-k rs"><span class="mi">payments</span><button id="iol2" aria-label="${oc?'Mostrar valores':'Esconder valores'}"><span class="mi">${oc?'visibility_off':'visibility'}</span></button><b>${oc?'R$ •••':brl(rec)}</b><span>recebido no mês</span><small>${df===null||oc?vs.length+' recebimento'+(vs.length===1?'':'s'):(df>=0?'▲ ':'▼ ')+Math.abs(df)+'% sobre o mês passado, até o dia '+(+t.slice(8))}</small></div>`
    +cd('event_busy',nv,nv===1?'plano vencido':'planos vencidos',venc.length-nv?`${venc.length-nv} vence${venc.length-nv===1?'':'m'} em até 5 dias`:'nos últimos 30 dias','#inicio',nv?'ch rd':'nt');
   iniQuadros();
