@@ -421,7 +421,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-
 .ph-b>*{flex:none}.phone{position:relative}
 .ap-serie{display:flex;align-items:center;gap:14px;background:var(--card);border:0;border-radius:16px;padding:14px;text-align:left;color:var(--ink);min-height:0;box-shadow:0 1px 2px rgb(0 0 0/.06);width:100%}
 .ap-serie .lt,.ap-big{flex:none;width:52px;height:52px;border-radius:14px;background:#000;color:#fff;display:grid;place-items:center;font:700 24px Roboto}
-.ap-serie .tx{flex:1;display:grid;gap:2px}.ap-serie b{font-size:16px}.ap-serie small{color:var(--mut);font-size:12.5px}.ap-serie .ex1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-serie.hj{box-shadow:0 0 0 2px var(--blueb)}.ap-serie.hj .lt{background:var(--blueb)}.ap-serie .sq{justify-self:start;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--blueb);color:#fff;margin-bottom:2px}.ap-serie .sq.ok{background:#e3f4e8;color:#14692f}
+.ap-card.ap-fim{display:grid;justify-content:center;gap:6px;justify-items:center;text-align:center;background:#e3f4e8;color:#14692f}.ap-fim small{color:inherit;font-size:13.5px}.ap-fim small b{display:inline;font-size:inherit}.ap-fim .ap-link{align-self:auto;color:inherit;text-decoration:underline;min-height:44px}.ap-btn.cct{background:var(--blueb);color:#fff;border:0;width:100%;font-size:15px}
+.ap-serie .tx{flex:1;display:grid;gap:2px;min-width:0}.ap-serie b{font-size:16px}.ap-serie small{color:var(--mut);font-size:12.5px}.ap-serie .ex1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ap-xr{display:flex;align-items:center}.ap-xr .ap-xh{flex:1;padding-left:10px}
 .ap-th{position:relative;flex:none;width:62px;height:62px;margin:10px 0 10px 10px;padding:0;border:0;border-radius:12px;overflow:hidden;background:#1d1f24;color:#fff;display:grid;place-items:center;min-height:0}
 .ap-th img{width:100%;height:100%;object-fit:cover}.ap-th .pl{position:absolute;inset:auto auto 4px 4px;font-size:18px;width:22px;height:22px;border-radius:50%;background:rgb(0 0 0/.6);display:grid;place-items:center}
@@ -3950,7 +3952,7 @@ inicio(c){const df=diaFut(c),ks=(c._ks||[]).filter(k=>kAct(k)||kBlq(k)||k===df),
   ${apPgBt(c)||(cs==='venc'||(ativo(c)&&cs==='ativo'&&!c.contrato.diaria&&!c.contrato.cancelado&&daysTo(c.contrato.fim)<=5)?`<a class="ap-btn wa" target="_blank" rel="noopener" href="${esc(wa(ACAD_WA,'Olá! Quero renovar meu plano na 3REX. Sou '+c.nome+'.'))}">${WA} Renovar pelo WhatsApp</a>`:'')}
   ${lk&&!prox?'':'<h3 class="ap-h">Próxima aula</h3>'}${prox?`<div class="ap-card"><div><b>${esc(S.mod[prox.au.mod]?.nome||'Aula')}</b><small>${prox.d===today()?'Hoje':new Date(prox.d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'})} · ${esc(prox.au.hora)}${prox.au.fim?' – '+esc(prox.au.fim):''}</small></div><span class="tag ok">Agendada</span></div>`:lk?'':`<div class="ap-card ap-mut">Nenhuma aula agendada. <button class="ap-link" data-go="agenda">${parc(c)?'Ver aulas':'Agendar agora'}</button></div>`}
   <div class="ap-grid"><button data-go="treinos"${lk?' class="lk"':''}><span class="mi">${lk?'lock':'fitness_center'}</span>Meus treinos</button><button data-go="agenda"${lk?' class="lk"':''}><span class="mi">${lk?'lock':'event_available'}</span>${parc(c)?'Aulas':'Agendar aula'}</button><button data-go="avaliacao"><span class="mi">monitor_weight</span>Avaliação</button><button data-go="perfil"><span class="mi">person</span>Meu perfil</button></div>
-  ${tr?`<h3 class="ap-h">Seu treino</h3><button class="ap-card ap-tap" data-tr="${esc(Object.keys(AP.tre)[0])}"><div><b>${esc(tr.nome)}</b><small>${(tr.sessoes||[]).length} sessões · ${esc(tr.tipo||'')}</small></div><span class="mi">chevron_right</span></button>`:''}`},
+  ${tr?`<h3 class="ap-h">Seu treino</h3><button class="ap-card ap-tap" data-tr="${esc(Object.keys(AP.tre)[0])}"><div><b>${esc(tr.nome)}</b><small>${seqTxt(Object.keys(AP.tre)[0])||(tr.sessoes||[]).length+' sessões · '+esc(tr.tipo||'')}</small></div><span class="mi">chevron_right</span></button>`:''}`},
 treinos(c){const ids=Object.keys(AP.tre);if(AP.troca&&!tVenc(AP.treAll))AP.troca=false;if(!ids.length||AP.troca)return quizHTML(c);
   if(!AP.tid||!AP.tre[AP.tid])AP.tid=ids.length===1?ids[0]:null;
   if(!AP.tid)return trocaBox()+`<h3 class="ap-h">Meus treinos</h3>`+ids.map(id=>{const t=AP.tre[id];return `<button class="ap-card ap-tap" data-tr="${esc(id)}"><div><b>${esc(t.nome)}</b><small>${(t.sessoes||[]).length} séries${t.validade?' · '+tVal(t):''}</small></div><span class="mi">chevron_right</span></button>`}).join('');
@@ -3958,8 +3960,8 @@ treinos(c){const ids=Object.keys(AP.tre);if(AP.troca&&!tVenc(AP.treAll))AP.troca
   if(AP.ses===null||AP.ses===undefined||!ss[AP.ses]){
     return `${ids.length>1?'<button class="ap-link" data-back>‹ Meus treinos</button>':''}<div class="ap-hi"><small>${esc(t.tipo||'Treino')}</small><h2 style="font-size:19px">${esc(t.nome)}</h2>${t.validade?`<span class="tag ${t.validade<today()?'at':'ok'}" style="margin-top:6px;display:inline-block">Treino ${tVal(t)}</span>`:''}</div>${trocaBox()}
     <h3 class="ap-h">Qual série você vai fazer hoje?</h3>
-    ${ss.map((s,i)=>{const w=AP.wk[AP.tid+':'+i],nd=w?Object.values(w).filter(x=>x.done).length:0,n=(s.ex||[]).length;
-      return `<button class="ap-serie" data-se="${i}"><span class="lt">${esc(s.nome)}</span><span class="tx"><b>Série ${esc(s.nome)}</b><small>${n} exercício${n===1?'':'s'}${nd?` · <span style="color:#1fa34a">${nd} feito${nd>1?'s':''} hoje</span>`:''}</small><small class="ex1">${esc((s.ex||[]).slice(0,3).map(e=>String(e.n).split(' - ')[0]).join(' · '))}${n>3?'…':''}</small></span><span class="mi">chevron_right</span></button>`}).join('')}
+    ${ss.map((s,i)=>{const q=seqDe(AP.tid),qh=q?.hoje.includes(i),qp=q&&q.px===i&&ss.length>1,w=AP.wk[AP.tid+':'+i],nd=w?Object.values(w).filter(x=>x.done).length:0,n=(s.ex||[]).length;
+      return `<button class="ap-serie${qp?' hj':''}" data-se="${i}"><span class="lt">${esc(s.nome)}</span><span class="tx">${qh?'<span class="sq ok">✓ Concluída hoje</span>':''}${qp?`<span class="sq">${q.hoje.length?'Próximo treino':'Treino de hoje'}</span>`:''}<b>Série ${esc(s.nome)}</b><small>${n} exercício${n===1?'':'s'}${nd?` · <span style="color:#1fa34a">${nd} feito${nd>1?'s':''} hoje</span>`:''}</small><small class="ex1">${esc((s.ex||[]).slice(0,3).map(e=>String(e.n).split(' - ')[0]).join(' · '))}${n>3?'…':''}</small></span><span class="mi">chevron_right</span></button>`}).join('')}
     ${t.obs?`<div class="ap-card ap-mut" style="display:block">${esc(t.obs)}</div>`:''}`}
   const se=ss[AP.ses],key=AP.tid+':'+AP.ses,W=AP.wk[key]=AP.wk[key]||{},ex=se.ex||[],feitos=ex.filter((e,i)=>W[i]?.done).length;
   const sm=t.prog?.length?Math.min(t.prog.length-1,Math.max(0,Math.floor(dBetween(t.criado,today())/7))):-1;
@@ -3973,7 +3975,9 @@ treinos(c){const ids=Object.keys(AP.tre);if(AP.troca&&!tVenc(AP.treAll))AP.troca
       <div class="ap-sets"><div class="ap-sr hd"><span>Série</span><span>Reps</span><span>Peso (kg)</span><span></span></div>
       ${[...Array(ns)].map((_,j)=>{const ok=(w.sets||[])[j];return `<div class="ap-sr${ok?' ok':''}"><span class="sn">${j+1}</span><span>${esc((reps.length===ns?reps[j]:e.r)||'–')}</span><input type="number" inputmode="decimal" min="0" step="0.5" data-kg="${i}:${j}" value="${esc((w.kg||[])[j]??(ul?.kg[j]||e.c||''))}" placeholder="kg" aria-label="Peso da série ${j+1}"><button class="ap-ck" data-st="${i}:${j}" aria-label="${ok?'Série feita':'Finalizar série '+(j+1)}">${ok?'<span class="mi">check</span>':'<span class="mi">done</span>'}</button></div>`}).join('')}</div>
       <div class="ap-xa"><button class="ap-sm bl" data-nx="${i}"><span class="mi" style="font-size:18px;width:18px;vertical-align:-4px">timer</span> Finalizar série${pb>i?' e ir para o próximo':+e.i?' e descansar '+esc(e.i)+'s':''}</button><button class="ap-sm" data-fx="${i}">Concluir exercício</button></div></div>`}).join('')}
-  ${feitos===ex.length&&ex.length?'<div class="ap-card" style="justify-content:center;background:#e3f4e8;color:#14692f;font-weight:700">🎉 Série concluída! Bom treino.</div>':''}
+  ${(()=>{const q=seqDe(AP.tid);if(q?.hoje.includes(AP.ses))return `<div class="ap-card ap-fim"><b>🎉 Série concluída!</b>${ss.length>1?`<small>Seu próximo treino é a <b>Série ${esc(ss[q.px].nome)}</b>.</small>`:''}<button class="ap-link" data-sqd>Desfazer</button></div>`;
+    if(q)return ex.length?`<button class="ap-btn cct" data-sqf="${ex.length-feitos}"><span class="mi">check_circle</span><span>Concluir treino</span></button>`:'';
+    return feitos===ex.length&&ex.length?'<div class="ap-card" style="justify-content:center;background:#e3f4e8;color:#14692f;font-weight:700">🎉 Série concluída! Bom treino.</div>':''})()}
   <p class="ap-note">Toque no exercício para abrir as séries.</p>`},
 agenda(c){const dias=[...Array(7)].map((_,i)=>addD(today(),i)),d=AP.day;
   const {so,l:aulas}=pxAgenda(c,aulasDia(d)),fx=so&&c.fixo,agd=Object.entries(AP.ag[d]||{}),pa=parc(c);
@@ -3998,6 +4002,15 @@ let RT=null;
 function beep(f=880,d=.18){try{const A=beep.c=beep.c||new (window.AudioContext||window.webkitAudioContext)();const o=A.createOscillator(),g=A.createGain();o.frequency.value=f;o.connect(g);g.connect(A.destination);g.gain.setValueAtTime(.25,A.currentTime);o.start();o.stop(A.currentTime+d)}catch(e){}}
 /* última carga usada em cada exercício: fica guardada no celular do aluno */
 const kgLe=()=>{try{return JSON.parse(localStorage.getItem('3rexKg:'+AP.cid)||'{}')}catch(e){return {}}};
+/* sequência das séries: guarda no celular do aluno as que ele concluiu, e a próxima é a que vem depois da última. Na equipe não aparece, porque lá não se sabe o que o aluno fez */
+let seqM={};
+const seqK=()=>'3rexSeq:'+AP.cid,seqLe=()=>{try{return JSON.parse(localStorage.getItem(seqK())||'{}')}catch(e){return seqM}};
+const seqPos=(ss,x)=>ss[x.i]?.nome===x.n?x.i:ss.findIndex(s=>s.nome===x.n);
+function seqDe(tid){const ss=AP.tre[tid]?.sessoes||[];if(window.HOST?.mode!=='aluno'||!ss.length)return null;const l=seqLe()[tid]||[],u=l[l.length-1];
+  return{px:u?(seqPos(ss,u)+1)%ss.length:0,hoje:l.filter(x=>x.d===today()).map(x=>seqPos(ss,x)).filter(i=>i>=0)}}
+function seqGuarda(tid,i,ok){const ss=AP.tre[tid]?.sessoes||[],o=seqLe(),l=(o[tid]||[]).filter(x=>!(x.d===today()&&seqPos(ss,x)===i));if(ok)l.push({d:today(),i,n:ss[i].nome});
+  o[tid]=l.slice(-12);for(const k in o)if(k!==tid&&!(AP.treAll||AP.tre)[k])delete o[k];seqM=o;try{localStorage.setItem(seqK(),JSON.stringify(o))}catch(e){}}
+function seqTxt(tid){const q=seqDe(tid),ss=AP.tre[tid]?.sessoes||[];if(!q||ss.length<2)return '';const h=q.hoje[q.hoje.length-1],n=esc(ss[q.px].nome);return h===undefined?`Treino de hoje: <b style="display:inline;font-size:inherit">Série ${n}</b>`:`Série ${esc(ss[h].nome)} concluída hoje · próxima: Série ${n}`}
 const kgUlt=n=>{const x=kgLe()[exKey(n)];return x?(x.d===today()?x.a:x)||null:null};
 function kgGuarda(n,kg){if(!kg.some(Boolean))return;try{const o=kgLe(),k=exKey(n),x=o[k];o[k]={d:today(),kg:[...kg].map(v=>v||''),...(x?{a:x.d===today()?x.a||null:{d:x.d,kg:x.kg}}:{})};localStorage.setItem('3rexKg:'+AP.cid,JSON.stringify(o))}catch(e){}}
 function restTimer(sec,txt){stopRT();beep(660,.05);const el=document.createElement('div');el.className='ap-rt';el.innerHTML=`<small>Descanso</small><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="rtc"/></svg><b id="rtt"></b></div><small id="rtx"></small><div class="ap-xa" style="justify-content:center"><button class="ap-sm out" id="rtp">+15s</button><button class="ap-sm bl" id="rts">Pular descanso</button></div>`;
@@ -4015,7 +4028,7 @@ avaliacao(){avLiga($('apc'),AP,()=>renderAP())},
 inicio(){apRosBt();apAvBt();const ckb=$('apc').querySelector('[data-ck]');if(ckb)ckb.onclick=ckScan;$('apc').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{AP.tab=b.dataset.go;renderAP()});$('apc').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{AP.tab='treinos';AP.tid=b.dataset.tr;AP.ses=null;renderAP()})},
 treinos(){if(!Object.keys(AP.tre).length||AP.troca)return quizBind();const EX=()=>(AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[];$('apc').querySelectorAll('[data-troca]').forEach(b=>b.onclick=()=>{trocaIni();renderAP();$('apc').scrollTop=0});const q=s=>$('apc').querySelectorAll(s),W=()=>{const k=AP.tid+':'+AP.ses;return AP.wk[k]=AP.wk[k]||{}},X=i=>{const w=W();return w[i]=w[i]||{sets:[],kg:[]}};
   const ex=i=>((AP.tre[AP.tid]?.sessoes||[])[AP.ses]?.ex||[])[i];
-  const fim=i=>{const x=X(i);x.done=true;const g=bsGr(EX(),i),fk=k=>!W()[k]?.done;AP.open=g.find(k=>k>i&&fk(k))??g.find(fk)??null;renderAP()};
+  const fim=i=>{const x=X(i);x.done=true;const g=bsGr(EX(),i),fk=k=>!W()[k]?.done;AP.open=g.find(k=>k>i&&fk(k))??g.find(fk)??null;if(EX().every((_,k)=>W()[k]?.done)&&seqDe(AP.tid)&&!seqDe(AP.tid).hoje.includes(AP.ses))seqGuarda(AP.tid,AP.ses,1);renderAP()};
   q('[data-tr]').forEach(b=>b.onclick=()=>{AP.tid=b.dataset.tr;AP.ses=null;renderAP()});q('[data-back]').forEach(b=>b.onclick=()=>{AP.tid=null;renderAP()});
   q('[data-se]').forEach(b=>b.onclick=()=>{AP.ses=+b.dataset.se;AP.open=null;renderAP();$('apc').scrollTop=0});
   q('[data-ses-back]').forEach(b=>b.onclick=()=>{AP.ses=null;renderAP()});
@@ -4027,6 +4040,8 @@ treinos(){if(!Object.keys(AP.tre).length||AP.troca)return quizBind();const EX=()
     if(x.sets.filter(Boolean).length>=ns){fim(i);if(timer&&+e.i)restTimer(+e.i,'Exercício concluído!');return}renderAP();if(timer&&x.sets[j]&&+e.i)restTimer(+e.i,'Próxima: série '+(x.sets.filter(Boolean).length+1))};
   q('[data-st]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.st.split(':').map(Number);marca(i,j,true)});
   q('[data-nx]').forEach(b=>b.onclick=()=>{const i=+b.dataset.nx,x=X(i),ns=Math.max(1,parseInt(ex(i).s)||1);let j=0;while(j<ns&&x.sets[j])j++;if(j<ns)marca(i,j,true)});
+  q('[data-sqf]').forEach(b=>b.onclick=()=>{const f=+b.dataset.sqf;if(f&&!b.dataset.c){b.dataset.c=1;b.lastElementChild.textContent=(f>1?`Faltam ${f} exercícios`:'Falta 1 exercício')+'. Concluir mesmo assim?';return}AP.open=null;seqGuarda(AP.tid,AP.ses,1);renderAP()});
+  q('[data-sqd]').forEach(b=>b.onclick=()=>{seqGuarda(AP.tid,AP.ses,0);renderAP()});
   q('[data-fx]').forEach(b=>b.onclick=()=>fim(+b.dataset.fx));
   q('[data-vd]').forEach(b=>b.onclick=()=>exPlayer(b.dataset.vd))},
 agenda(c){const q=s=>$('apc').querySelectorAll(s);q('[data-dy]').forEach(b=>b.onclick=()=>{AP.day=b.dataset.dy;renderAP()});
