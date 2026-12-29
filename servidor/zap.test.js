@@ -78,7 +78,6 @@ test('toque na enquete da idade vira mensagem da pessoa', async () => {
   assert.equal(votoDe(u(['Sou menor de 18 anos'])).message.conversation, 'Sou menor de 18 anos'); for (const x of [u([]), u(['outra']), u(['Tenho 18 anos ou mais'], { fromMe: true })]) assert.equal(votoDe(x), null);
   const g = [], z = criar({ db: { doc: () => ({}) }, linha: { telefone: async () => '' }, envio: { meu: () => false, chegou() {} }, agora: () => AGORA, log() {}, at: { config: async () => ({ ligado: true }), guardar: async m => (g.push(m), true) } });
   await z.mensagem(votoDe(u(['Tenho 18 anos ou mais']))); assert.deepEqual([g[0].txt, g[0].voto, g[0].de, g[0].conv], ['Tenho 18 anos ou mais', true, 'cliente', T]);
-  assert.deepEqual((await criarConteudo({})({ tipo: 'enquete' })).poll.values, ['Tenho 18 anos ou mais', 'Sou menor de 18 anos']);
 });
 test('conversas que precisam da equipe, para o aviso no celular', () => {
   const c = (id, d) => ({ id, data: () => d }), l = esperando([

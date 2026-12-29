@@ -98,7 +98,6 @@ function criarEnvio({ linha, conteudo, espera = ms => new Promise(f => setTimeou
 
 /* Imagem que a equipe cadastrou na tela, ou a localizacao da academia. */
 const criarConteudo = db => async a => {
-  if (a.tipo === 'enquete') return { poll: { name: ENQUETE.nome, values: ENQUETE.opcoes, selectableCount: 1 } };
   if (a.tipo === 'local') return a.link ? a.link : { location: { degreesLatitude: a.lat, degreesLongitude: a.lng, name: '3REX Training Club', address: a.endereco || '' } };
   const d = (await db.doc('atendimentoImagens/' + a.id).get()).data(), m = /^data:(image\/jpeg);base64,(.+)$/.exec(d?.img || ''); if (!m) throw new Error('imagem nao encontrada: ' + a.id);
   return { image: Buffer.from(m[2], 'base64'), mimetype: m[1], ...(d.w && d.h ? { width: d.w, height: d.h } : {}), ...(d.mini ? { jpegThumbnail: d.mini } : {}) };

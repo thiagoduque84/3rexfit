@@ -348,10 +348,12 @@ function colher(t, passo) {
 }
 
 /* Menor de 18 anos e atendido pela equipe, e nada do que escreve vai para a IA. Sem data de nascimento no cadastro, o sistema pergunta antes de tudo. */
-const IDADE = 'Antes de a gente continuar, me diz uma coisa: você tem 18 anos ou mais? Se for menor, sem problema, alguém da equipe conversa com você.';
-/* opcoes de toque, mandadas como enquete logo depois da pergunta. Quem preferir responde escrevendo. */
-const ENQUETE = { nome: 'Toque em uma opção ou escreva a sua idade', opcoes: ['Tenho 18 anos ou mais', 'Sou menor de 18 anos'] };
-const MENOR = 'Valeu por avisar! Já chamei alguém da equipe pra conversar com você. Assim que der, te respondem por aqui!';
+const comeco = nome => `Pra gente começar o seu atendimento, me fala ${nome ? 'a sua idade' : 'o seu nome e a sua idade'}, por favor?`;
+/* o que falta, quando a resposta nao veio completa. novo = acabou de dizer o nome; quer = perguntou outra coisa no lugar */
+const REPERGUNTA = (nome, novo, quer) => novo ? `Prazer, ${nome}! E quantos anos você tem?` : quer ? `Já te respondo! Antes, só preciso ${nome ? 'saber a sua idade' : 'do seu nome e da sua idade'}, por favor.` : `Desculpa, não entendi. Me fala ${nome ? 'quantos anos você tem' : 'o seu nome e quantos anos você tem'}, por favor?`;
+/* a pergunta antiga tinha opcoes de toque. Quem ainda tocar em uma delas e entendido. */
+const ENQUETE = { opcoes: ['Tenho 18 anos ou mais', 'Sou menor de 18 anos'] };
+const MENOR = nome => `Valeu por avisar${nome ? ', ' + nome : ''}! Como você é menor de idade, vou passar o seu atendimento pra alguém da nossa equipe, tá? Aguarda um pouquinho, que já te respondem por aqui 😊`;
 const anos = (nasc, dia) => +dia.slice(0, 4) - +nasc.slice(0, 4) - (dia.slice(5) < nasc.slice(5) ? 1 : 0);
 /* Idade escrita pela pessoa: numero, por extenso, ano ou data de nascimento. 'adulto', 'menor' ou '' quando nao da para ter certeza. */
 const DEZ = { vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90 }, UM = { um: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9 }, TEEN = { dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19 };
@@ -377,8 +379,8 @@ function seDiz(t, dia = agoraBR(new Date()).dia) {
   if (/\bsou (?:de )?menor\b/.test(n)) return /n[aã]o\s+sou/i.test(t) ? '' : 'menor';
   return nascido(n, dia, false);
 }
-/* resposta a pergunta da idade. Na duvida, '': o sistema pergunta de novo, nunca trata como maior */
-function lerIdade(t, dia = agoraBR(new Date()).dia) {
+/* resposta a pergunta da idade. Na duvida, '': o sistema pergunta de novo, nunca trata como maior. simNao = a pergunta foi "tem 18 anos ou mais?" */
+function lerIdade(t, dia = agoraBR(new Date()).dia, simNao = true) {
   const n = emNumero(norm(t)).replace(/[?]/g, '').trim(), d = seDiz(t, dia); if (d) return d;
   const f = ANTES18.exec(n); if (f) return faixa(+f[1] - 1);
   if (/\b(?:mais de|maior (?:de|que)|acima de) 18\b|\b18 ?(?:\+|ou mais)|\+ ?18\b/.test(n)) return /\bnao\b/.test(n) ? 'menor' : 'adulto'; if (/\b(?:menos de|menor (?:de|que)|abaixo de) 18\b/.test(n)) return /\bnao\b/.test(n) ? '' : 'menor';
@@ -386,6 +388,7 @@ function lerIdade(t, dia = agoraBR(new Date()).dia) {
   const num = new RegExp('^(?:(?:oi|sim|nao|claro|eu|ja|so|apenas|tenho|to com|estou com|fiz|completei|minha idade e|idade) )*(\\d{1,3})(?: anos?)?\\b' + DEPOIS + '(?! ?[/:-]| ?(?:reais|h\\b))').exec(n) || new RegExp('\\btenho (?:so |apenas |ja )?(\\d{1,3})\\b' + DEPOIS).exec(n);
   if (num) return /n[aã]o\s+(?:tenho|fiz|completei)\s/i.test(t) ? (+num[1] <= 18 ? 'menor' : '') : faixa(+num[1]);
   if (/\d/.test(n) && !/^(?:sim|claro)\b/.test(n)) return '';
+  if (!simNao) return /\bnao\b/.test(n) ? (/\bnao sou (?:de )?maior\b/.test(n) ? 'menor' : '') : /^(?:(?:sim|eu|ja|sou|de) )*(?:maior|adult[oa])\b/.test(n) ? 'adulto' : /^(?:(?:sim|eu|ainda|sou|de) )*menor\b/.test(n) ? 'menor' : '';
   if (/^(?:sim|s|ss|claro|isso|yes|com certeza|(?:eu )?(?:tenho|sou)(?: sim)?$|(?:eu )?(?:tenho|sou) sim|(?:eu )?(?:ja )?sou (?:de )?(?:maior|adult[oa])|maior|de maior)\b/.test(n) || /^(?:eu )?(?:tenho|sou)$/.test(n)) return 'adulto';
   if (/^(?:nao|n|nn)\b/.test(n) && !/^nao (?:entendi|sei|precis|import|interess|respond|vou|sou (?:de )?menor)/.test(n) || /^(?:sou )?(?:de )?menor\b|\bnao sou (?:de )?maior\b|\bainda nao\b|^(?:eu )?(?:tenho|sou) nao\b/.test(n)) return 'menor';
   return '';
@@ -393,7 +396,7 @@ function lerIdade(t, dia = agoraBR(new Date()).dia) {
 
 /* O nome de quem a Duda nao conhece: ela pergunta uma vez, no comeco, e nao insiste. */
 const CHAMAR = /como posso te chamar\?$/i, SOCHAMAR = /(?:Tudo bem\?|Certo!|😊) Como posso te chamar\?$/;
-const NAONOME = /^(?:sim|nao|s|n|ok|okay|blz|beleza|certo|claro|isso|obrigad[oa]|obg|valeu|vlw|oi|ola|opa|bom|boa|dia|tarde|noite|quero|queria|gostaria|pode|podem|posso|qual|quais|quanto|quando|como|onde|que|quem|por|pra|para|tem|temos|voce|voces|vc|vcs|eu|sou|meu|minha|nome|aluno|aluna|cliente|professor|professora|personal|mae|pai|filho|filha|esposa|marido|amigo|amiga|namorad[oa]|novo|nova|ja|ainda|nada|nenhum|tanto|faz|prefiro|depois|agora|hoje|amanha|legal|show|top|massa|otimo|perfeito|entendi|ta|to|tudo|bem|sei|dizer|falar|saber|conhecer|treinar|academia|cross|crossfit|hyrox|pilates|musculacao|wellhub|totalpass|gympass|hub|plano|planos|valor|valores|preco|horario|horarios|aula|aulas|lite|plus|premium|diaria|pix|cartao|menu|equipe|atendente|duda|ne|kk+|rs+|haha\w*|a|o|e|de|da|do|um|uma|em|no|na|so|mas|porque|pq|anos|maior|menor|estou|interessad[oa]|doente|gravida|cansad[oa]|curios[oa])$/;
+const NAONOME = /^(?:sim|nao|s|n|ok|okay|blz|beleza|certo|claro|isso|obrigad[oa]|obg|valeu|vlw|oi|ola|opa|bom|boa|dia|tarde|noite|quero|queria|gostaria|pode|podem|posso|qual|quais|quanto|quando|como|onde|que|quem|por|pra|para|tem|temos|voce|voces|vc|vcs|eu|sou|meu|minha|nome|aluno|aluna|cliente|professor|professora|personal|mae|pai|filho|filha|esposa|marido|amigo|amiga|namorad[oa]|novo|nova|ja|ainda|nada|nenhum|tanto|faz|prefiro|depois|agora|hoje|amanha|legal|show|top|massa|otimo|perfeito|entendi|ta|to|tudo|bem|sei|dizer|falar|saber|conhecer|treinar|academia|cross|crossfit|hyrox|pilates|musculacao|wellhub|totalpass|gympass|hub|plano|planos|valor|valores|preco|horario|horarios|aula|aulas|lite|plus|premium|diaria|pix|cartao|menu|equipe|atendente|duda|ne|kk+|rs+|haha\w*|a|o|e|de|da|do|um|uma|em|no|na|so|mas|porque|pq|anos|maior|menor|estou|interessad[oa]|doente|gravida|cansad[oa]|curios[oa]|informac\w*|sobre|matricula|mensalidade|treinos?|duvidas?|experimental|promocao|idade|tenho|valeu|endereco|localizacao|oxe|oxente|ue|uai|eita|nossa|caramba|hum+|hm+|ah|assim|serio|alo|bot|robo|teste|segredo|pro|pros)$/;
 function lerNome(t, perguntou, zapNome) {
   const linhaT = linha(t, 200), pega = s => { const r = []; for (const p of linha(s, 80).split(' ')) { const x = p.replace(/[^\p{L}'’-]/gu, ''); if (!x || NAONOME.test(norm(x)) && !(r.length && /^(?:de|da|do)$/i.test(x))) break; r.push(x); if (r.length === 5 || /[,.;!?]$/.test(p)) break; } while (/^(?:de|da|do)$/i.test(r.at(-1) || '')) r.pop(); return r[0]?.length > 1 ? r.join(' ') : ''; };
   const m = /(?:^|[^\p{L}])(?:me chamo|meu nome (?:é|eh|e)|(?:pode )?me chamar? de|(?:pode )?chamar? de)\s+(.+)$/iu.exec(linhaT); if (m) return pega(m[1]);
@@ -403,11 +406,24 @@ function lerNome(t, perguntou, zapNome) {
   if (ps.length <= 5 && !duvida(limpo) && /^[\p{L}'’ -]+[.!,]*$/u.test(limpo)) { const x = pega(limpo); return x.split(' ').length === ps.length ? x : ''; }
   const p1 = pega(ps[0]); return p1 && primeiro(p1) === primeiro(zapNome) ? p1 : ''; // "Ana, quanto custa?": so se bate com o nome do WhatsApp
 }
+/* resposta a "me fala o seu nome e a sua idade": separa as duas partes. { nome, idade }, cada uma '' se nao veio */
+const COMIDADE = new RegExp(`\\d|(?<!\\p{L})(?:tenho|idade|nasci|anos|maior|menor|${[...Object.keys(DEZ), ...Object.keys(TEEN)].join('|')})(?!\\p{L})`, 'iu');
+const OLA = /^(?:(?:oi+|ol[áa]+|opa|bom dia|boa tarde|boa noite|tudo bem|claro|sim|prazer)(?!\p{L})[\s,!.?]*)+/iu;
+function lerNomeIdade(t, zapNome, dia, simNao) {
+  t = t.replace(/[()]/g, ', '); let nome = lerNome(t, false);
+  for (const s of nome ? [] : t.split(/[\n?!;]+|\.(?=\s|$)/)) {
+    const l = linha(s, 200).replace(OLA, '').replace(/^nome *:? +/i, ''), k = l.search(COMIDADE);
+    nome = lerNome((k < 0 ? l : l.slice(0, k)).replace(/(?:[\s,:–-]+(?:e|eu|com|de|minha|a|sou|estou|to|já|ja|fiz))*[\s,:–-]*$/i, ''), true, zapNome); if (nome) break;
+    const d = k < 0 ? null : /^[^,–-]*\d[^,–-]*(?:,| - | – )\s*(\p{Lu}[^,]*)$/u.exec(l); if (d && (nome = lerNome(d[1], true, zapNome))) break; // "32 anos, Ana"
+  }
+  const limpa = s => s.replace(OLA, '').replace(/^(?:[\s,.:;!–-]+|(?:meu nome (?:é|e)|me chamo|(?:pode )?me chamar? de|aqui (?:é|e)|nome|idade|sou|eu|o|a|e|com|é)(?!\p{L}))+/iu, ''), i = nome ? t.indexOf(nome) : -1;
+  return { nome, idade: lerIdade(t, dia, simNao) || lerIdade(limpa(nome ? t.replace(nome, ' ') : t), dia, simNao) || (i > 0 ? lerIdade(limpa(t.slice(i + nome.length)), dia, simNao) : '') };
+}
 /* a mensagem so diz o nome, sem outra coisa */
 const soNome = (t, nome) => !t.includes('?') && !duvida(t) && norm(semNome(t, nome)).replace(/\[nome\]/g, ' ').split(/[^a-z]+/).every(p => !p || /^(?:oi|ola|claro|sim|prazer|eu|sou|o|a|e|eh|aqui|me|chamo|meu|nome|pode|chamar?|de|da|do|das|dos|obrigad[oa]|bom|boa|dia|tarde|noite|tudo|bem)$/.test(p));
 /* Junta a pergunta do nome na resposta, quando cabe. */
 function pedeNome(r, { quem, est, msgs }) {
-  if (quem.eu || quem.so || est.chamar || est.cad?.nome || est.ficha || est.aberta || !est.adulto || r.passar || r.menu || r.cota || r.opcoes || r.idade || r.priv || VAZIA.test(norm(msgs.at(-1).txt)) || msgs.some(m => m.de === 'ia' && CHAMAR.test(m.txt))) return r;
+  if (quem.eu || quem.so || est.chamar || est.cad?.nome || est.ficha || est.aberta || !est.adulto || r.passar || r.menu || r.cota || r.idade || r.priv || VAZIA.test(norm(msgs.at(-1).txt)) || msgs.some(m => m.de === 'ia' && CHAMAR.test(m.txt))) return r;
   const t = r.resposta.replace(/(Tudo bem\?|Certo!|😊) (?:Como posso te ajudar\?|Você já é aluno da 3REX ou quer conhecer a academia\?)$/, '$1 Como posso te chamar?');
   return t !== r.resposta ? { ...r, resposta: t } : /\?\s*\p{Extended_Pictographic}*\uFE0F?\s*$/u.test(t) ? r : { ...r, resposta: t + '\n\nE como posso te chamar?' };
 }
@@ -549,7 +565,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const DELA = m => m + ' Se o pedido é mesmo para outra pessoa, diga com gentileza que ela precisa mandar mensagem do próprio WhatsApp, e que a equipe ajuda se ela não puder. Se você não tem certeza, pergunte se é para quem está escrevendo.';
   async function situacao(est, { aluno, eu, varios }, confirmou) {
     const pago = est.ped && matricula && est.ped.id !== 'teste' ? (await matricula.estado(est.ped.id).catch(() => ({}))).st === 'pago' : false;
-    return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade.', !eu && est.chamar && 'O nome dela é conhecido: use [nome] de vez em quando, sem repetir em toda resposta.', est.marcadas?.length && `Aula experimental marcada neste número, confirmada pelo sistema: ${est.marcadas.map(x => `${x.mod}, ${br(x.data)} às ${x.hora}`).join('; ')}.`, est.convite && `O sistema acabou de perguntar se ela quer fazer uma aula experimental. Se ela mostrar interesse, mande o link ${AGENDAR}. Se não quiser, tudo bem: não insista.`, est.outra && 'Ela está falando de outra pessoa: não use os dados de quem escreve para isso.', est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.horas >= 1 && `A última resposta foi há ${est.horas} h: o assunto antigo terminou. Responda só à última mensagem.`, est.retoma === 'devolvida' && 'A equipe devolveu a conversa para você. Responda agora às últimas mensagens da pessoa.', est.retoma === 'sozinha' && 'Ninguém da equipe conseguiu responder ainda, e você reassumiu a conversa. Responda agora às últimas mensagens da pessoa, sem passar para a equipe.', est.aberta && 'A equipe já foi chamada nesta conversa e vai responder por aqui o que ficou pendente. Enquanto isso, responda normalmente a tudo o que você souber, sem repetir que a equipe foi chamada. Use passar só se a última mensagem pedir algo que só a equipe resolve.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
+    return [eu ? 'número reconhecido: é aluno(a) da academia e o nome é conhecido.' + (est.nova ? ' É a primeira resposta: comece com "Oi, [nome]!".' : '') : varios ? 'este número está em mais de um cadastro. Para dúvida sobre plano, treino ou dados pessoais, passe para a equipe.' : aluno ? 'este número está no cadastro de alunos.' : 'este número não está no cadastro de alunos.', confirmou && 'Ela acabou de confirmar que é maior de 18 anos: responda agora ao que ela tinha escrito antes disso, sem falar de idade, sem cumprimentar e sem se apresentar.', !eu && est.chamar && 'O nome dela é conhecido: use [nome] de vez em quando, sem repetir em toda resposta.', est.marcadas?.length && `Aula experimental marcada neste número, confirmada pelo sistema: ${est.marcadas.map(x => `${x.mod}, ${br(x.data)} às ${x.hora}`).join('; ')}.`, est.convite && `O sistema acabou de perguntar se ela quer fazer uma aula experimental. Se ela mostrar interesse, mande o link ${AGENDAR}. Se não quiser, tudo bem: não insista.`, est.outra && 'Ela está falando de outra pessoa: não use os dados de quem escreve para isso.', est.cad && 'Cadastro já feito.', est.mandou?.length && `Anexos já mandados nesta conversa: ${est.mandou.join(', ')}.`, est.horas >= 1 && `A última resposta foi há ${est.horas} h: o assunto antigo terminou. Responda só à última mensagem.`, est.retoma === 'devolvida' && 'A equipe devolveu a conversa para você. Responda agora às últimas mensagens da pessoa.', est.retoma === 'sozinha' && 'Ninguém da equipe conseguiu responder ainda, e você reassumiu a conversa. Responda agora às últimas mensagens da pessoa, sem passar para a equipe.', est.aberta && 'A equipe já foi chamada nesta conversa e vai responder por aqui o que ficou pendente. Enquanto isso, responda normalmente a tudo o que você souber, sem repetir que a equipe foi chamada. Use passar só se a última mensagem pedir algo que só a equipe resolve.', est.ficha && 'O sistema está recolhendo os dados da pessoa; responda só à dúvida dela, sem perguntar mais nada.',
       est.ped && 'Não fale de matrícula nem de pagamento se ela não tocar no assunto.', est.ped && (pago ? `Plano ${est.ped.plano} pago, matrícula ativa.` : `Link do plano ${est.ped.plano} já enviado: ${est.ped.url} (pagamento ainda não consta).`)].filter(Boolean).join(' ');
   }
   /* Um passo da ficha. Devolve null quando a pessoa fez uma pergunta no meio: ai a IA responde e a ficha continua. */
@@ -590,10 +606,16 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (f.erros >= 2) return equipe('Precisa de ajuda para completar o cadastro');
     await guarda({ ficha: { ...f, dados, erros: f.erros + 1 } }); return sai(DENOVO[f.passo] + ' ' + PERGUNTA[f.passo]);
   }
-  async function pensar(p) { return comAviso(pedeNome(comParceiro(await pensa(p)), p)); }
-  async function pensa({ cfg, msgs, quem, tel, est, conv, simula }) {
+  async function pensar(p) {
+    const r = await pensa(p), n = p.prazer; // acabou de dizer o nome e a idade: a resposta ja chama pelo nome
+    return comAviso(pedeNome(comParceiro(n && !r.resposta.includes(n) ? { ...r, resposta: `Prazer, ${n}! ${r.resposta}` } : r), p));
+  }
+  async function pensa(p) {
+    const { cfg, msgs, quem, tel, est, conv, simula } = p;
     const fer0 = async x => { Object.assign(est, x); if (!simula) await ref(conv).set(x, { merge: true }); };
-    const { eu } = quem, ult = msgs.filter(m => m.de === 'ia').at(-1)?.txt || '', disse = !eu && est.adulto && !est.ficha ? lerNome(msgs.at(-1).txt, CHAMAR.test(ult), quem.zap) : ''; if (disse) await fer0({ chamar: disse });
+    const { eu } = quem, uia = msgs.findLastIndex(m => m.de === 'ia'), ult = msgs[uia]?.txt || '', pergunta = !est.adulto && msgs[uia]?.idade || 0;
+    const lido = pergunta ? lerNomeIdade(msgs.slice(uia + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), quem.zap, hoje().dia, /18 anos ou mais/.test(ult)) : null;
+    const disse = eu || est.ficha ? '' : lido ? (est.chamar ? '' : lido.nome) : lerNome(msgs.at(-1).txt, CHAMAR.test(ult), quem.zap); if (disse) await fer0({ chamar: disse });
     const completo = quem.completo || est.cad?.nome || est.chamar || '', nome = quem.nome || primeiro(completo);
     const [planos, mods, aulas, dias, fotos] = await Promise.all(['planos', 'modalidades', 'aulas', 'diasEspeciais', 'atendimentoFotos'].map(tudo)), aprendeu = (await db.collection('atendimentoAprender').where('st', '==', 'ok').limit(80).get()).docs.map(d => d.data()), D = { cfg, planos, mods, aulas, dias, fotos, aprendeu };
     const mandou = [...new Set(msgs.flatMap(m => m.anexos || []))];
@@ -603,18 +625,18 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     const desde = l => l.slice(l.findLastIndex(m => m.de === 'ia') + 1).filter(m => m.de === 'cliente').map(m => m.txt).join('\n'), fer = ferramentas({ ...D, tel, est, conv, simula, eu, outra: fatos.paraOutra(desde(msgs), dela), quer: () => querMatricula(t, msgs.filter(m => m.de === 'ia').at(-1)?.txt) });
     let t = desde(msgs), confirmou = false; const outra = fatos.paraOutra(t, dela);
     const urg = saude.responde(t); if (urg?.urgente) { await fer.guarda({ ficha: null, saude: null }); return { resposta: urg.texto, passar: true, motivo: urg.id === 'vida' ? 'URGENTE: precisa de acolhimento agora' : 'URGENTE: sinal de alerta de saúde', interessado: false, priv: true }; } // antes de tudo, ate da idade
-    const menor = async () => { await fer.guarda({ menor: true, adulto: false, ficha: null }); return { resposta: MENOR, passar: true, motivo: 'Menor de 18 anos', interessado: false }; };
+    const menor = async () => { await fer.guarda({ menor: true, adulto: false, ficha: null }); return { resposta: MENOR(nome), passar: true, motivo: 'Menor de 18 anos', interessado: false }; };
     if (est.adulto && seDiz(t, hoje().dia) === 'menor') return menor();
     if (disse && CHAMAR.test(ult) && soNome(t, disse)) return { resposta: SOCHAMAR.test(ult) ? `Prazer, ${nome}! Você já é aluno da 3REX ou quer conhecer a academia?` : `Prazer, ${nome}! Se surgir outra dúvida, é só mandar por aqui.`, passar: false, motivo: '', interessado: false };
     if (!est.adulto) {
-      const u = msgs.findLastIndex(m => m.de === 'ia'), pergunta = msgs[u]?.idade ? msgs[u].idade : 0, r = pergunta ? lerIdade(t, hoje().dia) : seDiz(t, hoje().dia);
+      const r = lido ? lido.idade : seDiz(t, hoje().dia), novo = !!(lido && disse);
       if (r === 'menor') return menor();
-      if (r !== 'adulto') return pergunta >= 2 ? sai('Não disse se é maior de 18 anos') : { resposta: pergunta ? 'Desculpa, não entendi. Você tem 18 anos ou mais? Pode tocar em uma das opções ou escrever a sua idade.' : `${apresenta(cfg, hoje().hora, nome)}\n\n${IDADE}`, passar: false, motivo: '', interessado: false, idade: pergunta + 1, ...(pergunta ? {} : { opcoes: ENQUETE.opcoes }) };
+      if (r !== 'adulto') return pergunta >= 2 && !novo ? sai('Não disse a idade') : { resposta: pergunta ? REPERGUNTA(nome, novo, duvida(t)) : `${apresenta(cfg, hoje().hora, nome)}\n\n${comeco(nome)}`, passar: false, motivo: '', interessado: false, idade: pergunta + 1 };
       await fer.guarda({ adulto: true });
       if (pergunta) { // volta ao que a pessoa queria antes da pergunta
-        const antes = desde(msgs.slice(0, msgs.findLastIndex(m => m.idade === 1))); const junto = duvida(t); t = junto ? [antes, t].filter(Boolean).join('\n') : antes; // respondeu a idade e ja perguntou outra coisa
-        if (!junto && (!norm(antes) || OI.test(norm(antes)))) return { resposta: nome ? `Certo, ${nome}! Como posso te ajudar?` : 'Certo! Você já é aluno da 3REX ou quer conhecer a academia?', passar: false, motivo: '', interessado: false };
-        confirmou = true;
+        const i1 = msgs.findLastIndex(m => m.idade === 1), antes = [desde(msgs.slice(0, i1)), ...msgs.slice(i1 + 1, uia).filter(m => m.de === 'cliente' && duvida(m.txt)).map(m => m.txt)].filter(Boolean).join('\n'), junto = duvida(t); t = junto ? [antes, t].filter(Boolean).join('\n') : antes; // respondeu a idade e ja perguntou outra coisa
+        if (!junto && (!norm(antes) || OI.test(norm(antes)))) return { resposta: nome ? `${novo ? 'Prazer' : 'Certo'}, ${nome}! ${eu ? 'Como posso te ajudar?' : 'Você já é aluno da 3REX ou quer conhecer a academia?'}` : 'Certo! Você já é aluno da 3REX ou quer conhecer a academia?', passar: false, motivo: '', interessado: false };
+        confirmou = true; if (novo) p.prazer = nome;
       }
     }
     if (est.ficha?.para === 'treino') { const r = await preencher(t, est, planos, fer); if (r) return r; }
@@ -792,7 +814,6 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       if (!vai) return 'nao enviada'; if (vai === 'quieta') return 'a equipe ja foi chamada';
       const wid = await zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em);
       await registra(conv, wid, r.resposta, (x, em) => r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || aberta(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota, ...(x => ({ convidar: x ? em : 0, vigia: x }))(!!est.adulto && !aluno && !est.cad && !est.ped && !est.ficha && !r.cota && !r.idade && !(d.convidou > em - CONVIDA_DE_NOVO)) }, { ...(r.passar ? { passou: avisou + 1 } : {}), ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
-      if (r.opcoes) await zap(d, '', { tipo: 'enquete' }).catch(e => log('atendimento: enquete', String(e.message).slice(0, 200))); // sem ela, a pergunta escrita continua valendo
       for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
@@ -823,4 +844,4 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const podeOuvir = async conv => { const d = (await ref(conv).get()).data() || {}; return !(d.nunca && pausada(d)); };
   return { podeOuvir, aprender, guardar, responder, vigiar, venceu, boasVindas, teste, config };
 }
-module.exports = { JA_ASSUMIDA, semConvite, ENQUETE, criar, criarIA, lerIdade, lerNome, seDiz, duvida, querMatricula, anexar, textoPlano, textoTreino, semNome, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };
+module.exports = { JA_ASSUMIDA, semConvite, ENQUETE, criar, criarIA, lerIdade, lerNome, lerNomeIdade, seDiz, duvida, querMatricula, anexar, textoPlano, textoTreino, semNome, REGRAS, FERRAMENTAS, FORMATO, PASSOS, colher, esconde, contexto, precoOk, linkOk, telBR, cpfOk, txt };
