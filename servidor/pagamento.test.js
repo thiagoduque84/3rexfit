@@ -52,7 +52,7 @@ test('turma cheia, dados ruins e valor menor', async () => {
 });
 test('porta desligada avisa a pagina', async () => {
   const r = {}, resp = { set() {}, status(s) { r.s = s; return this; }, json(j) { r.j = j; }, end() {} };
-  await porta(null)({ method: 'GET', query: {} }, resp); assert.deepEqual(r, { s: 200, j: { ligado: false, valor: 20, mensal: false, musc: false } });
+  await porta(null)({ method: 'GET', query: {} }, resp); assert.deepEqual(r, { s: 200, j: { ligado: false, valor: 20, mensal: false, musc: false, pilates: false } });
 });
 /* ---- cadastro completo: quem paga entra como aluno com a diaria ---- */
 const CAD = { ...P, cpf: '529.982.247-25', nascimento: '1990-03-05', email: 'j@x.com', sexo: 'Masculino', obj: 'Competir' }, CPF = '52998224725';

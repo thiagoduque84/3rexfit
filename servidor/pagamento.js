@@ -172,7 +172,7 @@ function porta(pg, mn = null, quem = async () => null, log = console.log, mt = n
       if (!mt) return resp.status(503).end();
       try { return resp.status(200).json(await mt.vitrine()); } catch (e) { log('pagamento erro: planos', e.message); return resp.status(500).end(); }
     }
-    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg });
+    if (req.method === 'GET') return resp.status(200).json({ ligado: !!pg, valor: VALOR, mensal: !!mn, musc: !!pg, pilates: !!mn });
     if (req.method !== 'POST' || !pg) return resp.status(pg ? 405 : 503).end();
     const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.query.a, raiz = raizDe(req.get?.('origin'));
     const doMes = [mn, mt].find(x => x?.idOk(b.order_nsu || b.id)) || pg;

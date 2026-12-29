@@ -8,7 +8,7 @@ function banco(ini) {
   const snap = p => ({ id: p.split('/').pop(), exists: !!D[p], data: () => D[p] && structuredClone(D[p]) });
   const set = (p, v, o) => { semU(v); D[p] = o?.merge ? mg(D[p] || {}, structuredClone(v)) : structuredClone(v); }, up = (p, v) => { semU(v); assert(D[p]); Object.assign(D[p], structuredClone(v)); };
   const doc = p => ({ p, get: async () => snap(p), set: async (v, o) => set(p, v, o) });
-  return { D, doc, collection: c => ({ where: (k, _, v) => ({ limit: () => ({ get: async () => ({ docs: Object.keys(D).filter(p => p.startsWith(c + '/') && D[p][k] === v).map(snap) }) }) }) }),
+  return { D, doc, collection: c => ({ get: async () => ({ docs: Object.keys(D).filter(p => p.startsWith(c + '/')).map(snap) }), where: (k, _, v) => ({ limit: () => ({ get: async () => ({ docs: Object.keys(D).filter(p => p.startsWith(c + '/') && D[p][k] === v).map(snap) }) }) }) }),
     runTransaction: async f => { const w = []; const r = await f({ get: async x => { assert(!w.length); return snap(x.p); }, set: (x, v, o) => w.push(() => set(x.p, v, o)), update: (x, v) => w.push(() => up(x.p, v)) }); w.forEach(a => a()); return r; } };
 }
 const ini = {
