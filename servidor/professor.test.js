@@ -13,7 +13,7 @@ function monta() {
   const auth = { getUserByEmail: async e => { const u = Object.entries(U).find(([, x]) => x.email === e); if (!u) throw Object.assign(new Error(), { code: 'auth/user-not-found' }); return { uid: u[0] }; }, createUser: async o => { const uid = 'u' + ++n; U[uid] = o; return { uid }; }, updateUser: async (i, o) => { Object.assign(U[i], o); }, deleteUser: async i => { delete U[i]; } };
   Object.assign(D, { 'modalidades/pilates': { nome: 'Pilates' }, 'modalidades/cross': { nome: 'Cross' }, 'planos/pm': { nome: 'PILATES 2X - Manhã', mods: ['pilates'], lim: { pilates: 2 } }, 'planos/pt': { nome: 'PILATES 2X - Tarde/Noite', mods: ['pilates'], lim: { pilates: 2 } }, 'planos/cr': { nome: 'LITE', mods: ['cross'] } });
   for (const h of ['07:00', '08:00', '18:30']) D['aulas/p' + h.slice(0, 2)] = { mod: 'pilates', hora: h, fim: '', dias: [1, 2, 3, 4], vagas: 4 }; D['aulas/x'] = { mod: 'cross', hora: '07:00', dias: [1], vagas: 9 };
-  const al = (i, fim, fixo, pl = 'pm', x = {}) => { D['clientes/' + i] = { nome: i, cpf: '111', telefone: '279', contratos: { k: { planoId: pl, plano: D['planos/' + pl].nome, inicio: '2026-11-01', fim, ...x } }, ...(fixo ? { fixo: { hora: fixo[0], dias: fixo[1], desde: '2026-11-01' } } : {}) }; };
+  const al = (i, fim, fixo, pl = 'pm', x = {}) => { D['clientes/' + i] = { nome: i, cpf: '111', telefone: '(27) 99999-0000', contratos: { k: { planoId: pl, plano: D['planos/' + pl].nome, inicio: '2026-11-01', fim, ...x } }, ...(fixo ? { fixo: { hora: fixo[0], dias: fixo[1], desde: '2026-11-01' } } : {}) }; };
   const S = criar({ db, auth, APAGA, agora: () => new Date('2026-12-29T10:00:00-03:00') }), M = { uid: 'pm', nome: 'Manhã', turno: 'm' }; // terca-feira
   return { D, U, S, M, al, ...S.doProf, ...S.daEquipe };
 }
@@ -24,7 +24,7 @@ test('agenda: so o turno, com dias que faltam, vencido, bloqueado 10 dias e inat
   assert.deepEqual(t.al.sort(), ['ativa', 'ultimo', 'venceuontem']); assert.deepEqual(v.dias.map(y => y.d), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04']); assert.ok(v.dias.every(d => d.turmas.every(y => y.hora < '12')));
   assert.equal(a('ativa').n, 12); assert.equal(a('venceuontem').st, 'venceu'); assert.equal(a('ultimo').st, 'bloq'); assert.equal(a('ultimo').n, -11); assert.equal(a('ultimo').sai, 1);
   assert.deepEqual(v.avisos.map(y => [y.cid, y.fora]), [['saiu', '2026-12-29']]); // o antigo nao vira aviso
-  assert.ok(!/111|279/.test(JSON.stringify(v))); // CPF e telefone nunca saem
+  assert.equal(a('ativa').zap, '5527999990000'); assert.ok(!/cpf|"111"/.test(JSON.stringify(v))); // o CPF nunca sai
   await x.ciente(x.M, { cid: 'saiu', fora: '2026-12-29' }); assert.equal((await x.ver(x.D['professores/pm'] && { ...x.M, ...x.D['professores/pm'] })).avisos.length, 0);
 });
 test('encerrado pela equipe avisa, suspenso fica, feriado e reposicao aparecem', async () => {
@@ -34,7 +34,7 @@ test('encerrado pela equipe avisa, suspenso fica, feriado e reposicao aparecem',
 });
 test('lista para incluir: ativos do turno, com ou sem horario', async () => {
   const x = monta(); x.al('b', '2027-01-10'); x.al('a', '2027-01-10', ['07:00', [2, 4]]); x.al('bloq', '2026-12-20'); x.al('tarde', '2027-01-10', null, 'pt'); x.al('cross', '2027-01-10', null, 'cr');
-  assert.deepEqual((await x.alunos(x.M)).al.map(y => y.cid), ['a', 'b']);
+  const l = (await x.alunos(x.M)).al; assert.deepEqual(l.map(y => y.cid), ['a', 'b']); assert.ok(!/27/.test(JSON.stringify(l).replace(/2027/g, ''))); // telefone so de quem esta na agenda
 });
 test('incluir, remanejar e tirar mudam o mesmo cadastro do sistema e ficam anotados', async () => {
   const x = monta(); x.al('a', '2027-01-10'); await x.mudar(x.M, { cid: 'a', hora: '07:00', dias: [4, 2] }); assert.deepEqual(x.D['clientes/a'].fixo, { hora: '07:00', dias: [2, 4], desde: '2026-12-29' });

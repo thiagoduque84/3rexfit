@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Liga o app dos professores de Pilates (/pilates/) e atualiza os pagamentos (horario fixo do Pilates no app do aluno). Rodar no Google Cloud Shell. Pode rodar de novo.
+# Para atualizar so o servidor dos professores: bash professor.sh so
 set -euo pipefail
 PROJ=rex-fit-10f0d; REG=southamerica-east1; URL="https://$REG-$PROJ.cloudfunctions.net/professor"
 PARA() { echo; echo "Parei aqui e nada do que ja funcionava mudou. Mande esta tela para o Claude."; exit 1; }
@@ -13,6 +14,7 @@ SA="$(gcloud functions describe professor --gen2 --project "$PROJ" --region "$RE
 gcloud projects add-iam-policy-binding "$PROJ" --member "serviceAccount:$SA" --role roles/firebaseauth.admin --condition=None --quiet >/dev/null </dev/null || PARA
 OK=""; for _ in 1 2 3 4 5 6; do [[ "$(curl -s -m 40 "$URL" </dev/null)" == '{"ok":true}' ]] && { OK=1; break; }; sleep 10; done
 [[ -n "$OK" ]] || PARA
+[[ "${1:-}" == so ]] && { echo; echo "PRONTO! O app dos professores esta atualizado: https://3rexfit.web.app/pilates/"; exit 0; }
 echo "2/3 Ligando o endereco 3rexfit.web.app/pilates (mais uns 3 minutos)..."
 INSTALA site 30s 5 || PARA
 echo "3/3 Atualizando os pagamentos..."
