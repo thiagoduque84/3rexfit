@@ -14,6 +14,9 @@ const JA_ASSUMIDA = /^(A equipe respondeu pelo celular|Assumida pela tela)/;
 const PASSOU = 'Vou passar o seu atendimento pra alguém da equipe, tá? Aguarda um pouquinho, que já te respondem por aqui.';
 const AGUARDE = 'Já chamei a equipe, tá? Aguarda só mais um pouquinho, que te respondem por aqui.';
 /* Ninguem da equipe respondeu nesse tempo: a Duda reassume sozinha. */
+/* Vai junto com todo link da experimental: quem tem parceiro reserva por ele, sem experimental. */
+const OBS_PARCEIRO = '*Importante:* quem usa Wellhub (Hub) ou TotalPass não pode fazer aula experimental. Nesse caso, Cross e HYROX você reserva pelo aplicativo deles e faz o check-in ao chegar. Na musculação, é só chegar e fazer o check-in.';
+const comParceiro = r => r.resposta.includes('/agendar/') && !r.resposta.includes(OBS_PARCEIRO) ? { ...r, resposta: r.resposta + '\n\n' + OBS_PARCEIRO } : r;
 const REASSUME = 5 * 60e3;
 /* A pessoa recebeu informacoes e parou de responder: a Duda pergunta, uma vez, se ela quer fazer uma experimental. O link so vai se ela mostrar interesse. */
 const CONVIDA = 5 * 60e3, CONVIDA_ATE = 30 * 60e3, CONVIDA_DE_NOVO = 30 * 24 * 60 * 60e3;
@@ -112,7 +115,7 @@ ${Object.values(mods).filter(m => fatos.regra(fatos.chave(m.nome)) === 'gratis')
 - Pilates: não tem experimental marcada por aqui; quem cuida é a equipe.
 - Diária, para treinar um dia sem plano: ${brl(DIARIA)}.
 Você NÃO marca aula experimental: quem marca é a própria pessoa que vai treinar, neste link: ${AGENDAR}
-Quando alguém quiser marcar, para si ou para outra pessoa, mande o link e diga que é só escolher a modalidade, o dia e o horário. Não pergunte dia nem horário. Se perguntarem se há vaga ou quais os horários, veja com ver_horarios_experimental e mande o link junto. Nunca diga que ficou marcada.
+Quando alguém quiser marcar, para si ou para outra pessoa, mande o link e diga que é só escolher a modalidade, o dia e o horário. Não pergunte dia nem horário. Se perguntarem se há vaga ou quais os horários, veja com ver_horarios_experimental e mande o link junto. Nunca diga que ficou marcada. O aviso de que quem usa Wellhub ou TotalPass não faz experimental vai sozinho junto com o link: não escreva.
 </aula_experimental>
 <informacoes_da_academia>\n${[txt(cfg.endereco, 500) && 'Endereço: ' + txt(cfg.endereco, 500), txt(cfg.funciona, 500) && 'Funcionamento: ' + txt(cfg.funciona, 500), txt(cfg.info, 8000)].filter(Boolean).join('\n') || 'Nada informado.'}\n</informacoes_da_academia>
 <respostas_da_equipe>
@@ -587,7 +590,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (f.erros >= 2) return equipe('Precisa de ajuda para completar o cadastro');
     await guarda({ ficha: { ...f, dados, erros: f.erros + 1 } }); return sai(DENOVO[f.passo] + ' ' + PERGUNTA[f.passo]);
   }
-  async function pensar(p) { return comAviso(pedeNome(await pensa(p), p)); }
+  async function pensar(p) { return comAviso(pedeNome(comParceiro(await pensa(p)), p)); }
   async function pensa({ cfg, msgs, quem, tel, est, conv, simula }) {
     const fer0 = async x => { Object.assign(est, x); if (!simula) await ref(conv).set(x, { merge: true }); };
     const { eu } = quem, ult = msgs.filter(m => m.de === 'ia').at(-1)?.txt || '', disse = !eu && est.adulto && !est.ficha ? lerNome(msgs.at(-1).txt, CHAMAR.test(ult), quem.zap) : ''; if (disse) await fer0({ chamar: disse });
@@ -627,7 +630,7 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     }
     if (est.ficha && est.ficha.para !== 'treino' && !sd) { const r = await preencher(t, est, planos, fer); if (r) return r; }
     if (eu && !outra && !est.ficha && !sd && treino.querTroca(t)) { const z = await fer.abrirTroca(false); return { resposta: z.diz, passar: !!z.passar, motivo: z.motivo || '', interessado: false, priv: true }; }
-    const conversa = msgs.slice(0, -1).slice(-4).map(m => m.txt).join('\n'), R = { mods, diaria: DIARIA, link: AGENDAR }, exp = est.ficha || antes || marcadas.length && !outra ? '' : fatos.perguntaExperimental(t, conversa, R) || fatos.pedeExperimental(t, conversa, R);
+    const conversa = msgs.slice(0, -1).slice(-4).map(m => m.txt.replace(OBS_PARCEIRO, '')).join('\n'), R = { mods, diaria: DIARIA, link: AGENDAR }, exp = est.ficha || antes || marcadas.length && !outra ? '' : fatos.perguntaExperimental(t, conversa, R) || fatos.pedeExperimental(t, conversa, R);
     if (exp) return { resposta: exp, passar: false, motivo: '', interessado: true };
     const convite = !est.ficha && !antes && msgs.filter(m => m.de === 'ia').at(-1)?.convite, rc = convite ? fatos.respondeConvite(t, [...dela, t].join('\n'), R) : '';
     if (rc) return { resposta: rc, passar: false, motivo: '', interessado: rc.includes(AGENDAR) };
