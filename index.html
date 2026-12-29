@@ -3025,6 +3025,7 @@ function treCard(c,id,t,vis){const E=CP.trEd?.id===id?CP.trEd:null;if(E)t=E.d;el
     <div class="tr-a"><button class="${E?.dados?'':'p'}" data-ed="${esc(id)}"><span class="mi">${E?.dados?'check':'edit'}</span>${E?.dados?'Fechar dados':'Editar dados'}</button><button data-ns="${esc(id)}"><span class="mi">add</span>Nova série</button>${t.auto&&c.anam?`<button data-rf="${esc(id)}"><span class="mi">auto_awesome</span>Montar de novo</button>`:''}<a class="btn o" target="_blank" rel="noopener" href="${esc(wa(c.telefone,treinoTxt(c,t)))}">${WA} Enviar no WhatsApp</a>${id==='__novo'?'':`<button class="l" data-dt="${esc(id)}">Apagar</button>`}</div>
     ${id==='__novo'||nx?`<p class="tr-dica"><span class="mi">touch_app</span>Clique no nome do exercício para editar aqui mesmo. Clique na imagem para ver o vídeo.</p>`:''}
     ${t.obs&&!E?.dados?`<div class="tr-o"><span class="mi">info</span><span>${esc(t.obs)}</span></div>`:''}
+    ${E?.dados?'':seqEq(c,id,ss)}
     ${txCols(ss,E)}${E?`<div class="tr-sv"${E.sujo?'':' hidden'}><b>Alterações não salvas</b><button class="bcn" data-cx>Cancelar</button><button class="bsv p" data-sv>Salvar treino</button></div>`:''}</div>`:''}</section>`}
 /* ---------- 3REX FIT PRO (app do professor) ---------- */
 let PRO={prof:'',day:'',aid:null,u:[],ag:{}};
@@ -3061,6 +3062,7 @@ function proAlunos(el){PRO.fil=PRO.fil||'todos';const c=PRO.cid&&S.cli[PRO.cid];
    <h3 class="ap-h">${pa?'Acesso':v.length>1?'Contratos':'Contrato'}</h3>
    ${pa?`<div class="ap-card"><div><b>Diária ${pa}</b><small>${dParc(c)?'Válida até a meia-noite de hoje':'Libera quando fizer check-in no app '+pa}</small></div><span class="tag ${dParc(c)?'ok':''}">${dParc(c)?'Liberado hoje':'Aguardando'}</span></div>`:''}
    ${v.map(k=>{const[s,cl]=kStat(k),n=daysTo(k.fim);return `<div class="ap-card pro-k"><div class="pro-k1"><b>${esc(k.plano)}</b><span class="tag ${cl}">${esc(s)}</span></div><small>${fd(k.inicio)} a ${fd(k.fim)} · ${n>1?'faltam '+n+' dias':n===1?'falta 1 dia':n===0?'vence hoje':'venceu há '+-n+' dia'+(n<-1?'s':'')}</small>${encProg(k)?'':`<button class="ap-btn" data-pren="${esc(k.venda)}"><span class="mi">${kEnc(k)?'add_shopping_cart</span> Vender plano':'autorenew</span> Renovar'}</button>`}</div>`}).join('')||(pa?'':'<div class="ap-card ap-mut">Nenhum contrato ainda.</div>')}
+   ${seqPro(c)}
    <button class="ap-btn bsv" id="pvd"><span class="mi">add_shopping_cart</span> Vender plano</button>
    <button class="ap-btn pro-o" id="ped"><span class="mi">edit</span> Editar cadastro</button>
    <button class="ap-btn pro-o xc" id="pxc"><span class="mi">delete</span> Excluir cadastro</button>
@@ -4057,7 +4059,7 @@ function loginAP(){$('aph').innerHTML='';$('apn').innerHTML='';const el=$('apc')
 function closeAP(){stopRT();if(AP){AP.u.forEach(u=>u());AP.u=[];AP.off=true}}
 function openAP(cid){const keep=AP&&!AP.off?{tab:AP.tab,logged:AP.logged}:{};if(AP)AP.u.forEach(u=>u());
   AP={cid,logged:keep.logged??true,tab:keep.tab||'inicio',day:today(),tid:null,ses:null,open:null,wk:{},tre:{},ava:{},ag:{},u:[]};
-  AP.u.push(db.collection('clientes/'+cid+'/treinos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.treAll=o;AP.tre=tVis(o);fill()},errSnap));
+  AP.u.push(db.collection('clientes/'+cid+'/treinos').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.treAll=o;AP.tre=tVis(o);if(!AP.seqOk&&s.docs.length){AP.seqOk=1;seqSobe()}fill()},errSnap));
   AP.u.push(db.collection('clientes/'+cid+'/avaliacoes').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());AP.ava=o;fill()},errSnap));
   if(ROSA?.cid===cid)AP.ros=ROSA.v;else if(fPode())AP.u.push(db.doc('rostos/'+cid).onSnapshot(s=>{if(AP&&AP.cid===cid){AP.ros=s.exists?s.data():null;fill()}},()=>{}));
   for(let i=0;i<7;i++){const d=addD(today(),i);AP.u.push(subMap('agenda/'+d,l=>{AP.ag[d]=l;if(window.HOST?.mode==='aluno')S.wk[d]=l;fill()}))}
@@ -4149,14 +4151,24 @@ let RT=null;
 function beep(f=880,d=.18){try{const A=beep.c=beep.c||new (window.AudioContext||window.webkitAudioContext)();const o=A.createOscillator(),g=A.createGain();o.frequency.value=f;o.connect(g);g.connect(A.destination);g.gain.setValueAtTime(.25,A.currentTime);o.start();o.stop(A.currentTime+d)}catch(e){}}
 /* última carga usada em cada exercício: fica guardada no celular do aluno */
 const kgLe=()=>{try{return JSON.parse(localStorage.getItem('3rexKg:'+AP.cid)||'{}')}catch(e){return {}}};
-/* sequência das séries: guarda no celular do aluno as que ele concluiu, e a próxima é a que vem depois da última. Na equipe não aparece, porque lá não se sabe o que o aluno fez */
+/* sequência das séries: a próxima é a que vem depois da última concluída. Fica na ficha do aluno (campo seq, por treino); o celular só guarda o que ainda não subiu, e sobe quando o app abre de novo */
 let seqM={};
-const seqK=()=>'3rexSeq:'+AP.cid,seqLe=()=>{try{return JSON.parse(localStorage.getItem(seqK())||'{}')}catch(e){return seqM}};
+const seqK=()=>'3rexSeq:'+AP.cid,seqSt=o=>{seqM=o;try{Object.keys(o).length?localStorage.setItem(seqK(),JSON.stringify(o)):localStorage.removeItem(seqK())}catch(e){}},seqLoc=()=>{try{return JSON.parse(localStorage.getItem(seqK())||'{}')||{}}catch(e){return seqM}};
+const seqL=(c,tid)=>{const l=c?.seq?.[tid];return Array.isArray(l)?l.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)):[]};
+const seqLe=tid=>{const l=seqL(S.cli[AP.cid],tid),k=x=>x.d+'|'+x.n,t=new Set(l.map(k));return[...l,...(seqLoc()[tid]||[]).filter(x=>!t.has(k(x)))].map((x,i)=>[x,i]).sort((a,b)=>a[0].d.localeCompare(b[0].d)||a[1]-b[1]).map(x=>x[0]).slice(-24)};
 const seqPos=(ss,x)=>ss[x.i]?.nome===x.n?x.i:ss.findIndex(s=>s.nome===x.n);
-function seqDe(tid){const ss=AP.tre[tid]?.sessoes||[];if(window.HOST?.mode!=='aluno'||!ss.length)return null;const l=seqLe()[tid]||[],u=l[l.length-1];
-  return{px:u?(seqPos(ss,u)+1)%ss.length:0,hoje:l.filter(x=>x.d===today()).map(x=>seqPos(ss,x)).filter(i=>i>=0)}}
-function seqGuarda(tid,i,ok){const ss=AP.tre[tid]?.sessoes||[],o=seqLe(),l=(o[tid]||[]).filter(x=>!(x.d===today()&&seqPos(ss,x)===i));if(ok)l.push({d:today(),i,n:ss[i].nome});
-  o[tid]=l.slice(-12);for(const k in o)if(k!==tid&&!(AP.treAll||AP.tre)[k])delete o[k];seqM=o;try{localStorage.setItem(seqK(),JSON.stringify(o))}catch(e){}}
+const seqPx=(ss,l)=>l.length?(seqPos(ss,l[l.length-1])+1)%ss.length:0;
+function seqDe(tid){const ss=AP.tre[tid]?.sessoes||[];if(window.HOST?.mode!=='aluno'||!ss.length)return null;const l=seqLe(tid);
+  return{px:seqPx(ss,l),hoje:l.filter(x=>x.d===today()).map(x=>seqPos(ss,x)).filter(i=>i>=0)}}
+function seqSobe(){const cid=AP.cid,o=seqLoc(),ids=Object.keys(o);if(!ids.length||window.HOST?.mode!=='aluno')return;const j=JSON.stringify(o),v={};ids.forEach(t=>{if(AP.treAll?.[t])v[t]=seqLe(t)});
+  Object.keys(S.cli[cid].seq||{}).forEach(t=>{if(!AP.treAll?.[t])v[t]={__delete__:true}});
+  db.doc('clientes/'+cid).update({seq:v}).then(()=>{if(AP?.cid===cid&&JSON.stringify(seqLoc())===j)seqSt({})}).catch(()=>{})}
+function seqGuarda(tid,i,ok){const ss=AP.tre[tid]?.sessoes||[],l=seqLe(tid).filter(x=>!(x.d===today()&&seqPos(ss,x)===i));if(ok)l.push({d:today(),i,n:ss[i].nome});
+  S.cli[AP.cid].seq={...S.cli[AP.cid].seq,[tid]:l};seqSt({...seqLoc(),[tid]:l});seqSobe()}
+/* o que a equipe vê */
+const seqDia=x=>`<b>Série ${esc(x.n)}</b> ${x.d===today()?'hoje':fd(x.d).slice(0,5)}`;
+function seqEq(c,id,ss){const l=seqL(c,id);if(!l.length)return '';const p=ss[seqPx(ss,l)];return `<div class="tr-o"><span class="mi">check_circle</span><span>Treinos concluídos no app: ${l.slice(-6).reverse().map(seqDia).join(' · ')}${p&&ss.length>1?`<br>Próximo: <b>Série ${esc(p.nome)}</b>`:''}</span></div>`}
+function seqPro(c){const l=Object.keys(c.seq||{}).flatMap(t=>seqL(c,t)).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,6);return l.length?`<h3 class="ap-h">Treinos concluídos</h3><div class="ap-card"><div>${l.map(x=>`<small>${seqDia(x).replace('<b>','<b style="display:inline;font-size:inherit">')}</small>`).join('')}</div></div>`:''}
 function seqTxt(tid){const q=seqDe(tid),ss=AP.tre[tid]?.sessoes||[];if(!q||ss.length<2)return '';const h=q.hoje[q.hoje.length-1],n=esc(ss[q.px].nome);return h===undefined?`Treino de hoje: <b style="display:inline;font-size:inherit">Série ${n}</b>`:`Série ${esc(ss[h].nome)} concluída hoje · próxima: Série ${n}`}
 const kgUlt=n=>{const x=kgLe()[exKey(n)];return x?(x.d===today()?x.a:x)||null:null};
 function kgGuarda(n,kg){if(!kg.some(Boolean))return;try{const o=kgLe(),k=exKey(n),x=o[k];o[k]={d:today(),kg:[...kg].map(v=>v||''),...(x?{a:x.d===today()?x.a||null:{d:x.d,kg:x.kg}}:{})};localStorage.setItem('3rexKg:'+AP.cid,JSON.stringify(o))}catch(e){}}
