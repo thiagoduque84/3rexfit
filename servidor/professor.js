@@ -1,6 +1,6 @@
 'use strict';
 /* App dos professores de Pilates (/pilates/). O professor nunca le nem grava no banco direto: tudo passa por aqui, e so sai daqui o que a tela dele usa
-   (nome, plano, vencimento e horario dos alunos do turno dele). O horario e o mesmo clientes/{cid}.fixo da agenda do sistema: mudou em um lugar, mudou no outro. */
+   (nome, plano, vencimento, horario e WhatsApp dos alunos que estao na agenda do turno dele). O horario e o mesmo clientes/{cid}.fixo da agenda do sistema: mudou em um lugar, mudou no outro. */
 const { NOVA, SITE, raizDe, erro, soma } = require('./pagamento');
 const { agoraBR } = require('./nucleo');
 const { regras, tudo, turno, noTurno, igual, DIAS, LIM } = require('./pilates');
@@ -9,6 +9,8 @@ const refOk = s => typeof s === 'string' && /^[\w-]{1,128}$/.test(s);
 const sem = d => new Date(d + 'T12:00:00Z').getUTCDay(), entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const br = d => String(d).split('-').reverse().join('/');
 const quando = f => f ? f.dias.map(d => DIAS[d]).join(', ').replace(/, ([^,]*)$/, ' e $1') + ' às ' + f.hora : '';
+/* numero para o link do WhatsApp, com o 55; '' = cadastro sem telefone que sirva */
+const zap = t => { const d = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); return /^\d{10,11}$/.test(d) ? '55' + d : /^55\d{10,11}$/.test(d) ? d : ''; };
 const nomeTurno = t => t === 'm' ? 'da manhã' : 'da tarde e noite';
 const cancelou = (k, dia) => !!k.cancelado && k.cancelado.data <= dia;
 const acabou = (k, dia) => cancelou(k, dia) || dia > soma(k.fim, LIM);
@@ -38,7 +40,7 @@ function criar({ db, auth, APAGA, agora = () => new Date() }) {
     const gr = grade(B, p.turno), al = [], avisos = [], C = {};
     for (const x of q.docs) {
       const c = x.data(), s = situacao(B, c, t.dia);
-      if (s) { C[x.id] = { c, s }; al.push(ficha(x.id, c, s)); continue; }
+      if (s) { C[x.id] = { c, s }; al.push({ ...ficha(x.id, c, s), zap: zap(c.telefone) }); continue; }
       const k = B.contratos(c)[0]; if (!k) continue;
       const fora = [soma(k.fim, LIM + 1), k.cancelado?.data].filter(Boolean).sort()[0];
       if (p.vistos?.[x.id] !== fora && entre(fora, t.dia) <= 30) avisos.push({ cid: x.id, nome: c.nome || '', hora: quando(c.fixo), fim: k.fim, encerrou: cancelou(k, t.dia), fora });
