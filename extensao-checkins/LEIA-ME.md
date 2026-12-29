@@ -11,4 +11,6 @@ Plano B enquanto a integração oficial do Wellhub e da TotalPass não sai. De 2
 
 Instalar em **um só computador**: `chrome://extensions` > Modo do desenvolvedor > Carregar sem compactação > esta pasta.
 
+Atualizar: trocar os arquivos da pasta e clicar na setinha do programinha em `chrome://extensions`.
+
 Testes: `node --test testes/extensao.test.js`
