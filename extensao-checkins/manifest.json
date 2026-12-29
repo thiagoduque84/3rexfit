@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "3REX FIT · Diárias do Wellhub e TotalPass",
+  "short_name": "3REX Diárias",
+  "description": "Lê os check-ins já validados no Wellhub e na TotalPass e ativa a diária do aluno no 3REX FIT.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["alarms", "notifications", "scripting", "storage", "tabs"],
+  "host_permissions": ["https://partners.gympass.com/*", "https://booking.totalpass.com/*", "https://thiagoduque84.github.io/*"],
+  "background": { "service_worker": "fundo.js" },
+  "action": { "default_popup": "painel.html", "default_title": "3REX Diárias" },
+  "icons": { "48": "icone-48.png", "192": "icone-192.png" }
+}
