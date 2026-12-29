@@ -2,6 +2,8 @@
 /* Montador de treinos e troca de treino pela conversa. Grava no sistema igual ao questionario do app, com a mesma espera e a mesma liberacao do professor.
    O bloco entre as marcas e copia exata do que esta em index.html, aluno/index.html e pro/index.html: mude nos quatro. O teste compara. */
 const { agoraBR } = require('./nucleo'), { soma } = require('./pagamento');
+/* igual ao das paginas */
+const exKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,150)||'x';
 /*<montador>*/
 /* nível: a iniciante, b intermediário, c avançado · evita: j joelho, l coluna, o ombro */
 const TG={
@@ -62,23 +64,85 @@ function tEvolui(r,pf){const nv=tNivel(r);if(!pf||pf.niv!==nv)return{nv,k:1};let
 /* quem precisa do professor antes de o treino aparecer */
 function tConferir(r,idd){const m=[];if((r.dor||[]).some(x=>x!=='nao'))m.push('dor ou lesão');if((r.sau||[]).some(x=>x!=='nao'))m.push('condição de saúde');if(idd===null||idd===undefined)m.push('idade não cadastrada');else if(idd<16)m.push('menor de 16 anos');else if(idd>=60)m.push('60 anos ou mais');return m}
 const tTempo=ex=>Math.round((300+ex.reduce((s,e)=>s+(+e.s)*(40+(+e.i))+60,0))/60);
-/* ant: exercícios do treino anterior (os que ainda não foram usados vêm primeiro) · ev: {nv,k,subiu} · idd: idade */
-function montaTreino(r,ant,ev,idd){const{nv,k,subiu}=ev||{nv:tNivel(r),k:1},d=Math.max(1,Math.min(6,+r.dias||3)),dor=(r.dor||[]).filter(x=>'jlo'.includes(x)&&x.length===1),f=r.foco||'tudo',ob=TX[r.obj]?r.obj:'saude';
+/* o que o nível, o objetivo e a saúde pedem: vale para o treino do zero e para o que parte do atual */
+function tAlvo(r,ev,idd){const{nv,k,subiu}=ev||{nv:tNivel(r),k:1},d=Math.max(1,Math.min(6,+r.dias||3)),dor=(r.dor||[]).filter(x=>'jlo'.includes(x)&&x.length===1),f=r.foco||'tudo',ob=TX[r.obj]?r.obj:'saude';
   const saude=(r.sau||[]).some(x=>x!=='nao')||(idd!==undefined&&idd!==null&&(idd<16||idd>=60)),leve=saude||(r.dor||[]).some(x=>x!=='nao'),fs=nv==='c'&&!leve&&TFX[ob]?(k-1)%3:-1,X=fs<0?TX[ob][nv]:{...TX[ob][nv],...TFX[ob][fs]};
   /* quantos bi-sets e quantas técnicas por sessão */
   const nB=saude?0:nv==='a'?(k>=3&&!leve?1:0):nv==='b'?(ob==='forca'?1:k>=5&&!leve?3:ob==='emag'||k>=3?2:1):ob==='forca'?1:3,nT=leve||nv==='a'||ob==='forca'?0:nv==='b'?(k>=5?2:k>=2?1:0):2;
   const tec=(nv==='c'?[['Drop-set','Descida lenta'],['Rest-pause','Pico de contração'],['Drop-set','Rest-pause']]:[['Drop-set'],['Descida lenta'],['Drop-set']])[(k-1)%3];
+  return{nv,k,subiu,d,dor,f,ob,saude,leve,fs,X,nB,nT,tec,mx:nv==='c'?56:53,mn:nv==='c'?50:48}}
+/* técnicas na última série, do fim para o começo */
+function tTec(ex,nT,tec){let q=0;for(let i=ex.length-1;i>=0&&q<nT;i--){const e=ex[i],pr=ex[i-1],nx=ex[i+1];if(e.bs&&(!(pr&&pr.bs===e.bs)||nx&&nx.bs===e.bs))continue;if(e.o||!tGrupo(e.n)||/Abdominal|militar|Unilateral|Prancha|Plantar|Panturrilha|Barra Reta - Em|Smith|Livre|Testa - Barra|Supino|Stiff|Agachamento|Passada|Avanço|Afundo|Búlgaro|Remada C|Terra/.test(e.n))continue;e.tc=tec[q%tec.length];e.o=TEC[e.tc];q++}}
+/* ---- treino novo a partir do atual: analisa o que o aluno faz, mantém a base e avança um passo ---- */
+/* músculo pelo nome: também reconhece os nomes que vieram do Next Fit */
+const TGR=[['tri',/triceps/],['bi',/rosca(?!-punho|-de-punho)|biceps/],['abd',/abdominal|prancha/],['pant',/plantar|panturrilha|gemeos/],['ombro',/remada-alta|encolhimento|desenvolvimento|elevacao-(lateral|frontal)|crucifixo-inverso|pull-face|rotacao-|manguito|ombro/],['peito',/supino|crucifixo|flexao-de-braco|svend|voador|peck-deck/],['costas',/puxada|remada|pulldown|pullover|barra-fixa|hiperextensao/],['post',/flexora|stiff|terra|bom-dia/],['glut',/gluteo|pelvica|abdu|adutor|quadril|sumo/],['quad',/leg-|hack|sissy|extensora|agachamento|afundo|avanco|passada|bulgaro/]];
+const tGC={},tGrupo=n=>n in tGC?tGC[n]:tGC[n]=(()=>{const k=exKey(n);return Object.keys(TG).find(g=>TG[g].some(x=>exKey(x[0])===k))||(TGR.find(([,x])=>x.test(k))||[])[0]})();
+/* exercício fora da nossa lista: o que cada dor pede para evitar */
+const TDX={j:/agachamento|afundo|avanco|passada|bulgaro|extensora|sissy|hack|salto|step/,l:/agachamento(?!.*(?:guiado|smith))|terra|stiff|bom-dia|remada-(?:curvada|cavalinho)|hiperextensao|abdominal/,o:/supino|desenvolvimento|elevacao-(?:lateral|frontal)|crucifixo(?!-inverso)|paralela|mergulho|remada-alta|frances|testa|flexao-de-braco|pronada/};
+const TCOMP=/supino|agachamento|leg-press|leg-\d|leg-horizontal|hack|desenvolvimento|puxada|remada(?!-alta)|terra|stiff|pelvica|barra-fixa|afundo|avanco|passada|bulgaro/;
+const TBAIXO=['quad','post','glut','pant'],TPAR=[['bi','tri'],['quad','post'],['peito','costas'],['ombro','tri'],['ombro','bi'],['peito','tri'],['costas','bi'],['glut','pant'],['post','glut']];
+/* mesmo exercício escrito de outro jeito ("Voador" e "Crucifixo - Peck Deck"), para não repetir nem trocar seis por meia dúzia */
+const tPC={},tPal=n=>tPC[n]=tPC[n]||exKey(n).replace('voador','crucifixo-peck-deck').replace(/^extensora$/,'cadeira-extensora').replace('leg-horizontal','leg-press-horizontal').split('-').filter(x=>!/^(de|do|da|no|na|em|com|a|o|e|maquina|articulada|cama|pe|reta|cadeira)$/.test(x)).map(x=>x.replace(/o$/,'a'));
+const tIgual=(a,b)=>{a=tPal(a);b=tPal(b);if(!a.length||!b.length)return false;if(a.length>b.length)[a,b]=[b,a];return a.every(x=>b.includes(x))};
+const tMed=ex=>tTempo(ex.map(e=>({s:parseInt(e.s)||1,i:parseInt(e.i)||0})));
+/* dá para partir do atual? Não, se quase nada é reconhecido, se os dias por semana mudaram demais para a mesma divisão ou se falta a parte do corpo que o aluno quer */
+function tServe(at,d,foco){const S=(at?.sessoes||[]).filter(s=>(s.ex||[]).length),n=S.length;if(!n||n>6||n-d>=2||d-n>=3||(n===2&&d>=5)||(n===1&&d>=3))return false;
+  const t=S.flatMap(s=>s.ex),G=t.map(e=>tGrupo(e.n)).filter(Boolean),c=G.length,b=G.filter(g=>TBAIXO.includes(g)).length/c;return c>=4&&c>=t.length*.6&&(foco==='inf'?b>=.3:foco==='sup'?b<=.65:b>=.12&&b<=.8)}
+function evoluiTreino(r,at,A){const{nv,k,dor,saude,leve,fs,X,nB,nT,tec,mx,mn,f}=A,pes=r.sent==='pesado',calmo=pes||r.freq==='pouco';
+  const M={};Object.values(TG).forEach(l=>l.forEach(([n,l2,e2])=>M[exKey(n)]=[l2,e2]));
+  const S0=at.sessoes.filter(s=>(s.ex||[]).length),tem=new Set(S0.flatMap(s=>s.ex.map(e=>exKey(e.n)))),todos=S0.flatMap(s=>s.ex.map(e=>String(e.n))),evo={fica:0,troca:0,entra:0,sai:0};
+  const ruim=n=>dor.some(x=>M[exKey(n)]?M[exKey(n)][1].includes(x):TDX[x].test(exKey(n)));
+  /* séries por músculo na semana: mostra o que está faltando */
+  const vol={};S0.forEach(s=>s.ex.forEach(e=>{const g=tGrupo(e.n);if(g)vol[g]=(vol[g]||0)+(parseInt(e.s)||3)}));
+  const pega=(g,t,ex)=>{for(const tp of t==='P'?['P','S','I']:t==='S'?['S','I','P']:['I','S']){const L=(TK[tp][g]||[]).filter(n=>M[exKey(n)][0].includes(nv)&&!tem.has(exKey(n))&&!ruim(n)&&!todos.some(x=>tIgual(x,n)));const H=L.filter(n=>!ex.some(e=>tPal(e.n).slice(0,2).join()===tPal(n).slice(0,2).join())),Z=H.length?H:L;if(Z.length)return Z[(k-1)%Math.min(3,Z.length)]}return null};
+  const sess=S0.map((z,si)=>{
+    let ex=z.ex.map(e=>{const y={...e,n:String(e.n||''),s:String(e.s??''),r:String(e.r??''),c:String(e.c??''),i:String(e.i??''),o:Object.values(TEC).includes(e.o)?'':String(e.o??'')};delete y.tc;if(saude)delete y.bs;return y});
+    const gs=new Set(ex.map(e=>tGrupo(e.n)).filter(Boolean)),lim=Math.max(mx,tMed(z.ex)),novos=new Set();
+    const papel=()=>{const v={};return new Map(ex.map(e=>{const g=tGrupo(e.n);if(!g)return[e,''];if(!TCOMP.test(exKey(e.n)))return[e,'I'];if(v[g])return[e,'S'];v[g]=1;return[e,'P']}))};
+    const por=(e,n)=>{tem.add(exKey(n));todos.push(n);e.n=n;e.c='';e.o='';novos.add(e)};
+    /* bi-set que perdeu o par vira exercício normal; dentro do bi-set, só o último descansa */
+    const limpa=()=>ex.forEach((e,i)=>{if(!e.bs){if(e.i==='0'&&tGrupo(e.n))e.i='45';return}const a=ex[i-1]?.bs===e.bs,b=ex[i+1]?.bs===e.bs;if(!a&&!b){delete e.bs;if(!(+e.i>0))e.i='45'}else if(!b&&!(parseInt(e.i)>0))e.i='60'});
+    /* 1. dor: sai o que machuca, entra algo do mesmo músculo */
+    let quota=calmo||ex.length<4?0:ex.length>=7?2:1,P=papel();
+    ex=ex.filter(e=>{if(!ruim(e.n))return true;const g=tGrupo(e.n),n=g&&pega(g,P.get(e),ex);if(!n){evo.sai++;return false}por(e,n);evo.troca++;quota--;return true});
+    /* 2. variação: troca poucos complementares; os principais ficam, para a carga subir neles */
+    P=papel();const jaG=new Set();
+    for(let j=0;j<ex.length&&quota>0;j++){const e=ex[ex.length-1-(j+k-1)%ex.length],g=tGrupo(e.n);if(!g||P.get(e)==='P'||novos.has(e)||e.o||jaG.has(g))continue;const n=pega(g,P.get(e),ex);if(!n)continue;por(e,n);jaG.add(g);evo.troca++;quota--}
+    /* 3. sobra tempo: completa o músculo que está com menos séries, sem mudar a divisão do dia */
+    const cx=[...gs].some(g=>TBAIXO.includes(g)),cm=[...gs].some(g=>!TBAIXO.includes(g)&&g!=='abd'),pri=g=>f==='inf'?TBAIXO.includes(g):f==='sup'?!TBAIXO.includes(g)&&g!=='abd':false;
+    const nx=ex.length<4?3:calmo?0:2;for(let j=0;j<nx&&tMed(ex)<mn;j++){const L=Object.keys(TG).filter(g=>gs.has(g)||g==='abd'||(!vol[g]&&(TBAIXO.includes(g)?cx:cm))).sort((a,b)=>(vol[a]||0)-(pri(a)?4:0)-(vol[b]||0)+(pri(b)?4:0));
+      let e=null;for(const g of L){const n=pega(g,'I',ex);if(!n)continue;const[s,,i]=X.I;e={n:'',s:String(g==='abd'?3:s),r:/Prancha/.test(n)?(nv==='c'?'45 seg':'30 seg'):/Rosca 21/.test(n)?'21':g==='abd'||g==='pant'?'15':X.I[1],c:'',i:String(g==='abd'?45:i),o:''};if(tMed([...ex,e])>mx){e=null;continue}por(e,n);vol[g]=(vol[g]||0)+ +e.s;break}
+      if(!e)break;let p=ex.length;if(tGrupo(e.n)!=='abd')while(p>0&&['abd','pant'].includes(tGrupo(ex[p-1].n))&&!ex[p-1].bs)p--;ex.splice(p,0,e);evo.entra++}
+    limpa();P=papel();
+    /* 4. dose: caminha uma série por vez até o alvo do nível e do objetivo, sem tirar o que ele já faz */
+    for(const e of ex){const g=tGrupo(e.n),t=P.get(e);if(!g)continue;const[as,rp,ri]=X[t],s0=parseInt(e.s)||3,alvo=g==='abd'?3:as,v={s:e.s,r:e.r,i:e.i},nova=novos.has(e),solta=/[a-z]/i.test(e.r)||!e.r;
+      let s=pes?(s0>3?s0-1:s0):r.freq==='pouco'?s0:saude?Math.min(s0,alvo):s0<alvo?s0+1:s0;s=Math.min(5,Math.max(s,Math.min(s0,2)));
+      const cj=(x,n)=>{const p=String(x).split('/');return p.length<2?String(x):[...p,...Array(9).fill(p[p.length-1])].slice(0,n).join('/')};
+      const poe=n=>{e.s=String(n);if(nova&&/Prancha/.test(e.n))e.r=nv==='c'?'45 seg':'30 seg';else if(nova&&/Rosca 21/.test(e.n))e.r='21';else if(g==='abd'||g==='pant'){if(nova)e.r='15'}else if(nova||(!calmo&&!solta&&s0<=alvo&&!/21/.test(e.n)))e.r=cj(rp,n);else e.r=cj(v.r,n);if(!(e.bs&&e.i==='0')&&!pes)e.i=String(g==='abd'?45:ri)};
+      poe(s);if(s>s0&&tMed(ex)>lim)poe(s0);if(tMed(ex)>lim&&!nova)e.i=v.i}
+    /* 5. nível: no máximo um bi-set a mais por troca, com músculos que não brigam */
+    const gr=()=>{const o={};ex.forEach(e=>e.bs&&(o[e.bs]=o[e.bs]||[]).push(e));return Object.values(o)};
+    if(!calmo&&!saude&&gr().length<nB){const L=ex.filter(e=>!e.bs&&P.get(e)==='I'),par=TPAR.map(([a,b])=>[L.find(e=>tGrupo(e.n)===a),L.find(e=>tGrupo(e.n)===b)]).find(([a,b])=>a&&b)||(L.length>1&&tGrupo(L[0].n)!==tGrupo(L[1].n)?[L[0],L[1]]:null);
+      if(par){par.sort((a,b)=>ex.indexOf(a)-ex.indexOf(b));const[a,b]=par,id=Math.max(0,...ex.map(e=>+e.bs||0))+1;ex.splice(ex.indexOf(b),1);ex.splice(ex.indexOf(a)+1,0,b);a.s=b.s=String(Math.min(+a.s||3,+b.s||3));a.i='0';a.bs=b.bs=id}}
+    if(fs===2&&!calmo){const g=gr();if(!g.some(x=>x.length>2)){const u=g.find(x=>x.length===2&&!x.some(e=>tGrupo(e.n)==='abd')),c=ex.find(e=>!e.bs&&tGrupo(e.n)==='abd');if(u&&c){const b=u[1];ex.splice(ex.indexOf(c),1);ex.splice(ex.indexOf(b)+1,0,c);c.s=b.s;c.i=b.i;b.i='0';c.bs=b.bs}}}
+    /* 6. não passa do tempo: primeiro encurta o que entrou agora, do fim para o começo */
+    const volta=[...ex].reverse();for(const [q,fn] of [[e=>novos.has(e)&&!e.bs&&+e.i>60,e=>e.i='60'],[e=>!e.bs&&+e.s>3&&P.get(e)!=='P',e=>{e.s='3';e.r=e.r.split('/').slice(0,3).join('/')}],[e=>!e.bs&&+e.i>60&&P.get(e)!=='P',e=>e.i='60'],[e=>!e.bs&&+e.i>90,e=>e.i='90'],[e=>novos.has(e)&&!e.bs&&ex.length>4,e=>{ex.splice(ex.indexOf(e),1);evo.entra?evo.entra--:(evo.troca--,evo.sai++)}]])for(const e of volta)if(tMed(ex)>lim&&ex.includes(e)&&q(e))fn(e);
+    if(!calmo)tTec(ex,nT,tec);
+    evo.fica+=ex.filter(e=>!novos.has(e)).length;return{...z,nome:String(z.nome||'ABCDEF'[si]),ex}}).filter(s=>s.ex.length);
+  return{sess,evo,pes,calmo}}
+/* at: treino que o aluno faz hoje. Se der, o novo parte dele; senão, monta do zero dando preferência aos exercícios que ele já conhece · ev: {nv,k,subiu} · idd: idade */
+function montaTreino(r,at,ev,idd){const A=tAlvo(r,ev,idd),{nv,k,subiu,d,dor,f,ob,fs,X,nB,nT,tec,mx,mn}=A;if(tServe(at,d,f)){const z=evoluiTreino(r,at,A);if(z.sess.length)return tFecha(A,z.sess,z)}
+  const ant=(at?.sessoes||[]).flatMap(s=>(s.ex||[]).map(e=>e.n));
   const D=nv==='a'?(d===1?['full1']:d<=3?(f==='inf'?['full1','glu']:f==='sup'?['full1','up2']:['full1','full2']):f==='inf'?['legs','up1','glu']:['up1','legs']):{
    1:['full1'],2:f==='inf'?['legs','full2']:f==='sup'?['up1','full2']:['full1','full2'],
    3:f==='inf'?['legs','up1','glu']:f==='sup'?['up1','legs','up2']:ob==='forca'?['up1','legs','full2']:['push','legs','pull'],
    4:f==='inf'?['legs','up1','glu','up2']:f==='sup'?['push','legs','pull','arm']:['up1','legs','up2','glu'],
    5:f==='inf'?['legs','push','glu','pull','legs']:f==='sup'?['push','legs','pull','up2','arm']:['push','legs','pull','glu','up2'],
    6:f==='inf'?['legs','push','glu','pull','legs','up2']:f==='sup'?['push','legs','pull','push2','arm','pull2']:['push','legs','pull','push2','glu','pull2']}[d];
-  const M={};Object.values(TG).forEach(l=>l.forEach(([n,l2,e2])=>M[n]=[l2,e2]));const usado={},velho={};(ant||[]).forEach(n=>velho[n]=1);
-  const mx=nv==='c'?56:53,mn=nv==='c'?50:48;
+  const M={};Object.values(TG).forEach(l=>l.forEach(([n,l2,e2])=>M[n]=[l2,e2]));const usado={},velho={};ant.forEach(n=>velho[exKey(n)]=1);
   const sess=D.map((nome,si)=>{const ex=[],ns=new Set();let nb=0,bid=0,np=0,tr=0;
     const acha=(t,g)=>{for(const tp of [t,t==='P'?'S':'I','I','S']){const L=(TK[tp][g]||[]).filter(n=>M[n][0].includes(nv)&&!ns.has(n)&&!dor.some(x=>M[n][1].includes(x)));if(!L.length)continue;
-      return L.map((n,i)=>[n,(usado[n]||0)*6+(velho[n]&&!(t==='P'&&k%2===0)?4:0)+i*.9]).sort((a,b)=>a[1]-b[1])[0][0]}return null};
+      return L.map((n,i)=>[n,(usado[n]||0)*6-(velho[exKey(n)]?4:0)+i*.9]).sort((a,b)=>a[1]-b[1])[0][0]}return null};
     const faz=(n,t,g)=>{const[s,rp,i]=X[t],iso=/Prancha/.test(n),r21=/Rosca 21/.test(n);return{n,s:String(g==='abd'?3:s),r:iso?(nv==='c'?'45 seg':'30 seg'):r21?'21':g==='abd'||g==='pant'?'15':rp,c:'',i:String(g==='abd'?45:i),o:r21?'7 repetições na metade de baixo, 7 na metade de cima e 7 completas.':''}};
     const cabe=l=>tTempo([...ex,...l])<=mx,poe=l=>{l.forEach(e=>{ex.push(e);ns.add(e.n);usado[e.n]=(usado[e.n]||0)+1})};
     const um=(t,g)=>{if(t==='P'&&++np>2&&ob==='forca')t='S';const n=acha(t,g);if(!n)return;const e=faz(n,t,g);if(cabe([e]))poe([e]);else if(+e.s>3){e.s='3';e.r=e.r.split('/').slice(0,3).join('/');if(cabe([e]))poe([e])}};
@@ -89,12 +153,13 @@ function montaTreino(r,ant,ev,idd){const{nv,k,subiu}=ev||{nv:tNivel(r),k:1},d=Ma
         /* tri-set: na fase de intensidade, um por sessão, com o abdômen no lugar do descanso */
         if(fs===2&&ob!=='forca'&&!tr&&g!=='abd'&&g2!=='abd'){const t3=acha('I','abd');if(t3){const C=faz(t3,'I','abd'),i0=B.i;C.s=B.s;C.i=i0;B.i='0';C.bs=bid;if(cabe([C])){poe([C]);tr=1}else B.i=i0}}}}
     const g0=[...new Set(TM[nome].split('|').flatMap(x=>x.split(' ').slice(1)))];for(const g of [...g0,...g0].reverse()){if(tTempo(ex)>=mn)break;um('I',g)}
-    let q=0;for(let i=ex.length-1;i>=0&&q<nT;i--){const e=ex[i],pr=ex[i-1],nx=ex[i+1];if(e.bs&&(!(pr&&pr.bs===e.bs)||nx&&nx.bs===e.bs))continue;if(e.o||/Abdominal|militar|Unilateral|Prancha|Plantar|Panturrilha|Barra Reta - Em|Testa - Barra|Supino|Stiff|Agachamento|Passada|Avanço|Afundo|Búlgaro|Remada C|Terra/.test(e.n))continue;e.tc=tec[q%tec.length];e.o=TEC[e.tc];q++}
+    tTec(ex,nT,tec);
     return{nome:'ABCDEF'[si],ex}});
-  const L=sess.map(s=>s.nome).join('/'),NN={a:'Iniciante',b:'Intermediário',c:'Avançado'}[nv],OO={emag:'Emagrecimento',massa:'Hipertrofia',forca:'Força',saude:'Saúde'}[ob];
+  return tFecha(A,sess,null)}
+function tFecha({nv,k,subiu,d,ob,fs},sess,z){const L=sess.map((s,i)=>'ABCDEF'[i]).join('/'),NN={a:'Iniciante',b:'Intermediário',c:'Avançado'}[nv],OO={emag:'Emagrecimento',massa:'Hipertrofia',forca:'Força',saude:'Saúde'}[ob];
   const rod=d>sess.length?' Faça uma série por dia, na ordem, e depois recomece.':sess.length>1?' Faça uma série por dia, na ordem.':'';
   const temB=sess.some(s=>s.ex.some(e=>e.bs)),temT=sess.some(s=>s.ex.some((e,i)=>e.bs&&s.ex[i+1]?.bs===e.bs&&s.ex[i+2]?.bs===e.bs));
-  return{nome:'Treino '+L+' · '+OO,tipo:'Musculação',nivel:NN,ciclo:k,prog:TPROG[nv],obs:(subiu?'Parabéns, você subiu para o nível '+NN.toLowerCase()+'! ':'')+(nv==='a'?'Comece com carga leve e aumente aos poucos, sem perder a postura.':'Antes do primeiro exercício, faça 2 séries leves dele para aquecer.')+(fs>=0?' Fase de '+TF[fs].n.toLowerCase()+': '+TF[fs].t+'.':'')+(temB?' Bi-set: faça os dois exercícios em seguida e só depois descanse.':'')+(temT?' Tri-set: são três em seguida.':'')+rod+(ob==='emag'?' Se sobrar tempo, faça 10 minutos de esteira ou bicicleta.':'')+' Montado pelo sistema da 3REX. Sentiu dor ou ficou com dúvida? Fale com o professor.',sessoes:sess}}
+  return{nome:'Treino '+L+' · '+OO,tipo:'Musculação',nivel:NN,ciclo:k,prog:TPROG[nv],...(z?{evo:z.evo}:{}),obs:(z?'Feito a partir do seu treino anterior: '+[z.evo.fica&&z.evo.fica+(z.evo.fica>1?' exercícios continuam':' exercício continua'),z.evo.troca&&z.evo.troca+(z.evo.troca>1?' foram trocados por outros do mesmo músculo':' foi trocado por outro do mesmo músculo'),z.evo.entra&&z.evo.entra+(z.evo.entra>1?' entraram':' entrou'),z.evo.sai&&z.evo.sai+(z.evo.sai>1?' saíram':' saiu')].filter(Boolean).join(', ')+'. '+(z.pes?'Como estava pesado, ele vem mais leve. ':z.calmo?'Como o mês foi corrido, ele muda pouco. ':''):'')+(subiu?'Parabéns, você subiu para o nível '+NN.toLowerCase()+'! ':'')+(nv==='a'?'Comece com carga leve e aumente aos poucos, sem perder a postura.':'Antes do primeiro exercício, faça 2 séries leves dele para aquecer.')+(fs>=0?' Fase de '+TF[fs].n.toLowerCase()+': '+TF[fs].t+'.':'')+(temB?' Bi-set: faça os dois exercícios em seguida e só depois descanse.':'')+(temT?' Tri-set: são três em seguida.':'')+rod+(ob==='emag'?' Se sobrar tempo, faça 10 minutos de esteira ou bicicleta.':'')+' Montado pelo sistema da 3REX. Sentiu dor ou ficou com dúvida? Fale com o professor.',sessoes:sess}}
 /*</montador>*/
 const TDIAS = 30, norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9?]+/g, ' ').trim(), br = d => String(d).split('-').reverse().join('/');
 const espera = (x, iso) => !!x.auto && !x.lib && (!!x.conf || (x.liberaEm && iso < x.liberaEm));
@@ -192,7 +257,7 @@ function passo(f, t) {
 /* Monta e devolve o que gravar, com os mesmos campos do app. */
 function montar({ r, c, lista, dia, hora, agora, min, cedo }) {
   const s = situacao(lista, dia, agora.toISOString()), at = s.auto?.[1], idd = idade(c.nascimento, dia), m = tConferir(r, idd); if (cedo) m.push('troca antes do prazo');
-  const pf = at?.perf || null, ev = cedo ? { nv: pf?.niv || tNivel(r), k: +pf?.ciclo || 1 } : tEvolui(r, pf), x = montaTreino(r, at ? (at.sessoes || []).flatMap(z => (z.ex || []).map(e => e.n)) : [], ev, idd), lb = new Date(agora.getTime() + min * 60e3);
+  const pf = at?.perf || null, ev = cedo ? { nv: pf?.niv || tNivel(r), k: +pf?.ciclo || 1 } : tEvolui(r, pf), x = montaTreino(r, at || null, ev, idd), lb = new Date(agora.getTime() + min * 60e3);
   const tem = new Set(lista.map(z => z[0])); let id = 'auto'; for (let i = 0; tem.has(id); i++) id = 'auto-' + soma(dia, i);
   const anam = { niv: '', ...r, niv: ev.nv, visto: false, data: dia, hora, conf: m };
   return { id, anam, conf: m, liberaEm: lb, x: { ...x, perf: { obj: r.obj, niv: ev.nv, ciclo: ev.k, dias: String(r.dias), foco: r.foco, dor: (r.dor || []).filter(z => 'jlo'.includes(z) && z.length === 1) }, auto: true, lib: false, conf: m.length > 0, liberaEm: lb.toISOString(), criado: dia, alterado: dia, validade: soma(agoraBR(lb).dia, TDIAS) }, subiu: !!ev.subiu };
@@ -202,7 +267,7 @@ function recado({ x, conf, liberaEm, subiu }, dia) {
   if (conf.length) return `Prontinho! Seu treino novo já está no sistema, e um professor vai conferir com você antes de liberar${conf.some(z => /dor|saúde/.test(z)) ? ', por causa do que você me contou de dor ou saúde' : conf.includes('troca antes do prazo') ? ', porque o atual ainda está no prazo' : ''}. Fale com ele na sua próxima visita. Até lá, ${conf.some(z => /dor/.test(z)) ? 'não faça o que dói' : 'siga com o que você já faz'}.`;
   const q = agoraBR(liberaEm), ex = x.sessoes.flatMap(s => s.ex), grupos = s => Object.values(s.ex.reduce((o, e) => (e.bs && (o[e.bs] = (o[e.bs] || 0) + 1), o), {})), bi = Math.max(...x.sessoes.map(s => grupos(s).filter(n => n === 2).length)), tri = x.sessoes.some(s => grupos(s).includes(3)), tec = [...new Set(ex.map(e => e.tc).filter(Boolean))];
   const vem = [bi && (bi > 1 ? `até ${bi} bi-sets por treino` : 'um bi-set por treino'), tri && 'tri-set', ...tec.map(t => t.toLowerCase())].filter(Boolean), nv = x.nivel.toLowerCase();
-  return `Prontinho! ${subiu ? `E parabéns: você subiu para o nível ${nv}! ` : ''}Seu novo treino (${x.sessoes.map(s => s.nome).join('/')}, nível ${nv}) já está no sistema e aparece no app, na aba Treinos, ${q.dia === dia ? 'hoje' : 'no dia ' + br(q.dia)} às ${q.hora}.${vem.length ? ` Dessa vez ele vem com ${vem.join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : ''}\n\nNa primeira semana: ${x.prog[0].charAt(0).toLowerCase() + x.prog[0].slice(1)}`;
+  return `Prontinho! ${subiu ? `E parabéns: você subiu para o nível ${nv}! ` : ''}Seu novo treino (${x.nome.split(' · ')[0].replace('Treino ', '')}, nível ${nv}) já está no sistema e aparece no app, na aba Treinos, ${q.dia === dia ? 'hoje' : 'no dia ' + br(q.dia)} às ${q.hora}.${x.evo ? ` Parti do que você já faz: ${x.evo.fica} ${x.evo.fica > 1 ? 'exercícios continuam' : 'exercício continua'}${x.evo.troca ? ` e ${x.evo.troca} ${x.evo.troca > 1 ? 'mudaram' : 'mudou'} por outro do mesmo músculo` : ''}.` : ''}${vem.length ? ` Dessa vez ele vem com ${vem.join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : ''}\n\nNa primeira semana: ${x.prog[0].charAt(0).toLowerCase() + x.prog[0].slice(1)}`;
 }
 const FALTA = f => ({ antes: '"sim" ou "não"', igual: '"sim" ou "mudar"', dias: 'quantos dias por semana você treina' }[f.passo] || 'o número da opção') + `. A pergunta era: ${(f.passo === 'antes' ? 'quer trocar agora?' : f.passo === 'igual' ? 'continua com os mesmos objetivo e dias?' : CURTA[f.passo] || Q(f.passo)[1])}`;
-module.exports = { TG, TQ, montaTreino, tEvolui, tConferir, tNivel, tTempo, querTroca, musculacao, ler, comecar, passo, montar, recado, pergunta, situacao, vigentes, FALTA };
+module.exports = { TG, TQ, montaTreino, tServe, tGrupo, exKey, tEvolui, tConferir, tNivel, tTempo, querTroca, musculacao, ler, comecar, passo, montar, recado, pergunta, situacao, vigentes, FALTA };
