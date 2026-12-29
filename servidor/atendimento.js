@@ -15,7 +15,7 @@ const PASSOU = 'Vou passar o seu atendimento pra alguém da equipe, tá? Aguarda
 const AGUARDE = 'Já chamei a equipe, tá? Aguarda só mais um pouquinho, que te respondem por aqui.';
 /* Ninguem da equipe respondeu nesse tempo: a Duda reassume sozinha. */
 /* Vai junto com todo link da experimental: quem tem parceiro reserva por ele, sem experimental. */
-const OBS_PARCEIRO = '*Importante:* quem usa Wellhub (Hub) ou TotalPass não pode fazer aula experimental. Nesse caso, Cross e HYROX você reserva pelo aplicativo deles e faz o check-in ao chegar. Na musculação, é só chegar e fazer o check-in.';
+const OBS_PARCEIRO = 'Não marcamos aula experimental para alunos Wellhub e TotalPass. Se for o seu caso, reserve a aula pelo seu aplicativo e, ao chegar, faça o check-in na recepção. Para musculação, não precisa reservar.';
 const comParceiro = r => r.resposta.includes('/agendar/') && !r.resposta.includes(OBS_PARCEIRO) ? { ...r, resposta: r.resposta + '\n\n' + OBS_PARCEIRO } : r;
 const REASSUME = 5 * 60e3;
 /* A pessoa recebeu informacoes e parou de responder: a Duda pergunta, uma vez, se ela quer fazer uma experimental. O link so vai se ela mostrar interesse. */
