@@ -34,6 +34,9 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="sistema-32.png"><link rel="icon" type="image/png" sizes="48x48" href="sistema-48.png"><link rel="icon" type="image/png" sizes="192x192" href="sistema-192.png"><link rel="icon" type="image/png" sizes="512x512" href="sistema-512.png"><link rel="apple-touch-icon" href="sistema-180.png">
+<script>/* deixa instalar no celular. So no endereco novo: no do GitHub o sistema fica na raiz e tomaria os links do app do aluno.
+   O arquivo fica em links/ porque a porta do site (servidor/site.js) so libera arquivos assim dentro das pastas publicas */
+if(location.pathname.startsWith('/sistema/')){const l=document.createElement('link');l.rel='manifest';l.href='links/sistema.webmanifest';document.head.append(l)}</script>
 <style>#hostlg{position:fixed;inset:0;z-index:50;background:#0b0b0d;display:grid;place-items:center;padding:20px;overflow-y:auto}
 .hl-box{width:min(380px,100%);background:#fff;color:#111;border-radius:16px;padding:24px;display:grid;gap:12px;font:16px/1.5 Roboto,system-ui,sans-serif}
 .hl-logo{background:#000;border-radius:12px;padding:14px;display:flex;justify-content:center}.hl-logo .lg3 img{height:30px}.hl-logo .fit{height:24px}
