@@ -375,3 +375,34 @@ test('feriados: experimental so nos horarios que vao acontecer', async () => {
   await x.at.guardar(msg('m1', 'Quais os horários da experimental?')); await x.at.responder(T, 'm1');
   assert.doesNotMatch(v.split('Dias especiais')[0], /2026-12-28/); assert.match(v, /2026-12-30/); assert.match(m, /data 2026-12-31 \| turma e20261231-musc-0730 \| chegada das 07:30 às 10:30/); assert.doesNotMatch(m, /data 2027-01-01/);
 });
+
+const INFO = { ...OK, resposta: 'As aulas de Cross duram 50 minutos.' }, CINCO = 5 * 60e3;
+async function parou(o = {}, ...ts) { const x = monta({ usa: () => o.r || INFO, extra: o.extra || {}, adulto: true }); Object.assign(x.conv(), { chamar: 'Claudia', ...(o.d || {}) }); for (const [i, t] of (ts.length ? ts : ['como funciona o cross?', 'Quanto tempo de aula?']).entries()) await diz(x, 'c' + i, t); return x; }
+test('parou de responder: em 5 minutos pergunta da experimental, sem link, uma vez; com interesse, manda o link', async () => {
+  const x = await parou(), n = x.env.length; assert.equal(x.conv().vigia, true); x.t += CINCO - 1000; assert.equal(x.at.venceu(x.conv()), false); assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, n);
+  x.t += 1000; assert.equal(x.at.venceu(x.conv()), true); assert.equal(await x.at.vigiar(T), 'convidou para a experimental'); assert.equal(x.env.length, n + 1); assert.equal(x.env[n][1], 'E aí, Claudia, vamos marcar uma aula experimental pra você conhecer as nossas modalidades?');
+  x.t += CINCO * 2; assert.equal(await x.at.vigiar(T), ''); assert.equal(x.conv().vigia, false); const ia = x.ia.length;
+  assert.match(await diz(x, 'r1', 'Quero sim!'), /^Boa! É só escolher a modalidade, o dia e o horário por aqui: https:\S+agendar\/\?de=whatsapp\n\nNão marcamos aula experimental para alunos Wellhub/); assert.equal(x.ia.length, ia);
+  x.t += CINCO; assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, n + 2); // nao convida de novo
+});
+test('resposta ao convite: nao quer, e duvida vai para a IA', async () => {
+  for (const [t, e, usaIA] of [['Não, obrigada', /^Tudo bem!/, 0], ['quanto custa a aula?', /./, 1]]) { const x = await parou(); x.t += CINCO; await x.at.vigiar(T); const ia = x.ia.length; assert.match(await diz(x, 'r1', t), e); assert.equal(x.ia.length - ia, usaIA); if (usaIA) assert.match(x.ia.at(-1).estado, /perguntar se ela quer fazer uma aula experimental/); }
+  const h = await parou({}, 'como é o hyrox?'); h.t += CINCO; await h.at.vigiar(T); assert.match(await diz(h, 'r1', 'bora'), /HYROX é paga: R\$ 20,00[^]*agendar/);
+});
+test('convite nao sai quando nao cabe', async () => {
+  const cl = { 'clientes/c1': { nome: 'JOANA', telefone: '27999990000' } }, ld = { 'leads/l1': { tel: '27999990000', aulas: { a: { data: '2026-12-20', hora: '18:30' } } } };
+  for (const [nome, o, ...ts] of [['pilates', {}, 'como funciona o pilates?'], ['cross e pilates', {}, 'tem cross e pilates?'], ['wellhub', {}, 'aceitam wellhub no cross?'], ['sem interesse', {}, 'vocês têm estacionamento?'], ['vai pensar', {}, 'quanto custa o cross?', 'ok, vou pensar'],
+    ['aluno', { extra: cl }], ['ja marcou', { extra: ld }], ['em matricula', { d: { cad: { cid: 'c', nome: 'Claudia Lima' } } }], ['passou para a equipe', { r: PASSA }], ['outra pessoa', {}, 'minha esposa quer saber do cross'], ['ja convidada', { d: { convidou: Date.parse('2026-12-20') } }]]) {
+    const x = await parou(o, ...ts), n = x.env.length; x.t += CINCO; await x.at.vigiar(T); assert(!x.env.slice(n).some(e => /experimental/.test(e[1])), nome);
+  }
+  const e = await parou(); await e.at.guardar(msg('e1', 'Oi, aqui é da recepção', 'equipe')); e.t += CINCO; assert.equal(await e.at.vigiar(T), ''); // a equipe entrou
+  const f = await parou(); f.t += 60 * 60e3; assert.equal(await f.at.vigiar(T), ''); assert.equal(f.conv().vigia, false); // o celular ficou desligado: nao manda atrasado
+  const g = await parou(); g.t += CINCO; await g.at.guardar(msg('g1', 'e o preço?')); assert.equal(await g.at.vigiar(T), ''); assert.equal(g.conv().convidar, 0); // voltou a escrever
+});
+
+test('todo link da experimental leva o aviso do Wellhub e do TotalPass, uma vez por mensagem', async () => {
+  const x = monta({ usa: () => ({ ...OK, resposta: 'É por aqui: https://3rexfit.web.app/agendar/?de=whatsapp' }) }), conta = t => t.split('Não marcamos aula experimental').length - 1; x.conv().chamar = 'Claudia';
+  for (const t of ['quero marcar uma aula experimental', 'a experimental de hyrox é paga?', 'menu', '4', 'qual o link mesmo?']) { const r = await diz(x, 'm' + t, t); assert.equal(conta(r), t === 'menu' ? 0 : 1, t); if (t !== 'menu') assert.match(r, /alunos Wellhub e TotalPass.*reserve a aula pelo seu aplicativo.*check-in na recepção.*não precisa reservar\.$/, t); }
+  assert.equal(conta(await diz(x, 'm9', 'quero marcar uma experimental de cross')), 1); assert.equal(x.ia.length, 1); // o aviso anterior nao conta como conversa de Wellhub
+  const y = monta({ r: { ...OK, resposta: 'Aceitamos o Wellhub Basic+.' } }); assert.equal(conta(await diz(y, 'm1', 'aceitam wellhub?')), 0);
+});
