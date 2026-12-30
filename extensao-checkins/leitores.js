@@ -17,7 +17,8 @@ async function lerWellhub() {
   if (l.length < total) return { erro: 'lista' };
   return {
     pend: quadro(/(\d+) ?Check-ins para validar/) || 0,
-    itens: l.map(x => { const h = x[x.length - 1].match(/(\d{1,2})h(\d{2})/); return { p: 'W', nome: x[0], produto: x[1], hora: h[1].padStart(2, '0') + ':' + h[2] }; })
+    // conta do fim para o começo: quem vem pela primeira vez tem o selo "NOVO" na foto, antes do nome
+    itens: l.map(x => { const [nome, produto, v] = x.slice(-3), h = v.match(/(\d{1,2})h(\d{2})/); return { p: 'W', nome, produto, hora: h[1].padStart(2, '0') + ':' + h[2] }; }).filter(x => !/^novo$/i.test(x.nome))
   };
 }
 
