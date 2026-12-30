@@ -24,7 +24,11 @@ const CONVITE_EXP = nome => `E aí${nome ? ', ' + nome : ''}, vamos marcar uma a
 const INTERESSE = /\b(?:horarios?|aulas?|modalidades?|planos?|valor(?:es)?|precos?|quanto (?:custa|e|fica)|mensalidades?|mensal|turmas?|diaria|treinar|treinos?|comecar)\b/;
 const SEM_CONVITE = /\b(?:nao (?:quero|tenho interesse|precisa)|sem interesse|vou pensar|vou ver|depois eu|deixa pra la|ja (?:sou|fui) alun[oa]|ja treino ai|ja fiz)\b/;
 const RETOMEI = nome => `Oi${nome ? ', ' + nome : ''}! O pessoal ainda não conseguiu te responder, mas o seu pedido continua anotado com eles. Enquanto isso, pode falar comigo, que eu te ajudo no que souber.`;
-const comAviso = r => !r.passar || r.priv || /\b(?:aguard\w*|espera (?:um|so|ai))\b/.test(norm(r.resposta)) ? r : { ...r, resposta: r.resposta + '\n\n' + (/\bequipe\b/i.test(r.resposta) ? 'Aguarda um pouquinho, que já te respondem por aqui.' : PASSOU) };
+/* so conta como aviso o pedido para esperar: "te aguardamos aqui" e "fico no aguardo" nao avisam nada */
+const AVISOU = /(?<!\bte |\bequipe |\bgente |\bacademia )\b(?:aguard[ae]|espera (?:um|so|ai))\b/;
+/* a pessoa quer mesmo alguem da equipe, ou e assunto dela */
+const QUER_EQUIPE = /\b(?:atendente|humano|pessoa|alguem|equipe|gerente|don[oa]|responsavel|professor\w*|falar com|reclam\w*|cancel\w*|tranc\w*|negoci\w*|descont\w*|estorn\w*|reembols\w*|remarc\w*|desmarc\w*|devolv\w*|cobr\w*|errad\w*|problema)\b/;
+const comAviso = r => !r.passar || r.priv || AVISOU.test(norm(r.resposta)) ? r : { ...r, resposta: r.resposta + '\n\n' + (/\bequipe\b/i.test(r.resposta) ? 'Aguarda um pouquinho, que já te respondem por aqui.' : PASSOU) };
 const dig = s => String(s ?? '').replace(/\D/g, '');
 const txt = (s, n) => (typeof s === 'string' ? s : '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n);
 const linha = (s, n) => txt(s, n).replace(/[<>\n]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -167,7 +171,7 @@ O que você pode afirmar
 - <dias_especiais> são os feriados e dias com horário diferente. Nesses dias vale só o que está ali, no lugar dos horários normais, das informações da academia, das respostas da equipe e das imagens. Se a pessoa perguntar por um desses dias, ou por um período que inclua algum deles, conte o que muda. Se perguntar por um feriado que não está ali, passe para a equipe.
 - Saúde: quem responde sobre dor, lesão, doença, remédio, gravidez e cirurgia é o sistema, com textos conferidos. Onde aparece [falou de uma questão de saúde], isso já foi respondido: não comente, não pergunte o que é e não dê opinião. Se a pessoa falar de saúde e o sistema não tiver respondido, passe para a equipe.
 
-Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Na resposta, avise com gentileza que você vai passar o atendimento para alguém da equipe e peça para a pessoa aguardar, sem prometer prazo. Agradecimento, brincadeira, teste ou pedido de dado de outra pessoa não é motivo: responda e siga a conversa. Não escreva que vai chamar ou passar para a equipe se passar for false.
+Passe para a equipe (campo "passar") quando a pessoa pedir para falar com alguém, reclamar, quiser cancelar, trancar, negociar, corrigir pagamento ou cadastro, ou quando você não souber. Uma ferramenta que responder "passe para a equipe" também é motivo. Falar em Pilates ou em Wellhub não é motivo por si só: antes, informe o que está nos dados. Mandar o link da aula experimental também não é motivo: a pessoa marca sozinha. Na resposta, avise com gentileza que você vai passar o atendimento para alguém da equipe e peça para a pessoa aguardar, sem prometer prazo. Agradecimento, brincadeira, teste ou pedido de dado de outra pessoa não é motivo: responda e siga a conversa. Não escreva que vai chamar ou passar para a equipe se passar for false.
 
 Anexos (campo "anexos")
 - Só mande anexo quando a última mensagem da pessoa pedir aquilo. Um cumprimento, um agradecimento ou um assunto antigo da conversa não é pedido.
@@ -694,6 +698,8 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       else if (fez === 'pago' && est.ped) Object.assign(z, { resposta: 'O pagamento ainda não apareceu no sistema. Assim que for aprovado, eu aviso por aqui.', anexos: [] });
       else return comSaude(sai('A IA ia confirmar algo que o sistema não fez', z.interessado));
     }
+    /* o link da experimental ja resolve: sem a pessoa pedir e sem a resposta falar da equipe, nao chama ninguem */
+    if (z.passar && !fer.saiu.passar && z.resposta.includes('/agendar/') && !/\b(?:equipe|alguem|atendente)\b/.test(norm(z.resposta)) && !QUER_EQUIPE.test(norm(t))) { log('atendimento: chamada sem necessidade, depois do link:', txt(z.motivo, 80)); Object.assign(z, { passar: false, motivo: '' }); }
     /* o que a IA disse de experimental, diaria, planos e horarios tem de bater com o cadastro */
     if (!fontes.includes(z.resposta)) { const c = fatos.confere(z.resposta, { t, antes: conversa, D, fontes, diaria: DIARIA, link: AGENDAR }); if (c.trocou.length) { log('atendimento: corrigido pelo sistema:', c.trocou.join(', ')); if (c.vazio) return comSaude(sai('A IA ia dar uma informação que não bate com o sistema', z.interessado)); z.resposta = c.resposta; } }
     if (!precoOk(z.resposta, ctx + fontes.join(' '))) return comSaude(sai('A IA ia citar um valor fora da tabela', z.interessado));
@@ -787,11 +793,14 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (!foi) return ''; const texto = CONVITE_EXP(primeiro(d.chamar || '')); await registra(conv, await zap(d, texto), texto, () => ({}), { convite: true }); return 'convidou para a experimental';
   }
   /* A IA ou a internet falhou: avisa a pessoa, e a mensagem dela fica para quando a Duda reassumir. */
-  async function avisaFalha(d, conv, id) {
-    const vai = await db.runTransaction(async t => { const x = (await t.get(ref(conv))).data(); if (!x || x.resp === id || assumida(x) || (x.msgs || []).filter(m => m.de !== 'ia').pop()?.id !== id) return false; t.set(ref(conv), { resp: id, pend: id }, { merge: true }); return !(x.msgs || []).filter(m => m.de === 'ia').at(-1)?.passou; });
+  async function avisaFalha(d, conv, id, naoSaiu = false) {
+    const vai = await db.runTransaction(async t => { const x = (await t.get(ref(conv))).data(); if (!x || (x.resp === id && !naoSaiu) || assumida(x) || (x.msgs || []).filter(m => m.de !== 'ia').pop()?.id !== id) return false; t.set(ref(conv), { resp: id, pend: id }, { merge: true }); return !(x.msgs || []).filter(m => m.de === 'ia').at(-1)?.passou; });
     if (vai) await registra(conv, await zap(d, PASSOU), PASSOU, () => ({}), { passou: 2 });
   }
+  /* Tenta duas vezes, menos quando o WhatsApp restringiu o numero. */
+  async function insiste(faz) { try { return await faz(); } catch (e) { if (['463', '475'].includes(e.cod) || /restringiu/.test(e.message)) throw e; log('atendimento: tentando de novo', String(e.message).slice(0, 120)); await espera(4000); return faz(); } }
   async function responder(conv, id, retoma = '') {
+    let naoSaiu = false;
     await espera(JUNTA); // muita gente escreve em varias mensagens seguidas: so a ultima gera resposta
     const ultima = d => (d.msgs || []).filter(m => m.de !== 'ia').pop()?.id === id;
     const d = (await ref(conv).get()).data(); if (!d || !ultima(d)) return 'chegou outra mensagem';
@@ -812,12 +821,16 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
         const quieta = repete && aberta(x); t.set(ref(conv), { resp: id, pend: avisou ? id : '', ...(quieta ? chamou(x, r.motivo || 'A IA pediu ajuda', agora().getTime()) : {}) }, { merge: true }); return quieta ? 'quieta' : true;
       });
       if (!vai) return 'nao enviada'; if (vai === 'quieta') return 'a equipe ja foi chamada';
-      const wid = await zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em);
-      await registra(conv, wid, r.resposta, (x, em) => r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || aberta(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota, ...(x => ({ convidar: x ? em : 0, vigia: x }))(!!est.adulto && !aluno && !est.cad && !est.ped && !est.ficha && !r.cota && !r.idade && !(d.convidou > em - CONVIDA_DE_NOVO)) }, { ...(r.passar ? { passou: avisou + 1 } : {}), ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) });
-      for (const a of r.anexos || []) try { await zap(d, '', a); } catch (e) { log('atendimento: anexo', String(e.message).slice(0, 200)); await passar(conv, 'Não consegui mandar: ' + a.nome); break; }
+      naoSaiu = true; const wid = await insiste(() => zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em)); naoSaiu = false;
+      /* a resposta ja saiu: se so a gravacao falhar, nao e motivo para chamar a equipe */
+      await insiste(() => registra(conv, wid, r.resposta, (x, em) => r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || aberta(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota, ...(x => ({ convidar: x ? em : 0, vigia: x }))(!!est.adulto && !aluno && !est.cad && !est.ped && !est.ficha && !r.cota && !r.idade && !(d.convidou > em - CONVIDA_DE_NOVO)) }, { ...(r.passar ? { passou: avisou + 1 } : {}), ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) })).catch(e => { if (r.passar) throw e; log('atendimento: a resposta saiu, mas nao foi gravada', String(e.message).slice(0, 120)); });
+      for (const a of r.anexos || []) try { await insiste(() => zap(d, '', a)); } catch (e) { // nunca chama a equipe calada
+        log('atendimento: anexo', String(e.message).slice(0, 200)); const motivo = 'Não consegui mandar: ' + a.nome; await passar(conv, motivo);
+        const av = 'Tive um probleminha pra te mandar a imagem agora. Já pedi pra alguém da equipe te ajudar, tá? Aguarda um pouquinho.'.replace('a imagem', a.nome === 'Localização' ? 'a localização' : 'a imagem'); await zap(d, av).then(w => registra(conv, w, av, () => ({}), { passou: 1 })).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); break;
+      }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
-    } catch (e) { await passar(conv, 'Falha ao responder'); await avisaFalha(d, conv, id).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); throw e; }
+    } catch (e) { await passar(conv, naoSaiu ? 'A resposta não saiu no WhatsApp' : 'Falha ao responder'); await avisaFalha(d, conv, id, naoSaiu).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); throw e; }
   }
   /* Pagamento aprovado: avisa na mesma conversa e explica o app. Texto fixo, uma vez so por pedido. */
   async function boasVindas(id) {

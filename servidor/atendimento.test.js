@@ -17,7 +17,7 @@ const T = '5527999990000', OK = { resposta: 'Oi! O Cross 3x custa R$ 1.189,90.',
 function monta({ r = OK, falhaZap = false, extra = {}, usa = null, adulto = true } = {}) {
   const x = { t: Date.parse('2026-12-25T14:00:00-03:00'), env: [], ia: [] }, db = banco({ ...ini, ...extra });
   x.at = criar({ db, matricula: x.mt = { pg: 'aguardando', cobrar: async p => (x.cob = p, { id: 'mt1', url: 'https://checkout.infinitepay.io/abc', valor: 1189.9 }), estado: async () => ({ st: x.mt.pg }) }, agora: () => new Date(x.t), espera: async () => {}, log() {}, ia: async a => { x.ia.push(a); await x.durante?.(); return usa ? usa(a.usar, a) : r; },
-    zap: async (d, t, a) => { if (a) { if (x.anxFalha) throw new Error('fora'); (x.anx ||= []).push(a); return 'a'; } if (falhaZap) throw new Error('fora'); x.env.push([d.chat, t]); return 'w' + x.env.length; } });
+    zap: async (d, t, a) => { if (a) { if (x.anxFalha) throw new Error('fora'); (x.anx ||= []).push(a); return 'a'; } if (falhaZap === true || falhaZap-- > 0) throw new Error('fora'); x.env.push([d.chat, t]); return 'w' + x.env.length; } });
   if (adulto) db.D['conversas/' + T] = { adulto: true, msgs: [] };
   return Object.assign(x, { db, conv: () => db.D['conversas/' + T] });
 }
@@ -63,7 +63,7 @@ test('passa para a equipe quando a IA pede, inventa preco ou nao responde', asyn
   }
 });
 test('falha no envio avisa a equipe; limite diario; desligado', async () => {
-  const x = monta({ falhaZap: true }); await x.at.guardar(msg('m1')); await assert.rejects(x.at.responder(T, 'm1')); assert.equal(x.conv().motivo, 'Falha ao responder');
+  const x = monta({ falhaZap: true }); await x.at.guardar(msg('m1')); await assert.rejects(x.at.responder(T, 'm1')); assert.equal(x.conv().motivo, 'A resposta não saiu no WhatsApp');
   const y = monta(); y.db.D['conversas/' + T] = { adulto: true, st: 'ia', msgs: Array.from({ length: 40 }, (_, i) => ({ id: 'i' + i, de: 'ia', txt: 'a', em: y.t })) }; await y.at.guardar(msg('m1'));
   assert.equal(await y.at.responder(T, 'm1'), 'limite de respostas'); assert.equal(y.env.length, 1); assert.match(y.env[0][1], /Aguarda/); await y.at.guardar(msg('m1b')); await y.at.responder(T, 'm1b'); assert.equal(y.env.length, 1); y.t += 7 * 3600e3; assert.match(await diz(y, 'm2', 'qual o horário?'), /./);
   const z = monta({ extra: { 'atendimento/config': {} } }); await z.at.guardar(msg('m1')); assert.equal(await z.at.responder(T, 'm1'), 'desligado');
@@ -354,6 +354,18 @@ test('Pilates: antes de chamar a equipe, manda valores e horarios', async () => 
   assert.match(await diz(x, 'm2', 'quero fazer pilates de manhã, tem vaga?'), /equipe/); assert.equal(x.ia.length, 3); assert.equal(x.conv().st, 'equipe');
 });
 test('Wellhub e TotalPass nos dados da IA', () => { const c = contexto({ cfg: {}, planos: {}, mods: {}, aulas: {} }); assert.match(c, /Basic\+ ou qualquer um acima[^]*TP1\+ ou qualquer um acima[^]*Não valem para Pilates[^]*Não existe aula experimental/); });
+test('link da experimental nao chama a equipe; e quando chama, sempre avisa', async () => {
+  const L = 'Você marca por aqui: https://3rexfit.web.app/agendar/?de=whatsapp', vai = async (r, t = 'e como eu faço pra conhecer?') => { const x = monta({ r: { ...OK, anexos: [], passar: true, motivo: 'Quer experimental', ...r } }); x.conv().chamar = 'Ana'; return [await diz(x, 'm1', t), x.conv()]; };
+  for (const f of [' Te aguardamos aqui!', '', ' Fico no aguardo!']) { const [m, c] = await vai({ resposta: L + f }); assert.match(m, /agendar/); assert.doesNotMatch(m, /passar o seu atendimento/); assert.deepEqual([c.st, c.espera], ['ia', false]); }
+  { const [m, c] = await vai({ resposta: L + ' Te aguardamos!' }, 'quero falar com alguém sobre a aula'); assert.match(m, /Vou passar o seu atendimento/); assert.equal(c.st, 'equipe'); }
+  for (const f of ['A nossa equipe te aguarda!', 'Fico no aguardo.', 'Aguardamos você.']) { const [m, c] = await vai({ resposta: f }, 'tem bicicletário?'); assert.match(m, /Aguarda um pouquinho/, f); assert.equal(c.st, 'equipe'); }
+});
+test('falha no envio: tenta de novo, e nunca chama a equipe calada', async () => {
+  const foto = { 'atendimentoFotos/f1': { nome: 'Horários', texto: 'horários' } }, x = monta({ extra: foto, r: { ...OK, resposta: 'Segue a imagem dos horários.', anexos: ['f1'] } }); x.conv().chamar = 'Ana'; x.anxFalha = true; await diz(x, 'm1', 'me manda a imagem dos horários?');
+  assert.match(x.env.at(-1)[1], /mandar a imagem agora[^]*equipe[^]*Aguarda/); assert.equal(x.conv().st, 'equipe'); assert.equal(x.conv().msgs.at(-1).passou, 1); assert.match(x.conv().motivo, /Horários/);
+  const y = monta({ falhaZap: 1 }); y.conv().chamar = 'Ana'; assert.match(await diz(y, 'm1', 'quanto custa?'), /1\.189/); assert.equal(y.conv().st, 'ia'); // caiu uma vez: tenta de novo
+  const z = monta({ falhaZap: 2 }); z.conv().chamar = 'Ana'; await z.at.guardar(msg('m1')); await assert.rejects(z.at.responder(T, 'm1')); assert.match(z.env.at(-1)[1], /Vou passar o seu atendimento/); assert.equal(z.conv().pend, 'm1');
+});
 test('nome e idade na mesma resposta', () => {
   const D = '2026-12-27', l = (t, z) => { const r = lerNomeIdade(t, z, D, false); return [r.nome, r.idade]; };
   for (const [t, n, i] of [['Ana, 32', 'Ana', 'adulto'], ['ana paula 25 anos', 'ana paula', 'adulto'], ['Meu nome é Carlos e tenho 40 anos', 'Carlos', 'adulto'], ['me chamo João, 15 anos', 'João', 'menor'], ['Carlos Souza\n32', 'Carlos Souza', 'adulto'], ['Oi, boa tarde! Maria, 17', 'Maria', 'menor'],
