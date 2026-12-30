@@ -360,6 +360,22 @@ test('link da experimental nao chama a equipe; e quando chama, sempre avisa', as
   { const [m, c] = await vai({ resposta: L + ' Te aguardamos!' }, 'quero falar com alguém sobre a aula'); assert.match(m, /Vou passar o seu atendimento/); assert.equal(c.st, 'equipe'); }
   for (const f of ['A nossa equipe te aguarda!', 'Fico no aguardo.', 'Aguardamos você.']) { const [m, c] = await vai({ resposta: f }, 'tem bicicletário?'); assert.match(m, /Aguarda um pouquinho/, f); assert.equal(c.st, 'equipe'); }
 });
+const LINK = { ...OK, anexos: [], resposta: 'Imagina! É só marcar por aqui: https://3rexfit.web.app/agendar/?de=whatsapp' }, VINTE = 20 * 60e3;
+test('depois do link: em 20 minutos ve se marcou e pergunta uma vez; sem chamar a equipe', async () => {
+  const x = await parou({ r: LINK }, 'como conheço a academia?'), n = x.env.length; assert.equal(x.conv().st, 'ia'); x.t += VINTE - 1000; assert.equal(x.at.venceu(x.conv()), false); assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, n);
+  x.t += 1000; assert.equal(x.at.venceu(x.conv()), true); assert.equal(await x.at.vigiar(T), 'perguntou se conseguiu marcar'); assert.equal(x.env.at(-1)[1], 'Oi, Claudia! Conseguiu marcar a sua aula? Se teve algum problema com o link, me fala, que eu te ajudo 😊'); assert.equal(x.conv().st, 'ia'); x.t += VINTE * 2; assert.equal(await x.at.vigiar(T), ''); assert.equal(x.env.length, n + 1);
+  const ia = x.ia.length; assert.equal(await diz(x, 'r1', 'ainda não'), 'Sem problema! Quando puder, é só usar o link que eu te mandei. Se travar em alguma parte, me fala.'); assert.equal(x.ia.length, ia); assert.equal(x.conv().st, 'ia'); x.t += VINTE; assert.equal(await x.at.vigiar(T), '');
+  assert.match(await diz(x, 'r2', 'não estou conseguindo marcar'), /Vou passar o seu atendimento[^]*Aguarda/); assert.deepEqual([x.conv().st, x.conv().espera], ['equipe', true]); assert.match(x.conv().motivo, /conseguindo marcar/);
+});
+test('depois do link: agradeceu, continua valendo; ja marcou, vai pensar ou a equipe entrou, nao pergunta', async () => {
+  let r = LINK; const o = { r }, y = monta({ usa: () => r }); y.conv().chamar = 'Ana'; await diz(y, 'a', 'como conheço a academia?'); r = { ...OK, resposta: 'Imagina!', anexos: [] }; y.t += 60e3; await diz(y, 'b', 'obrigada'); y.t += VINTE; assert.equal(await y.at.vigiar(T), 'perguntou se conseguiu marcar'); assert.equal(await diz(y, 'c', 'Sim, deu certo'), 'Que bom! Qualquer dúvida, é só me chamar por aqui.');
+  const m = await parou(o, 'como conheço a academia?'), n = m.env.length; m.db.D['leads/l1'] = { tel: '27999990000', aulas: { k: { data: '2026-12-28', aula: 'a1', hora: '18:30', mod: 'cross' } } }; m.t += VINTE; assert.equal(await m.at.vigiar(T), ''); assert.equal(m.env.length, n); assert.equal(m.conv().vigia, false);
+  const p = await parou(o, 'como conheço a academia?'); await diz(p, 'v', 'vou pensar'); const k = p.env.length; p.t += VINTE; assert.equal(await p.at.vigiar(T), ''); assert.equal(p.env.length, k);
+  const e = await parou(o, 'como conheço a academia?'); await e.at.guardar(msg('e1', 'Oi, aqui é da equipe', 'equipe')); const q = e.env.length; e.t += VINTE; assert.equal(await e.at.vigiar(T), ''); assert.equal(e.env.length, q);
+});
+test('depois do link: o que e problema e o que nao e', async () => {
+  for (const [t, eq] of [['não consegui', 1], ['deu erro aqui', 1], ['o link não abre', 1], ['não to conseguindo agendar', 1], ['a página não carrega', 1], ['não vou conseguir ir hoje', 0], ['não consigo ir de manhã, tem à noite?', 0], ['qual o endereço?', 0], ['tem horário de noite?', 0]]) { const x = await parou({ r: LINK }, 'como conheço a academia?'); await diz(x, 'z', t); assert.equal(x.conv().st, eq ? 'equipe' : 'ia', t); }
+});
 test('confirmacao da gravacao se perde depois da resposta: nao repete, nao duplica e nao chama a equipe', async () => {
   for (const vezes of [1, 9]) {
     const x = monta(); x.conv().chamar = 'Ana'; const original = x.db.runTransaction.bind(x.db); let n = 0;
