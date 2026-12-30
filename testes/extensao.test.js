@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { gravar3rex } = createRequire(import.meta.url)('../extensao-checkins/leitores.js');
+const { gravar3rex, lerWellhub } = createRequire(import.meta.url)('../extensao-checkins/leitores.js');
 const DIA = '2026-12-29'; // terça
 function banco(clientes, lista = {}, aulas = { a: { mod: 'cross', dias: [2] }, b: { mod: 'hyrox', dias: [3] } }, pronto = true) {
   const d = { ['checkins/' + DIA]: { lista } }; for (const [c, o] of [['clientes', clientes], ['aulas', aulas]]) for (const k in o) d[c + '/' + k] = o[k];
@@ -41,4 +41,13 @@ test('sem login não grava', async () => { banco({}); window.HOST.auth.currentUs
 test('nome parecido lido de novo no mesmo dia continua sendo a mesma pessoa', async () => {
   const d = banco({ c1: { nome: 'ANA LIMA COSTA', origem: 'Wellhub' } }); await gravar3rex(DIA, [W('Ana Lima')]); const r = await gravar3rex(DIA, [W('Ana Lima')]);
   assert.equal(r.res[0].cid, 'c1'); assert.equal(clis(d).length, 1); assert.equal(lista(d).length, 1);
+});
+
+test('Wellhub: o selo NOVO da foto não vira o nome do aluno', async () => {
+  const li = t => ({ innerText: t }), bot = t => ({ textContent: 'Atualizar', parentElement: { textContent: t } });
+  const antes = globalThis.document;
+  globalThis.document = { querySelectorAll: s => s === 'button' ? [bot('0 Check-ins para validar Atualizar'), bot('2 Check-ins validados Atualizar')] : [li('NOVO\nAna de Lima\nCross training\nValidado às 07h53'), li('Bia Souza\nMusculação\nValidado às 6h42')] };
+  try {
+    assert.deepEqual(await lerWellhub(), { pend: 0, itens: [{ p: 'W', nome: 'Ana de Lima', produto: 'Cross training', hora: '07:53' }, { p: 'W', nome: 'Bia Souza', produto: 'Musculação', hora: '06:42' }] });
+  } finally { globalThis.document = antes; }
 });
