@@ -360,6 +360,17 @@ test('link da experimental nao chama a equipe; e quando chama, sempre avisa', as
   { const [m, c] = await vai({ resposta: L + ' Te aguardamos!' }, 'quero falar com alguém sobre a aula'); assert.match(m, /Vou passar o seu atendimento/); assert.equal(c.st, 'equipe'); }
   for (const f of ['A nossa equipe te aguarda!', 'Fico no aguardo.', 'Aguardamos você.']) { const [m, c] = await vai({ resposta: f }, 'tem bicicletário?'); assert.match(m, /Aguarda um pouquinho/, f); assert.equal(c.st, 'equipe'); }
 });
+test('confirmacao da gravacao se perde depois da resposta: nao repete, nao duplica e nao chama a equipe', async () => {
+  for (const vezes of [1, 9]) {
+    const x = monta(); x.conv().chamar = 'Ana'; const original = x.db.runTransaction.bind(x.db); let n = 0;
+    x.db.runTransaction = async f => { const r = await original(f); if ((x.conv().msgs || []).at(-1)?.de === 'ia' && n++ < vezes) throw new Error('DEADLINE_EXCEEDED'); return r; };
+    assert.match(await diz(x, 'm1', 'quanto custa?'), /1\.189/); assert.equal(x.env.length, 1); assert.deepEqual([x.conv().st, x.conv().espera, x.conv().msgs.length], ['ia', false, 2]);
+  }
+});
+test('chamou so por falha: quando consegue responder, a marca sai sozinha', async () => {
+  const x = monta({ falhaZap: 2 }); x.conv().chamar = 'Ana'; await x.at.guardar(msg('m1')); await assert.rejects(x.at.responder(T, 'm1')); assert.equal(x.conv().espera, true);
+  x.t += 5 * 60e3 + 1000; await x.at.vigiar(T); assert.match(x.env.at(-1)[1], /1\.189/); assert.deepEqual([x.conv().st, x.conv().espera, x.conv().motivo], ['ia', false, '']);
+});
 test('falha no envio: tenta de novo, e nunca chama a equipe calada', async () => {
   const foto = { 'atendimentoFotos/f1': { nome: 'Horários', texto: 'horários' } }, x = monta({ extra: foto, r: { ...OK, resposta: 'Segue a imagem dos horários.', anexos: ['f1'] } }); x.conv().chamar = 'Ana'; x.anxFalha = true; await diz(x, 'm1', 'me manda a imagem dos horários?');
   assert.match(x.env.at(-1)[1], /mandar a imagem agora[^]*equipe[^]*Aguarda/); assert.equal(x.conv().st, 'equipe'); assert.equal(x.conv().msgs.at(-1).passou, 1); assert.match(x.conv().motivo, /Horários/);

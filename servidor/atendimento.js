@@ -18,6 +18,8 @@ const AGUARDE = 'Já chamei a equipe, tá? Aguarda só mais um pouquinho, que te
 const OBS_PARCEIRO = 'Não marcamos aula experimental para alunos Wellhub e TotalPass. Se for o seu caso, reserve a aula pelo seu aplicativo e, ao chegar, faça o check-in na recepção. Para musculação, não precisa reservar.';
 const comParceiro = r => r.resposta.includes('/agendar/') && !r.resposta.includes(OBS_PARCEIRO) ? { ...r, resposta: r.resposta + '\n\n' + OBS_PARCEIRO } : r;
 const REASSUME = 5 * 60e3;
+/* a Duda so chamou porque algo falhou: quando ela consegue responder, nao precisa mais de ninguem */
+const SOFALHA = /^(?:Falha ao responder|A resposta não saiu no WhatsApp)$/;
 /* A pessoa recebeu informacoes e parou de responder: a Duda pergunta, uma vez, se ela quer fazer uma experimental. O link so vai se ela mostrar interesse. */
 const CONVIDA = 5 * 60e3, CONVIDA_ATE = 30 * 60e3, CONVIDA_DE_NOVO = 30 * 24 * 60 * 60e3;
 const CONVITE_EXP = nome => `E aí${nome ? ', ' + nome : ''}, vamos marcar uma aula experimental pra você conhecer as nossas modalidades?`;
@@ -756,8 +758,10 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
   const semCpf = l => l.map(m => ({ ...m, txt: m.txt.replace(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, x => cpfOk(x) ? '[CPF informado]' : x) }));
   /* o que a pessoa respondeu na ficha: a equipe ve na tela, a IA nao recebe */
   const marcaPriv = l => { const u = l.findLastIndex(m => m.de === 'ia'); return l.map((m, i) => i > u && m.de === 'cliente' ? { ...m, priv: true } : m); };
+  /* repetir e seguro: se a gravacao anterior deu certo e so a confirmacao se perdeu, nada muda */
   const registra = (conv, wid, texto, extra = () => ({}), { privCli, ...marca } = {}) => db.runTransaction(async t => {
-    const x = (await t.get(ref(conv))).data() || {}, em = agora().getTime(), base = privCli ? { ...x, msgs: marcaPriv(x.msgs) } : x, msgs = junta(base, { id: wid || 'ia' + em, de: 'ia', txt: texto, em, ...marca });
+    const x = (await t.get(ref(conv))).data() || {}, em = agora().getTime(); if (wid && (x.msgs || []).some(m => m.id === wid)) return;
+    const base = privCli ? { ...x, msgs: marcaPriv(x.msgs) } : x, msgs = junta(base, { id: wid || 'ia' + em, de: 'ia', txt: texto, em, ...marca });
     t.set(ref(conv), { ...x, msgs: x.cad ? semCpf(msgs) : msgs, ult: em, ...extra(x, em) });
   });
   /* Conversas em que falta alguma coisa (campo vigia). A cada volta do relogio, ou quando a tela muda a conversa:
@@ -793,14 +797,14 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
     if (!foi) return ''; const texto = CONVITE_EXP(primeiro(d.chamar || '')); await registra(conv, await zap(d, texto), texto, () => ({}), { convite: true }); return 'convidou para a experimental';
   }
   /* A IA ou a internet falhou: avisa a pessoa, e a mensagem dela fica para quando a Duda reassumir. */
-  async function avisaFalha(d, conv, id, naoSaiu = false) {
-    const vai = await db.runTransaction(async t => { const x = (await t.get(ref(conv))).data(); if (!x || (x.resp === id && !naoSaiu) || assumida(x) || (x.msgs || []).filter(m => m.de !== 'ia').pop()?.id !== id) return false; t.set(ref(conv), { resp: id, pend: id }, { merge: true }); return !(x.msgs || []).filter(m => m.de === 'ia').at(-1)?.passou; });
+  async function avisaFalha(d, conv, id, vez = '') {
+    const vai = await db.runTransaction(async t => { const x = (await t.get(ref(conv))).data(); if (!x || (x.resp === id && !(vez && x.reserva === vez)) || assumida(x) || (x.msgs || []).filter(m => m.de !== 'ia').pop()?.id !== id) return false; t.set(ref(conv), { resp: id, pend: id }, { merge: true }); return !(x.msgs || []).filter(m => m.de === 'ia').at(-1)?.passou; });
     if (vai) await registra(conv, await zap(d, PASSOU), PASSOU, () => ({}), { passou: 2 });
   }
   /* Tenta duas vezes, menos quando o WhatsApp restringiu o numero. */
   async function insiste(faz) { try { return await faz(); } catch (e) { if (['463', '475'].includes(e.cod) || /restringiu/.test(e.message)) throw e; log('atendimento: tentando de novo', String(e.message).slice(0, 120)); await espera(4000); return faz(); } }
   async function responder(conv, id, retoma = '') {
-    let naoSaiu = false;
+    const vez = crypto.randomUUID(); let tentou = false;
     await espera(JUNTA); // muita gente escreve em varias mensagens seguidas: so a ultima gera resposta
     const ultima = d => (d.msgs || []).filter(m => m.de !== 'ia').pop()?.id === id;
     const d = (await ref(conv).get()).data(); if (!d || !ultima(d)) return 'chegou outra mensagem';
@@ -817,20 +821,20 @@ function criar({ db, ia, zap, matricula = null, agora = () => new Date(), espera
       // reserva a resposta: nao envia duas vezes, nem se a equipe assumiu ou chegou outra mensagem enquanto a IA pensava
       const vai = await db.runTransaction(async t => {
         const x = (await t.get(ref(conv))).data();
-        if (!x || !ultima(x) || (x.resp === id && !(retoma && x.pend === id)) || (assumida(x) && !so)) return false;
-        const quieta = repete && aberta(x); t.set(ref(conv), { resp: id, pend: avisou ? id : '', ...(quieta ? chamou(x, r.motivo || 'A IA pediu ajuda', agora().getTime()) : {}) }, { merge: true }); return quieta ? 'quieta' : true;
+        if (!x || !ultima(x) || (x.resp === id && x.reserva !== vez && !(retoma && x.pend === id)) || (assumida(x) && !so)) return false;
+        const quieta = repete && aberta(x); t.set(ref(conv), { resp: id, reserva: vez, pend: avisou ? id : '', ...(quieta ? chamou(x, r.motivo || 'A IA pediu ajuda', agora().getTime()) : {}) }, { merge: true }); return quieta ? 'quieta' : true;
       });
       if (!vai) return 'nao enviada'; if (vai === 'quieta') return 'a equipe ja foi chamada';
-      naoSaiu = true; const wid = await insiste(() => zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em)); naoSaiu = false;
+      tentou = true; const wid = await insiste(() => zap(d, r.resposta, null, d.msgs.find(m => m.id === id)?.em));
       /* a resposta ja saiu: se so a gravacao falhar, nao e motivo para chamar a equipe */
-      await insiste(() => registra(conv, wid, r.resposta, (x, em) => r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || aberta(x) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota, ...(x => ({ convidar: x ? em : 0, vigia: x }))(!!est.adulto && !aluno && !est.cad && !est.ped && !est.ficha && !r.cota && !r.idade && !(d.convidou > em - CONVIDA_DE_NOVO)) }, { ...(r.passar ? { passou: avisou + 1 } : {}), ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) })).catch(e => { if (r.passar) throw e; log('atendimento: a resposta saiu, mas nao foi gravada', String(e.message).slice(0, 120)); });
+      await insiste(() => registra(conv, wid, r.resposta, (x, em) => { const resolveu = aberta(x) && SOFALHA.test(x.motivo || ''); return r.passar ? { ...chamou(x, r.motivo || 'A IA pediu ajuda', em), aprende: est.adulto && !est.menor ? em : 0, duvida: id } : assumida(x) || (aberta(x) && !resolveu) ? {} : { st: 'ia', motivo: r.motivo || '', espera: !!r.cota, ...(x => ({ convidar: x ? em : 0, vigia: x }))(!!est.adulto && !aluno && !est.cad && !est.ped && !est.ficha && !r.cota && !r.idade && !(d.convidou > em - CONVIDA_DE_NOVO)) }; }, { ...(r.passar ? { passou: avisou + 1 } : {}), ...(r.menu ? { menu: true } : {}), ...(r.idade ? { idade: r.idade } : {}), ...(r.priv ? { priv: true } : {}), ...(r.ia ? { ia: r.ia } : {}), ...(r.privCli ? { privCli: true } : {}), ...(r.cota ? { cota: true } : {}), ...(r.anexos?.length ? { anexos: r.anexos.map(a => a.nome) } : {}) })).catch(async e => { log('atendimento: a resposta saiu, mas nao foi gravada', String(e.message).slice(0, 120)); if (r.passar) await passar(conv, r.motivo || 'A IA pediu ajuda'); });
       for (const a of r.anexos || []) try { await insiste(() => zap(d, '', a)); } catch (e) { // nunca chama a equipe calada
         log('atendimento: anexo', String(e.message).slice(0, 200)); const motivo = 'Não consegui mandar: ' + a.nome; await passar(conv, motivo);
         const av = 'Tive um probleminha pra te mandar a imagem agora. Já pedi pra alguém da equipe te ajudar, tá? Aguarda um pouquinho.'.replace('a imagem', a.nome === 'Localização' ? 'a localização' : 'a imagem'); await zap(d, av).then(w => registra(conv, w, av, () => ({}), { passou: 1 })).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); break;
       }
       if (r.interessado && !aluno) await oportunidade(d).catch(e => log('atendimento: oportunidade', e.code || e.message));
       return r.passar ? 'respondida e passada para a equipe' : 'respondida';
-    } catch (e) { await passar(conv, naoSaiu ? 'A resposta não saiu no WhatsApp' : 'Falha ao responder'); await avisaFalha(d, conv, id, naoSaiu).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); throw e; }
+    } catch (e) { await passar(conv, tentou ? 'A resposta não saiu no WhatsApp' : 'Falha ao responder'); await avisaFalha(d, conv, id, vez).catch(x => log('atendimento: aviso', String(x.message).slice(0, 120))); throw e; }
   }
   /* Pagamento aprovado: avisa na mesma conversa e explica o app. Texto fixo, uma vez so por pedido. */
   async function boasVindas(id) {
