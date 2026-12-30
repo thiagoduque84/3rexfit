@@ -2264,7 +2264,8 @@ const fOlho=p=>{const l=(a,b)=>Math.hypot(p[a].x-p[b].x,p[a].y-p[b].y);return (l
 /* recorte quadrado com o rosto no meio, pequeno porque vai junto com o cadastro do aluno */
 function fRetrato(v,box){const W=v.videoWidth,H=v.videoHeight,l=Math.min(W,H,box.width*2.1),x=Math.max(0,Math.min(W-l,box.x+box.width/2-l/2)),y=Math.max(0,Math.min(H-l,box.y+box.height*.45-l/2)),c=document.createElement('canvas');c.width=c.height=360;const g=c.getContext('2d');g.filter=v.style.filter||'none';g.drawImage(v,x,y,l,l,0,0,360,360);return c}
 const fDist=(a,b)=>{let t=0;for(let i=0;i<128;i++){const z=a[i]-b[i];t+=z*z}return Math.sqrt(t)};
-const fCods=x=>Object.values(x?.d||{});
+/* d = as 5 fotos do cadastro; g = até 4 códigos aprendidos na câmera da academia */
+const fCods=x=>[...Object.values(x?.d||{}),...Object.values(x?.g||{})];
 /* forte: bem parecido com um aluno e claramente menos parecido com o segundo colocado.
    fraco: a luz ou a câmera mudou desde o cadastro. Só vale se o código mais próximo e a média dos códigos apontarem para a mesma pessoa, e o monitor ainda pede vários quadros seguidos */
 function fAcha(d,ros,fora){let a=[null,9],b=9,ma=[null,9],mb=9;for(const cid in ros){if(cid===fora||!ros[cid].aut||!S.cli[cid])continue;const l=fCods(ros[cid]);if(!l.length)continue;
@@ -2297,8 +2298,8 @@ async function fLoop(f,v,T){while(T.on){if(view!=='checkin'||!v.isConnected){fTv
       else if(t>T.ate){const rt=m.n<2&&!(FL.l<45)&&(!T.cid||fSemFoto(T.cid))?fRetrato(v,m.box):null,c=await fCodigo(f,v,m.box);
         if(!c||c.giro<.16||c.giro>.84)fSt('Olhe de frente para a câmera','ok');
         else{const q=fAcha(c.d,FROS),sim=q.forte||q.fraco&&cStat(S.cli[q.cid])==='ativo';
-          if(sim){if(q.cid!==T.cid||!T.k){if(T.k)T.nao++;T.ft=null;T.n=T.k=0}T.cid=q.cid;T.k++;T.n=q.forte?T.n+1:0;if(q.forte)T.nao=0;
-            const reto=c.giro>.25&&c.giro<.75;if(rt&&reto&&fSemFoto(q.cid)&&(!T.ft||c.olho>T.ft.olho))T.ft={cid:q.cid,c:rt,olho:c.olho};
+          if(sim){if(q.cid!==T.cid||!T.k){if(T.k)T.nao++;T.ft=T.ap=null;T.n=T.k=0}T.cid=q.cid;T.k++;T.n=q.forte?T.n+1:0;if(q.forte)T.nao=0;
+            const reto=c.giro>.25&&c.giro<.75;if(rt&&reto&&fSemFoto(q.cid)&&(!T.ft||c.olho>T.ft.olho))T.ft={cid:q.cid,c:rt,olho:c.olho};if(q.forte&&reto&&(!T.ap||q.m<T.ap.m))T.ap={cid:q.cid,d:c.d,m:q.m};
             fSt(!q.forte&&T.k>2?'É você, '+pn(S.cli[q.cid].nome)+'? Continue olhando…':'Reconhecendo…','load')}
           else{T.n=0;T.nao++;fSt('Reconhecendo…','load')}
           if(T.n>=3||T.k>=8&&T.nao<=2){const cid=T.cid;T.n=T.k=T.nao=0;await fEntrou(cid,T)}
@@ -2309,6 +2310,10 @@ async function fLoop(f,v,T){while(T.on){if(view!=='checkin'||!v.isConnected){fTv
 const fSemFoto=cid=>!!S.cli[cid]&&S.cli[cid].foto===undefined;
 /* cadastrou o rosto antes de a foto vir junto: ganha a foto no check-in pelo rosto */
 const fPoeFoto=(cid,T)=>{const x=T.ft;T.ft=null;if(x?.cid===cid&&fSemFoto(cid))db.doc('clientes/'+cid).update({foto:x.c.toDataURL('image/jpeg',.82)}).catch(e=>console.error('foto',e))};
+/* aprende como o aluno aparece na câmera da academia: só com reconhecimento forte, e nunca longe das fotos do cadastro */
+const fAprende=(cid,T)=>{const x=T.ap,R=FROS[cid];T.ap=null;if(x?.cid!==cid||!R?.aut)return;const g=Object.values(R.g||{}),n=+R.gn||0;
+  if(g.some(y=>fDist(y,x.d)<.3)||Math.min(...Object.values(R.d||{}).map(y=>fDist(y,x.d)))>FLIM2)return;
+  db.doc('rostos/'+cid).update({g:{['g'+n%4]:x.d.map(y=>Math.round(y*1e4)/1e4)},gn:n+1}).catch(e=>console.error('aprende',e))};
 /* aviso de 18/01/2027 sobre a foto de perfil: entra uma vez em Automações, onde dá para mudar, desligar ou excluir */
 async function fAviso(){if(today()>='2027-01-18')return;try{if((await db.doc('config/fotoPerfil').get()).exists)return;
   await db.lote([['config/fotoPerfil',{aviso:today()}],['automacoes/fotoperfil',{nome:'Trocar a foto de perfil',on:true,gat:'data',data:'2027-01-18',hora:'10:00',dias:0,pub:'ativos',tit:'Sua foto de perfil no app',txt:'Oi, {nome}! Se faltava sua foto de perfil, usamos uma tirada no check-in pelo rosto. Para trocar ou remover, abra o app, toque em Perfil e depois no + ao lado da foto.',criado:agoraTs()}]])}catch(e){console.error('aviso',e)}}
@@ -2316,7 +2321,7 @@ async function fEntrou(cid,T){const c=S.cli[cid],nm=pn(c.nome),t=Date.now();if(T
   T.cool[cid]=t+120000;T.ate=t+3000;
   if(parc(c)){fSt('Olá, '+nm+'! Faça o check-in pelo app '+parc(c)+'.','bom');T.ate=t+6000;return}
   fSt('Olá, '+nm+'!','bom');
-  try{const z=await ckApp(cid,'rosto');if(z.ok)fPoeFoto(cid,T);if(z.ja){fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'bom');T.ate=Date.now()+4000}else if(z.ok)fSt('Check-in feito, '+nm+'!','bom');else{fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'er');T.ate=Date.now()+7000;if(!z.bloq){TVQ.push({cid,nome:c.nome,neg:true,msg:z.msg});tvNext()}}}
+  try{const z=await ckApp(cid,'rosto');if(z.ok){fPoeFoto(cid,T);fAprende(cid,T)}if(z.ja){fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'bom');T.ate=Date.now()+4000}else if(z.ok)fSt('Check-in feito, '+nm+'!','bom');else{fSt(nm+', '+z.msg[0].toLowerCase()+z.msg.slice(1),'er');T.ate=Date.now()+7000;if(!z.bloq){TVQ.push({cid,nome:c.nome,neg:true,msg:z.msg});tvNext()}}}
   catch(x){console.error(x);T.cool[cid]=0;T.ate=Date.now()+4000;fSt('Sem conexão agora. Tente de novo ou fale com a recepção.','er')}}
 /* ficha do aluno */
 /* no app: AP.ros fica undefined enquanto carrega ou se o banco ainda não libera; aí o quadro não aparece */
