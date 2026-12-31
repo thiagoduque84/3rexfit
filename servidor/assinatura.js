@@ -21,15 +21,23 @@ function criarApi(chave, busca = fetch) {
   return { teste, async chama(metodo, rota, corpo) {
     const r = await busca(base + rota, { method: metodo, headers: { access_token: chave, 'User-Agent': '3rexfit', 'Content-Type': 'application/json' }, ...(corpo ? { body: JSON.stringify(corpo) } : {}), signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => ({}));
-    // so o codigo do erro vai para o registro: a descricao pode trazer dado do aluno. O pedido da pagina nao leva dado nenhum dele, entao ali vai o motivo
-    const q = rota.split(/[/?]/)[1], motivo = (j.errors || []).map(e => q === 'checkouts' ? `${e.code} (${String(e.description || '').slice(0, 160)})` : e.code).join(', ').slice(0, q === 'checkouts' ? 900 : 120);
+    // so o codigo do erro vai para o registro: a descricao pode trazer dado do aluno. Na pagina do cartao vai o motivo, sem nada do que foi preenchido
+    const tira = t => Object.values(corpo?.customerData || {}).map(String).filter(v => v.length > 2).reduce((x, v) => x.split(v).join('***'), t);
+    const q = rota.split(/[/?]/)[1], motivo = (j.errors || []).map(e => q === 'checkouts' ? `${e.code} (${tira(String(e.description || '')).slice(0, 160)})` : e.code).join(', ').slice(0, q === 'checkouts' ? 900 : 120);
     if (!r.ok) throw Object.assign(new Error(`asaas ${metodo} ${q}: http ${r.status} ${motivo}`), { http: 502, asaas: r.status });
     return j;
   } };
 }
 
-/* A pagina do cartao. Vai sem o cadastro do aluno: o Asaas so aceita cadastro com endereco completo, que a 3REX nao tem. Quem paga preenche na propria pagina. */
-const pagina = ({ id, volta, plano, valor, per, due }) => ({ billingTypes: ['CREDIT_CARD'], chargeTypes: ['RECURRENT'], minutesToExpire: VALE, externalReference: id,
+/* O que ja vai preenchido na pagina: nome e CPF do cadastro e o que o aluno completou no app. O Asaas so aceita com endereco inteiro: faltou algo, vai em branco.
+   O endereco nao fica guardado no 3REX FIT. */
+function dadosDe(c, b) {
+  const s = (x, n) => String(x ?? '').trim().slice(0, n), num = x => s(x, 40).replace(/\D/g, ''), mail = x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(x, 120)) ? s(x, 120) : '', cel = x => (num(x).length === 11 ? num(x) : '');
+  const e = b.end && typeof b.end === 'object' ? b.end : {}, d = { name: s(c.nome, 100), cpfCnpj: num(c.cpf), email: mail(c.email) || mail(b.email), phone: cel(c.telefone) || cel(b.tel), address: s(e.rua, 120), addressNumber: s(e.num, 10), postalCode: num(e.cep), province: s(e.bairro, 60) };
+  if (d.cpfCnpj.length !== 11 || d.postalCode.length !== 8 || Object.values(d).some(v => !v)) return null;
+  return { ...d, ...(/^\d{7}$/.test(String(e.ibge ?? '')) ? { city: +e.ibge } : {}) };
+}
+const pagina = ({ id, volta, plano, valor, per, due, dados }) => ({ ...(dados ? { customerData: dados } : {}), billingTypes: ['CREDIT_CARD'], chargeTypes: ['RECURRENT'], minutesToExpire: VALE, externalReference: id,
   callback: { successUrl: volta + id, cancelUrl: volta + 'nao', expiredUrl: volta + 'nao' }, items: [{ name: 'Mensalidade 3REX', description: String(plano || 'Plano').slice(0, 100), quantity: 1, value: valor }], subscription: { cycle: CICLO[per], nextDueDate: due } });
 const VOLTA = '/aluno/?auto=';
 
@@ -60,14 +68,17 @@ function criar({ db, api, mn, so = '', agora = () => new Date(), log = console.l
     // dias 29 a 31 cobram no dia 28: assim a cobranca nunca cai depois do vencimento num mes curto
     const due = k.fim.slice(8) > '28' ? k.fim.slice(0, 8) + '28' : k.fim;
     if (due < t.dia) throw erro('Pague esta mensalidade primeiro. Depois é só ativar, e as próximas saem sozinhas no cartão.', 409);
+    const dados = dadosDe(c, b), pre = dados ? curto(JSON.stringify(dados)) : '';
     const pend = db.doc('asaasAbertos/' + cid), a = (await pend.get()).data();
-    if (a && a.kid === b.kid && a.valor === valor && a.due === due && a.ate > +agora() && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, due };
+    if (a && (a.pre || '') === pre && a.kid === b.kid && a.valor === valor && a.due === due && a.ate > +agora() && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, due };
     const id = 'as' + crypto.randomBytes(16).toString('hex');
-    const z = await api.chama('POST', '/checkouts', pagina({ id, volta: raiz + VOLTA, plano: k.plano, valor, per, due }));
+    const abre = d => api.chama('POST', '/checkouts', pagina({ id, volta: raiz + VOLTA, plano: k.plano, valor, per, due, dados: d }));
+    // se o Asaas recusar algum dado, a pagina abre em branco e o aluno preenche la
+    const z = await abre(dados).catch(e => { if (!dados || e.asaas !== 400) throw e; log('cobranca: pagina preenchida recusada,', e.message); return abre(null); });
     if (!cod(z.id)) throw Object.assign(new Error('asaas: pagina sem codigo'), { http: 502 });
     const url = noAsaas(z.link) || `https://${api.teste ? 'sandbox.' : ''}asaas.com/checkoutSession/show?id=${z.id}`;
     await ped(id).set({ st: 'aguardando', cid, kid: b.kid, planoId: k.planoId || '', plano: k.plano || '', nome: c.nome || '', valor, per, due, cpf: quem.cpf, checkout: z.id, dia: t.dia, hora: t.hora, teste: api.teste });
-    await pend.set({ id, url, kid: b.kid, valor, due, ate: +agora() + (VALE - 5) * 60000 });
+    await pend.set({ id, url, pre, kid: b.kid, valor, due, ate: +agora() + (VALE - 5) * 60000 });
     return { id, url, valor, due };
   }
   /* Liga a assinatura do Asaas ao aluno. Se ele concluiu duas paginas, a segunda e apagada na hora. */
@@ -208,7 +219,13 @@ if (require.main === module) (async () => {
   const { ASAAS_CHAVE, ASAAS_SEGREDO, ASAAS_URL, ASAAS_EMAIL } = process.env, api = criarApi(ASAAS_CHAVE);
   if (process.argv[2] === 'conferir') { await api.chama('GET', '/customers?limit=1'); return console.log('ok'); }
   // abre e fecha uma pagina de cartao em cada endereco do app: mostra o que o Asaas recusa antes de instalar. Nada e cobrado
-  if (process.argv[2] === 'provar') { for (const raiz of [NOVA, RAIZ]) { const z = await api.chama('POST', '/checkouts', pagina({ id: 'prova', volta: raiz + VOLTA, plano: 'Teste', valor: MINIMO, per: 'Mensal', due: soma(agoraBR(new Date()).dia, 5) })); await api.chama('POST', `/checkouts/${z.id}/cancel`).catch(() => {}); } return console.log('ok'); }
+  if (process.argv[2] === 'provar') {
+    const prova = async (raiz, dados) => { const z = await api.chama('POST', '/checkouts', pagina({ id: 'prova', volta: raiz + VOLTA, plano: 'Teste', valor: MINIMO, per: 'Mensal', due: soma(agoraBR(new Date()).dia, 5), dados })); await api.chama('POST', `/checkouts/${z.id}/cancel`).catch(() => {}); };
+    for (const raiz of [NOVA, RAIZ]) await prova(raiz);
+    // pessoa inventada (CPF de exemplo): se a pagina preenchida for recusada, a instalacao segue, porque o app abre em branco
+    try { await prova(NOVA, dadosDe({ nome: 'Pessoa de Teste', cpf: '24971563792', email: 'teste@example.com', telefone: '27999990000' }, { end: { cep: '01001000', num: '1', rua: 'Praca da Se', bairro: 'Se', ibge: '3550308' } })); } catch (e) { return console.log('Aviso: a pagina ja preenchida foi recusada e vai abrir em branco. Mande esta linha para o Claude: ' + e.message); }
+    return console.log('A pagina do cartao abriu certa, em branco e ja preenchida.');
+  }
   const url = ASAAS_URL + '?a=aviso', corpo = { name: '3REX FIT', url, email: ASAAS_EMAIL, enabled: true, interrupted: false, apiVersion: 3, authToken: ASAAS_SEGREDO, sendType: 'SEQUENTIALLY', events: EVENTOS };
   const ja = ((await api.chama('GET', '/webhooks')).data || []).find(w => w.url === url);
   await api.chama(ja ? 'PUT' : 'POST', '/webhooks' + (ja ? '/' + ja.id : ''), corpo); console.log('ok');

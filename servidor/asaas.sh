@@ -27,7 +27,7 @@ D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT; git clone -q --depth 1 --branch "${RA
 echo "1/3 Conferindo a chave no Asaas..."
 (cd "$S" && npm install --omit=dev --silent --no-audit --no-fund </dev/null >/dev/null 2>&1) || { echo "Nao consegui preparar os arquivos. Nada foi alterado. Tente de novo."; exit 1; }
 R="$(ASAAS_CHAVE="$CH" node "$S/assinatura.js" conferir </dev/null)" || { echo "O Asaas nao aceitou a chave. Nada foi alterado. Mande esta linha para o Claude:"; echo "$R"; exit 1; }
-if [[ "$MODO" != desligar ]]; then R="$(ASAAS_CHAVE="$CH" node "$S/assinatura.js" provar </dev/null)" || { echo "O Asaas nao aceitou abrir a pagina do cartao. Nada foi alterado. Mande esta tela para o Claude:"; echo "$R"; exit 1; }; fi
+if [[ "$MODO" != desligar ]]; then R="$(ASAAS_CHAVE="$CH" node "$S/assinatura.js" provar </dev/null)" || { echo "O Asaas nao aceitou abrir a pagina do cartao. Nada foi alterado. Mande esta tela para o Claude:"; echo "$R"; exit 1; }; echo "$R"; fi
 rm -rf "$S/node_modules" "$S/package-lock.json"
 echo "2/3 Instalando no servidor (uns 3 minutos, nao feche)..."
 ( umask 077; printf "ASAAS_CHAVE: '%s'\nASAAS_SEGREDO: '%s'\nASAAS_EMAIL: '%s'\nASAAS_SO: '%s'\n" "$CH" "$SG" "$EM" "$SO" > "$D/env.yaml" )

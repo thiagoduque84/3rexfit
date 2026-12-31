@@ -25,7 +25,7 @@ function monta(so) {
     A.log.push(m + ' ' + rota); const u = new URL('https://x' + rota), [, q, id, s] = u.pathname.split('/'), P = u.searchParams;
     if (m === 'PUT' && q === 'customers') { if (A.semCli) throw falta(); assert.deepEqual(c, { notificationDisabled: true }); A.mudo = id; return {}; }
     if (m === 'GET' && q === 'customers') return { data: P.get('cpfCnpj') === '11111111111' ? [{ id: 'cus_velho' }, { id: 'cus_1' }] : [] };
-    if (m === 'POST' && q === 'checkouts') { assert.ok(!c.customer && !c.customerData); /* com cadastro sem endereco o Asaas recusa */ A.ult = c; const i = 'ck-' + ++n; A.cks[i] = c; return { id: i }; }
+    if (m === 'POST' && q === 'checkouts') { assert.ok(!c.customer); if (c.customerData && A.recusa) throw Object.assign(new Error('400'), { asaas: 400 }); A.ult = c; const i = 'ck-' + ++n; A.cks[i] = c; return { id: i }; }
     if (m === 'GET' && q === 'payments' && id) { if (!A.pays[id]) throw falta(); return A.pays[id]; }
     if (m === 'GET' && q === 'payments') return { data: A.semCk ? [] : Object.values(A.pays).filter(x => x.ck === P.get('checkoutSession')) };
     if (m === 'GET' && s === 'payments') return { data: Object.values(A.pays).filter(x => x.subscription === id).map(({ subscription, ...x }) => x) };
@@ -123,6 +123,15 @@ test('a pagina vai sem cadastro: acha a assinatura pelo CPF, desliga os avisos d
   assert.equal(await m.ev('SUBSCRIPTION_CREATED', 'sub_o', 'subscription'), 'ainda nao apareceu'); const n = monta(); n.A.semCli = true; await ativa(n); // avisos ligados nao impedem a ativacao
   const api = criarApi('$aact_prod_x', async () => ({ ok: false, status: 400, json: async () => ({ errors: [{ code: 'invalid_object', description: 'O campo address deve ser informado.' }] }) }));
   assert.match((await api.chama('POST', '/checkouts', {}).catch(z => z)).message, /campo address/); assert.doesNotMatch((await api.chama('POST', '/customers', {}).catch(z => z)).message, /address/);
+});
+test('pagina preenchida: nome e CPF do cadastro, resto do app; faltou ou foi recusado, abre em branco', async () => {
+  const end = { cep: '29160-000', num: '12', rua: 'Rua A', bairro: 'Centro', ibge: '3205002' }, b = { kid: 'k1', ok: true, email: 'ana@x.com', tel: '27888880000', nome: 'OUTRA', cpf: '99999999999', end };
+  let m = monta(), o = await m.as.ativar({ kid: 'k1', ok: true }, AL, R); assert.equal(m.A.ult.customerData, undefined); const o2 = await m.as.ativar(b, AL, R); assert.notEqual(o2.id, o.id); assert.equal((await m.as.ativar(b, AL, R)).id, o2.id);
+  assert.deepEqual(m.A.ult.customerData, { name: 'ANA LIMA', cpfCnpj: '11111111111', email: 'ana@x.com', phone: '27999990000', address: 'Rua A', addressNumber: '12', postalCode: '29160000', province: 'Centro', city: 3205002 }); assert.doesNotMatch(JSON.stringify(m.db.D), /Rua A|29160000/);
+  m.conclui(o2); assert.equal((await m.as.conferir({ id: o2.id }, AL)).st, 'ativa');
+  for (const x of [{ ...b, email: 'nada' }, { ...b, end: { ...end, num: '' } }, { ...b, end: 'x' }]) { m = monta(); await m.as.ativar(x, AL, R); assert.equal(m.A.ult.customerData, undefined); }
+  m = monta(); m.A.recusa = true; assert.ok((await m.as.ativar(b, AL, R)).url); assert.equal(m.A.ult.customerData, undefined);
+  const api = criarApi('$aact_prod_x', async () => ({ ok: false, status: 400, json: async () => ({ errors: [{ code: 'x', description: 'CEP 29160000 de ANA LIMA ruim' }] }) })); assert.equal((await api.chama('POST', '/checkouts', m.A.ult && { customerData: { name: 'ANA LIMA', postalCode: '29160000' } }).catch(z => z)).message, 'asaas POST checkouts: http 400 x (CEP *** de *** ruim)');
 });
 test('fase de teste: so o CPF escolhido ve e ativa', async () => {
   const m = monta('11111111111'); assert.equal(m.as.so, true); assert.equal((await m.as.posso({}, AL)).st, 'sim'); assert.equal((await m.as.posso({}, BI)).st, 'nao'); await assert.rejects(m.as.ativar({ kid: 'z', ok: true }, BI, R), /disponível/); assert.ok((await m.as.ativar({ kid: 'k1', ok: true }, AL, R)).url);
