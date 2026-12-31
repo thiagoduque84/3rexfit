@@ -80,3 +80,7 @@ const { WH_TOKEN, WH_SEGREDO, WH_UNIDADE, WH_PRODUTO, WH_AULAS, WH_TESTE, WH_SET
 const depWh = WH_TOKEN && WH_SEGREDO && WH_UNIDADE && WH_CHAVE ? { db, APAGA: FieldValue.delete(), segredo: WH_SEGREDO, gym: WH_UNIDADE, produto: +WH_PRODUTO || 0, comAulas: WH_AULAS === '1', teste: WH_TESTE === '1', log: x => console.log('wellhub:', x),
   registro: require('./registro').criar({ db, APAGA: FieldValue.delete(), origem: 'Wellhub', via: 'wellhub' }), api: wellhub.criarApi({ token: WH_TOKEN, gym: WH_UNIDADE, teste: WH_TESTE === '1', setup: WH_SETUP || '' }) } : null;
 functions.http('wellhub', wellhub.porta(depWh ? wellhub.criar(depWh) : null, { segredo: WH_SEGREDO, chave: WH_CHAVE, chaveOk, eu: 'https://southamerica-east1-rex-fit-10f0d.cloudfunctions.net/wellhub' }));
+/* Cobranca automatica no cartao (Asaas): funcao separada, instalada pelo asaas.sh */
+const assinatura = require('./assinatura');
+const { ASAAS_CHAVE, ASAAS_SEGREDO, ASAAS_SO } = process.env, apiAs = ASAAS_CHAVE && ASAAS_SEGREDO ? assinatura.criarApi(ASAAS_CHAVE) : null;
+functions.http('cobranca', assinatura.porta(apiAs ? assinatura.criar({ db, api: apiAs, so: ASAAS_SO || '', mn: mensalidade.criar({ db }) }) : null, { segredo: ASAAS_SEGREDO, quem: quemE, chaveOk }));

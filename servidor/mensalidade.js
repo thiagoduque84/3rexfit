@@ -37,6 +37,8 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   }
   async function cobrar(b, quem, raiz = NOVA) {
     const { kid, cid, c, k, t, p, per, lim } = await acha(b, quem);
+    // com a cobranca automatica ligada, pagar por fora cobraria duas vezes
+    if (['ativa', 'recusada'].includes(c.auto?.st)) throw erro('Este plano está na cobrança automática do cartão. Para pagar de outro jeito, cancele a cobrança automática antes.', 409);
     const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia, lim);
     if (!(valor >= 1) || v.fim <= v.ini) throw erro('Este plano não pode ser pago online. Fale com a recepção.', 409);
     // Pilates tem horario fixo: o aluno escolhe antes de pagar, e ele entra no cadastro junto com a renovacao
@@ -84,36 +86,40 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
     if (s.st !== 'aguardando') { await repetido({ db, api, agora, id, tx, slug, s }); return estado(id); }
     if (!codOk(tx) || !codOk(slug)) return { st: s.st };
     const m = await api.pago(id, tx, slug, s.valor); if (!m) return { st: s.st };
+    await baixa(id, s, tx, m.metodo, metodo(m.metodo));
+    return estado(id);
+  }
+  /* Pagamento ja conferido (InfinitePay aqui, Asaas em assinatura.js): renova o contrato e lanca no Financeiro, uma vez so. */
+  async function baixa(id, s, tx, meio, forma) {
     const t = hojeBR(), aut = await automacao();
     await db.runTransaction(async tr => {
       const uso = db.doc('pagamentosTx/' + txId(tx)), rc = db.doc('clientes/' + s.cid);
       const [a, u, c0] = await Promise.all([tr.get(ped(id)), tr.get(uso), tr.get(rc)]);
       if (a.data().st !== 'aguardando') return;
       if (u.exists && u.data().id !== id) throw erro('Este pagamento já foi usado.', 409);
-      const c = c0.data(), ks = c?.contratos || {}, base = { cid: c ? s.cid : '', nome: c?.nome || s.nome, cpf: c?.cpf || '', bruto: s.valor, desconto: 0, valor: s.valor, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), forma: metodo(m.metodo), online: true };
+      const c = c0.data(), ks = c?.contratos || {}, base = { cid: c ? s.cid : '', nome: c?.nome || s.nome, cpf: c?.cpf || '', bruto: s.valor, desconto: 0, valor: s.valor, pagoEm: t.dia, hora: t.hora, comp: id.slice(-7).toUpperCase(), forma, online: true };
       const vend = db.doc('vendas/' + t.dia.slice(0, 7)); tr.set(uso, { id });
       // o contrato pode ter sido renovado na recepcao depois que o link saiu: segue no que esta valendo agora
       const kid = ks[s.kid] && !ks[s.kid].cancelado ? s.kid : Object.keys(ks).filter(x => ks[x].planoId === s.planoId && !ks[x].cancelado).sort((x, y) => (ks[x].fim < ks[y].fim ? 1 : -1))[0];
       if (!kid) {
         tr.set(vend, { lista: { [id]: { ...base, desc: 'Mensalidade paga online · conferir o plano do aluno', tipo: 'avulso' } } }, { merge: true });
-        tr.set(ped(id), { st: 'pago', semPlano: true, metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true }); return;
+        tr.set(ped(id), { st: 'pago', semPlano: true, metodo: meio, pagoEm: t.dia, pagoHora: t.hora }, { merge: true }); return;
       }
       const k = ks[kid], novo = inativo(k, t.dia, s.lim), v = vigencia(k, s.per, t.dia, s.lim), { anterior, ...velho } = k, novos = { ...ks }; if (!novo) delete novos[kid]; // link pago depois que o plano encerrou vira plano novo
       novos[id] = { planoId: k.planoId || '', plano: k.plano || '', inicio: !novo && k.inicio < v.ini ? k.inicio : v.ini, fim: v.fim, valor: s.valor, mes: t.dia.slice(0, 7), ...(k.preco != null ? { preco: k.preco } : {}), ...(novo ? {} : { anterior: { venda: kid, k: velho } }) };
       // se a equipe mudou o horario depois que o link saiu, vale o da equipe
       const { fixo, fixoAnt } = a.data(), troca = fixo && pilates.igual(c.fixo, fixoAnt) && !pilates.igual(c.fixo, fixo);
       tr.update(rc, { contratos: novos, ...(troca ? { fixo: { ...fixo, desde: t.dia } } : {}) });
-      tr.set(vend, { lista: { [id]: { ...base, desc: k.plano || 'Mensalidade', tipo: 'plano', planoId: k.planoId || '', inicio: v.ini, fim: v.fim, ...(novo ? {} : { renovacao: true, renovaDe: kid }), log: [{ d: t.dia, h: t.hora, t: novo ? `Plano novo pago online (${metodo(m.metodo)}): vale de ${br(v.ini)} a ${br(v.fim)} (${brl(s.valor)}).` : `Renovação online (${metodo(m.metodo)}): vencimento passou de ${br(k.fim)} para ${br(v.fim)} (${brl(s.valor)}).` }] } } }, { merge: true });
-      tr.set(ped(id), { st: 'pago', fim: v.fim, plano: k.plano || '', metodo: m.metodo, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
+      tr.set(vend, { lista: { [id]: { ...base, desc: k.plano || 'Mensalidade', tipo: 'plano', planoId: k.planoId || '', inicio: v.ini, fim: v.fim, ...(novo ? {} : { renovacao: true, renovaDe: kid }), log: [{ d: t.dia, h: t.hora, t: novo ? `Plano novo pago online (${forma}): vale de ${br(v.ini)} a ${br(v.fim)} (${brl(s.valor)}).` : `Renovação online (${forma}): vencimento passou de ${br(k.fim)} para ${br(v.fim)} (${brl(s.valor)}).` }] } } }, { merge: true });
+      tr.set(ped(id), { st: 'pago', fim: v.fim, plano: k.plano || '', metodo: meio, pagoEm: t.dia, pagoHora: t.hora }, { merge: true });
       avisa(tr, aut, id, s.cid, c, k.plano, v.fim, t);
     });
-    return estado(id);
   }
   async function estado(id) {
     if (!idOk(id)) throw erro('Pedido inválido.');
     const s = (await ped(id).get()).data(); if (!s) throw erro('Pedido não encontrado.', 404);
     return s.st === 'pago' ? { st: 'pago', fim: s.fim || '', plano: s.plano || '' } : { st: s.st };
   }
-  return { idOk, cobrar, renovar, conferir, estado };
+  return { idOk, cobrar, renovar, conferir, estado, baixa };
 }
-module.exports = { criar, addP, vigencia };
+module.exports = { criar, addP, vigencia, LIM, refOk };

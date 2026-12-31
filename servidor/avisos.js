@@ -58,7 +58,7 @@ function ocorr(a, cid, c, x) {
   const l = kList(c).filter(k => !k.cancelado), ks = l.filter(k => !k.diaria && !l.some(k2 => k2 !== k && k2.planoId === k.planoId && k2.fim > k.fim));
   if (a.gat === 'cadastro' && c.criado) poe('c', soma(String(c.criado).slice(0, 10), dias));
   if (a.gat === 'aniv' && c.nascimento) [+t.slice(0, 4) - 1, +t.slice(0, 4)].forEach(y => poe('a' + y, y + c.nascimento.slice(4)));
-  if (a.gat === 'vence') ks.filter(k => kAct(k, t)).forEach(k => poe('v' + k.fim, soma(k.fim, -dias), k));
+  if (a.gat === 'vence' && c.auto?.st !== 'ativa') ks.filter(k => kAct(k, t)).forEach(k => poe('v' + k.fim, soma(k.fim, -dias), k));
   if (a.gat === 'vencido' && !ativo(cid, c, t, x.veio)) ks.forEach(k => poe('x' + k.fim, soma(k.fim, dias), k));
   if (a.gat === 'data' && a.data && (c.criado || '') <= a.data && noPub(cid, c, a.pub, x)) poe('d', a.data);
   return o;
