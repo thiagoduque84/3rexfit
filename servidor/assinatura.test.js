@@ -119,3 +119,11 @@ test('porta: aviso sem o segredo nao passa, acoes pedem login e o erro do Asaas 
 test('fase de teste: so o CPF escolhido ve e ativa', async () => {
   const m = monta('11111111111'); assert.equal(m.as.so, true); assert.equal((await m.as.posso({}, AL)).st, 'sim'); assert.equal((await m.as.posso({}, BI)).st, 'nao'); await assert.rejects(m.as.ativar({ kid: 'z', ok: true }, BI, R), /disponível/); assert.ok((await m.as.ativar({ kid: 'k1', ok: true }, AL, R)).url);
 });
+test('recusado e vai pagar no Pix: sai do Asaas antes; se o cartao passou no meio, nao paga de novo', async () => {
+  const m = monta(), { s, p } = await ativa(m); m.rel.t = '2027-01-05T08:00:00-03:00'; await m.ev('PAYMENT_CREDIT_CARD_CAPTURE_REFUSED', p); const mn = mensalidade.criar({ db: m.db, aviso: 'x', api: { link: async () => 'https://checkout.infinitepay.io/1' }, agora: () => new Date(m.rel.t) });
+  await assert.rejects(mn.cobrar({ kid: 'k1' }, AL), /cobrança automática/); await m.as.cancelar({ pagar: true }, AL); assert.ok(m.A.subs[s].deleted); assert.equal((await mn.cobrar({ kid: 'k1' }, AL)).valor, 137);
+  const n = monta(), y = await ativa(n); n.rel.t = m.rel.t; await n.ev('PAYMENT_CREDIT_CARD_CAPTURE_REFUSED', y.p); n.A.pays[y.p].status = 'CONFIRMED'; await assert.rejects(n.as.cancelar({ pagar: true }, AL), /acabou de passar/); assert.ok(!n.A.subs[y.s].deleted); assert.deepEqual([n.auto().st, n.ks()[n.auto().kid].fim], ['ativa', '2027-02-05']);
+});
+test('quem tem dois planos continua pagando o outro pelo app', async () => {
+  const m = monta(); await ativa(m); m.ks().k5 = { planoId: 'lite', plano: 'LITE', inicio: '2026-12-05', fim: '2027-01-05', valor: 120 }; const mn = mensalidade.criar({ db: m.db, aviso: 'x', api: { link: async () => 'https://checkout.infinitepay.io/1' }, agora: () => new Date(m.rel.t) }); assert.equal((await mn.cobrar({ kid: 'k5' }, AL)).valor, 120);
+});

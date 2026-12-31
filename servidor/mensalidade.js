@@ -38,7 +38,7 @@ function criar({ db, api, aviso, agora = () => new Date() }) {
   async function cobrar(b, quem, raiz = NOVA) {
     const { kid, cid, c, k, t, p, per, lim } = await acha(b, quem);
     // com a cobranca automatica ligada, pagar por fora cobraria duas vezes
-    if (['ativa', 'recusada'].includes(c.auto?.st)) throw erro('Este plano está na cobrança automática do cartão. Para pagar de outro jeito, cancele a cobrança automática antes.', 409);
+    const au = c.auto; if (['ativa', 'recusada'].includes(au?.st) && (kid === au.kid || (k.planoId === au.planoId && !c.contratos[au.kid]))) throw erro('Este plano está na cobrança automática do cartão. Para pagar de outro jeito, cancele a cobrança automática antes.', 409);
     const valor = Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100, v = vigencia(k, per, t.dia, lim);
     if (!(valor >= 1) || v.fim <= v.ini) throw erro('Este plano não pode ser pago online. Fale com a recepção.', 409);
     // Pilates tem horario fixo: o aluno escolhe antes de pagar, e ele entra no cadastro junto com a renovacao

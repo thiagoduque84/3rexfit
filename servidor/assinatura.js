@@ -132,7 +132,7 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
   async function recusou(p) {
     const d = cod(p?.subscription) && await dono(p.subscription, p.customer); if (!d || !['PENDING', 'OVERDUE'].includes(p.status)) return 'nada';
     let foi = false; await mexe(d.o.cid, d.id, x => { if (!ligada({ auto: x })) return null; foi = true; return { st: 'recusada', cobr: p.id, fatura: noAsaas(p.invoiceUrl) }; });
-    if (foi) await recado('recusa:' + p.id, d.o.cid, 'O cartão não passou', `Não conseguimos cobrar a sua mensalidade de ${brl(p.value)} no cartão. Abra o Início do app para pagar com outro cartão.`);
+    if (foi) await recado('recusa:' + p.id, d.o.cid, 'O cartão não passou', `Não conseguimos cobrar a sua mensalidade de ${brl(p.value)} no cartão. Abra o Início do app para pagar no Pix ou com outro cartão.`);
     return 'recusado';
   }
   async function aviso(b) {
@@ -160,7 +160,10 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
     const o = (await ped(c.auto.id).get()).data(); if (!cod(o?.sub)) throw erro('Assinatura não encontrada.', 404); return { cid, c, id: c.auto.id, o };
   }
   async function cancelar(b, quem) {
-    const { cid, id, o } = await minha(b, quem); await apaga(o.sub);
+    const { cid, id, o } = await minha(b, quem);
+    // vai pagar por fora: se o cartao passou nesse meio tempo, renova e nao deixa pagar de novo
+    if (b.pagar) for (const p of (await get(`/subscriptions/${o.sub}/payments?limit=20`)).data || []) if (PAGO.includes(p.status) && !((await db.doc('pagamentos/mn' + curto('asaas:' + p.id)).get()).data()?.st === 'pago')) { await trata({ ...p, subscription: o.sub }); throw erro('O cartão acabou de passar e o seu plano foi renovado. Não precisa pagar.', 409); }
+    await apaga(o.sub);
     await mexe(cid, id, () => ({ st: 'cancelada', em: hojeBR().dia, por: quem.equipe ? 'equipe' : 'aluno', cobr: '', fatura: '' }));
     await ped(id).set({ st: 'cancelada', canceladaEm: hojeBR().dia }, { merge: true }); return { st: 'cancelada' };
   }
