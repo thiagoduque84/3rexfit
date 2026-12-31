@@ -23,8 +23,9 @@ function monta(so) {
   const falta = () => Object.assign(new Error('404'), { asaas: 404 });
   const api = { teste: false, chama: async (m, rota, c) => {
     A.log.push(m + ' ' + rota); const u = new URL('https://x' + rota), [, q, id, s] = u.pathname.split('/'), P = u.searchParams;
-    if (m === 'POST' && q === 'customers') { assert.equal(c.notificationDisabled, true); return { id: 'cus_' + ++n }; }
-    if (m === 'POST' && q === 'checkouts') { A.ult = c; const i = 'ck-' + ++n; A.cks[i] = c; return { id: i }; }
+    if (m === 'PUT' && q === 'customers') { if (A.semCli) throw falta(); assert.deepEqual(c, { notificationDisabled: true }); A.mudo = id; return {}; }
+    if (m === 'GET' && q === 'customers') return { data: P.get('cpfCnpj') === '11111111111' ? [{ id: 'cus_velho' }, { id: 'cus_1' }] : [] };
+    if (m === 'POST' && q === 'checkouts') { assert.ok(!c.customer && !c.customerData); /* com cadastro sem endereco o Asaas recusa */ A.ult = c; const i = 'ck-' + ++n; A.cks[i] = c; return { id: i }; }
     if (m === 'GET' && q === 'payments' && id) { if (!A.pays[id]) throw falta(); return A.pays[id]; }
     if (m === 'GET' && q === 'payments') return { data: A.semCk ? [] : Object.values(A.pays).filter(x => x.ck === P.get('checkoutSession')) };
     if (m === 'GET' && s === 'payments') return { data: Object.values(A.pays).filter(x => x.subscription === id).map(({ subscription, ...x }) => x) };
@@ -36,7 +37,7 @@ function monta(so) {
   } };
   const agora = () => new Date(rel.t), as = criar({ db, api, agora, so, mn: mensalidade.criar({ db, agora }) });
   /* o aluno digita o cartao: nascem a assinatura e a primeira cobranca */
-  const conclui = o => { const ck = db.D['asaas/' + o.id].checkout, c = A.cks[ck], s = 'sub_' + ++n, p = 'pay_' + ++n; A.subs[s] = { id: s, customer: c.customer, value: c.items[0].value, status: 'ACTIVE', dateCreated: '2027-01-02' }; A.pays[p] = { id: p, ck, subscription: s, customer: c.customer, status: 'PENDING', dueDate: c.subscription.nextDueDate, value: c.items[0].value, invoiceUrl: 'https://www.asaas.com/i/' + p }; return { s, p, ck }; };
+  const conclui = o => { const ck = db.D['asaas/' + o.id].checkout, c = A.cks[ck], s = 'sub_' + ++n, p = 'pay_' + ++n; A.subs[s] = { id: s, customer: 'cus_1', checkoutSession: ck, value: c.items[0].value, status: 'ACTIVE', dateCreated: '2027-01-02' }; A.pays[p] = { id: p, ck, subscription: s, customer: 'cus_1', status: 'PENDING', dueDate: c.subscription.nextDueDate, value: c.items[0].value, invoiceUrl: 'https://www.asaas.com/i/' + p }; return { s, p, ck }; };
   const prox = (s, due) => { const p = 'pay_' + ++n; A.pays[p] = { id: p, subscription: s, customer: A.subs[s].customer, status: 'PENDING', dueDate: due, value: A.subs[s].value, invoiceUrl: 'https://www.asaas.com/i/' + p }; return p; };
   const ev = (event, id, tipo = 'payment') => as.aviso({ id: 'evt', event, [tipo]: { id, customer: (A.pays[id] || A.subs[id] || {}).customer } });
   return { db, A, as, rel, conclui, prox, ev, auto: c => db.D['clientes/' + (c || 'a')].auto, ks: () => db.D['clientes/a'].contratos, vendas: m => Object.values(db.D['vendas/' + m]?.lista || {}) };
@@ -115,6 +116,13 @@ test('porta: aviso sem o segredo nao passa, acoes pedem login e o erro do Asaas 
   assert.notEqual((await vai('', {}, { origin: 'https://mau.com' }, 'GET')).h['Access-Control-Allow-Origin'], 'https://mau.com'); assert.equal((await vai('constructor', {}, { authorization: 'Bearer ok' })).s, 404); assert.deepEqual((await vai('', {}, {}, 'GET', porta(null, {}))).j, { ligado: false, so: false });
   const api = criarApi('$aact_prod_x', async (u, o) => { assert.match(u, /^https:\/\/api\.asaas\.com/); assert.equal(o.headers.access_token, '$aact_prod_x'); return { ok: false, status: 400, json: async () => ({ errors: [{ code: 'invalid', description: 'CPF 111' }] }) }; });
   const e = await api.chama('GET', '/customers?x=1').catch(z => z); assert.equal(e.message, 'asaas GET customers: http 400 invalid'); assert.equal(criarApi('$aact_hmlg_x').teste, true);
+});
+test('a pagina vai sem cadastro: acha a assinatura pelo CPF, desliga os avisos do Asaas e registra o motivo de uma recusa', async () => {
+  const m = monta(), o = await m.as.ativar({ kid: 'k1', ok: true }, AL, R), { s, ck } = m.conclui(o); m.A.semCk = true; m.A.subs.sub_o = { ...m.A.subs[s], id: 'sub_o', checkoutSession: 'outra' };
+  await m.as.aviso({ event: 'CHECKOUT_PAID', checkout: { id: ck } }); assert.equal(m.db.D['asaas/' + o.id].sub, s); assert.equal(m.A.mudo, 'cus_1');
+  assert.equal(await m.ev('SUBSCRIPTION_CREATED', 'sub_o', 'subscription'), 'ainda nao apareceu'); const n = monta(); n.A.semCli = true; await ativa(n); // avisos ligados nao impedem a ativacao
+  const api = criarApi('$aact_prod_x', async () => ({ ok: false, status: 400, json: async () => ({ errors: [{ code: 'invalid_object', description: 'O campo address deve ser informado.' }] }) }));
+  assert.match((await api.chama('POST', '/checkouts', {}).catch(z => z)).message, /campo address/); assert.doesNotMatch((await api.chama('POST', '/customers', {}).catch(z => z)).message, /address/);
 });
 test('fase de teste: so o CPF escolhido ve e ativa', async () => {
   const m = monta('11111111111'); assert.equal(m.as.so, true); assert.equal((await m.as.posso({}, AL)).st, 'sim'); assert.equal((await m.as.posso({}, BI)).st, 'nao'); await assert.rejects(m.as.ativar({ kid: 'z', ok: true }, BI, R), /disponível/); assert.ok((await m.as.ativar({ kid: 'k1', ok: true }, AL, R)).url);
