@@ -1,10 +1,10 @@
 'use strict';
 /* Cobranca automatica da mensalidade no cartao, pelo Asaas. So isso: Pix e cartao avulso continuam na InfinitePay (mensalidade.js).
    O cartao e digitado na pagina do Asaas e nunca passa por aqui. Todo aviso e conferido no proprio Asaas antes de valer.
-   Banco: asaas/{id} (pedido de ativacao), asaasSub/{assinatura} (de quem e), asaasCli/{aluno} (cadastro la) e clientes/{cid}.auto (o que o app mostra). */
+   Banco: asaas/{id} (pedido de ativacao), asaasSub/{assinatura} (de quem e) e clientes/{cid}.auto (o que o app mostra). */
 const crypto = require('crypto');
 const { agoraBR } = require('./nucleo');
-const { SITE, erro, soma, raizDe } = require('./pagamento');
+const { SITE, RAIZ, NOVA, erro, soma, raizDe } = require('./pagamento');
 const { addP, LIM, refOk } = require('./mensalidade');
 const pilates = require('./pilates');
 const CICLO = { Mensal: 'MONTHLY', Trimestral: 'QUARTERLY', Semestral: 'SEMIANNUALLY', Anual: 'YEARLY' }, MINIMO = 5, VALE = 60; // minutos do link
@@ -21,14 +21,28 @@ function criarApi(chave, busca = fetch) {
   return { teste, async chama(metodo, rota, corpo) {
     const r = await busca(base + rota, { method: metodo, headers: { access_token: chave, 'User-Agent': '3rexfit', 'Content-Type': 'application/json' }, ...(corpo ? { body: JSON.stringify(corpo) } : {}), signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => ({}));
-    // so o codigo do erro vai para o registro: a descricao pode trazer dado do aluno
-    if (!r.ok) throw Object.assign(new Error(`asaas ${metodo} ${rota.split(/[/?]/)[1]}: http ${r.status} ${(j.errors || []).map(e => e.code).join(',').slice(0, 120)}`), { http: 502, asaas: r.status });
+    // so o codigo do erro vai para o registro: a descricao pode trazer dado do aluno. Na pagina do cartao vai o motivo, sem nada do que foi preenchido
+    const tira = t => Object.values(corpo?.customerData || {}).map(String).filter(v => v.length > 2).reduce((x, v) => x.split(v).join('***'), t);
+    const q = rota.split(/[/?]/)[1], motivo = (j.errors || []).map(e => q === 'checkouts' ? `${e.code} (${tira(String(e.description || '')).slice(0, 160)})` : e.code).join(', ').slice(0, q === 'checkouts' ? 900 : 120);
+    if (!r.ok) throw Object.assign(new Error(`asaas ${metodo} ${q}: http ${r.status} ${motivo}`), { http: 502, asaas: r.status });
     return j;
   } };
 }
 
+/* O que ja vai preenchido na pagina: nome e CPF do cadastro e o que o aluno completou no app. O Asaas so aceita com endereco inteiro: faltou algo, vai em branco.
+   O endereco nao fica guardado no 3REX FIT. */
+function dadosDe(c, b) {
+  const s = (x, n) => String(x ?? '').trim().slice(0, n), num = x => s(x, 40).replace(/\D/g, ''), mail = x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(x, 120)) ? s(x, 120) : '', cel = x => (num(x).length === 11 ? num(x) : '');
+  const e = b.end && typeof b.end === 'object' ? b.end : {}, d = { name: s(c.nome, 100), cpfCnpj: num(c.cpf), email: mail(c.email) || mail(b.email), phone: cel(c.telefone) || cel(b.tel), address: s(e.rua, 120), addressNumber: s(e.num, 10), postalCode: num(e.cep), province: s(e.bairro, 60) };
+  if (d.cpfCnpj.length !== 11 || d.postalCode.length !== 8 || Object.values(d).some(v => !v)) return null;
+  return { ...d, ...(/^\d{7}$/.test(String(e.ibge ?? '')) ? { city: +e.ibge } : {}) };
+}
+const pagina = ({ id, volta, plano, valor, per, due, dados }) => ({ ...(dados ? { customerData: dados } : {}), billingTypes: ['CREDIT_CARD'], chargeTypes: ['RECURRENT'], minutesToExpire: VALE, externalReference: id,
+  callback: { successUrl: volta + id, cancelUrl: volta + 'nao', expiredUrl: volta + 'nao' }, items: [{ name: 'Mensalidade 3REX', description: String(plano || 'Plano').slice(0, 100), quantity: 1, value: valor }], subscription: { cycle: CICLO[per], nextDueDate: due } });
+const VOLTA = '/aluno/?auto=';
+
 /* dep: { db, api, mn (mensalidade), agora, so (fase de teste: so este CPF ativa) } */
-function criar({ db, api, mn, so = '', agora = () => new Date() }) {
+function criar({ db, api, mn, so = '', agora = () => new Date(), log = console.log }) {
   const ped = id => db.doc('asaas/' + id), hojeBR = () => agoraBR(agora()), get = r => api.chama('GET', r);
   async function aluno(b, quem) {
     if (quem.equipe) { if (!refOk(b.cid)) throw erro('Aluno inválido.'); const c = (await db.doc('clientes/' + b.cid).get()).data(); if (!c) throw erro('Aluno não encontrado.', 404); return { cid: b.cid, c }; }
@@ -39,14 +53,6 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
   const planoDe = async k => refOk(k.planoId) ? (await db.doc('planos/' + k.planoId).get()).data() : null;
   const valorDe = (k, p) => Math.round((+(k.preco ?? p?.valor ?? k.valor) || 0) * 100) / 100;
 
-  async function clienteLa(cid, c) {
-    const ref = db.doc('asaasCli/' + (api.teste ? 't-' : '') + cid), ja = (await ref.get()).data(); if (ja && ja.cpf === (c.cpf || '')) return ja.id;
-    const tel = String(c.telefone || '').replace(/\D/g, '');
-    // sem os avisos do Asaas (sao cobrados): quem avisa e o app da 3REX
-    const z = await api.chama('POST', '/customers', { name: String(c.nome || '').slice(0, 100), cpfCnpj: String(c.cpf || '').replace(/\D/g, ''), externalReference: cid, notificationDisabled: true, ...(/^\S+@\S+\.\S+$/.test(c.email || '') ? { email: c.email } : {}), ...(tel.length === 11 ? { mobilePhone: tel } : {}) });
-    if (!cod(z.id)) throw Object.assign(new Error('asaas: cliente sem codigo'), { http: 502 });
-    await ref.set({ id: z.id, cpf: c.cpf || '' }); return z.id;
-  }
   /* So o aluno ativa, porque e ele quem digita o cartao e autoriza. */
   async function ativar(b, quem, raiz) {
     if (quem.equipe || !quem.cpf) throw erro('Quem ativa é o aluno, no app dele.', 403);
@@ -62,15 +68,17 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
     // dias 29 a 31 cobram no dia 28: assim a cobranca nunca cai depois do vencimento num mes curto
     const due = k.fim.slice(8) > '28' ? k.fim.slice(0, 8) + '28' : k.fim;
     if (due < t.dia) throw erro('Pague esta mensalidade primeiro. Depois é só ativar, e as próximas saem sozinhas no cartão.', 409);
+    const dados = dadosDe(c, b), pre = dados ? curto(JSON.stringify(dados)) : '';
     const pend = db.doc('asaasAbertos/' + cid), a = (await pend.get()).data();
-    if (a && a.kid === b.kid && a.valor === valor && a.due === due && a.ate > +agora() && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, due };
-    const id = 'as' + crypto.randomBytes(16).toString('hex'), customer = await clienteLa(cid, c), volta = raiz + '/aluno/?auto=';
-    const z = await api.chama('POST', '/checkouts', { billingTypes: ['CREDIT_CARD'], chargeTypes: ['RECURRENT'], minutesToExpire: VALE, externalReference: id, customer,
-      callback: { successUrl: volta + id, cancelUrl: volta + 'nao', expiredUrl: volta + 'nao' }, items: [{ name: 'Mensalidade 3REX', description: String(k.plano || 'Plano').slice(0, 100), quantity: 1, value: valor }], subscription: { cycle: CICLO[per], nextDueDate: due } });
+    if (a && (a.pre || '') === pre && a.kid === b.kid && a.valor === valor && a.due === due && a.ate > +agora() && (await ped(a.id).get()).data()?.st === 'aguardando') return { id: a.id, url: a.url, valor, due };
+    const id = 'as' + crypto.randomBytes(16).toString('hex');
+    const abre = d => api.chama('POST', '/checkouts', pagina({ id, volta: raiz + VOLTA, plano: k.plano, valor, per, due, dados: d }));
+    // se o Asaas recusar algum dado, a pagina abre em branco e o aluno preenche la
+    const z = await abre(dados).catch(e => { if (!dados || e.asaas !== 400) throw e; log('cobranca: pagina preenchida recusada,', e.message); return abre(null); });
     if (!cod(z.id)) throw Object.assign(new Error('asaas: pagina sem codigo'), { http: 502 });
     const url = noAsaas(z.link) || `https://${api.teste ? 'sandbox.' : ''}asaas.com/checkoutSession/show?id=${z.id}`;
-    await ped(id).set({ st: 'aguardando', cid, kid: b.kid, planoId: k.planoId || '', plano: k.plano || '', nome: c.nome || '', valor, per, due, customer, checkout: z.id, dia: t.dia, hora: t.hora, teste: api.teste });
-    await pend.set({ id, url, kid: b.kid, valor, due, ate: +agora() + (VALE - 5) * 60000 });
+    await ped(id).set({ st: 'aguardando', cid, kid: b.kid, planoId: k.planoId || '', plano: k.plano || '', nome: c.nome || '', valor, per, due, cpf: quem.cpf, checkout: z.id, dia: t.dia, hora: t.hora, teste: api.teste });
+    await pend.set({ id, url, pre, kid: b.kid, valor, due, ate: +agora() + (VALE - 5) * 60000 });
     return { id, url, valor, due };
   }
   /* Liga a assinatura do Asaas ao aluno. Se ele concluiu duas paginas, a segunda e apagada na hora. */
@@ -83,24 +91,28 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
       if (!outra) tr.update(rc, { auto: { id, st: 'ativa', kid: o.kid, planoId: o.planoId, plano: o.plano, valor: o.valor, per: o.per, prox: o.due, desde: hojeBR().dia, ...(o.teste ? { teste: true } : {}) } });
       return outra;
     });
-    if (dup) await apaga(sub);
+    if (dup) return apaga(sub);
+    // o cadastro nasce na pagina do Asaas com os avisos ligados (sao cobrados): quem avisa e o app da 3REX
+    try { const x = await get('/subscriptions/' + sub); if (cod(x.customer)) await api.chama('PUT', '/customers/' + x.customer, { notificationDisabled: true }); } catch (e) { log('cobranca: avisos do Asaas ficaram ligados,', e.message); }
   }
   const apaga = sub => api.chama('DELETE', '/subscriptions/' + sub).catch(e => { if (e.asaas !== 404) throw e; });
-  /* Procura a assinatura que nasceu do pedido: pela pagina de pagamento e, se nao vier, pelo cadastro do aluno. */
+  /* Procura a assinatura que nasceu do pedido: pela pagina de pagamento e, se nao vier, pelo CPF do aluno. */
   async function procura(id, o) {
     if (o.st !== 'aguardando') return o.sub || '';
     const l = (await get(`/payments?checkoutSession=${o.checkout}&limit=10`)).data || [];
     let sub = l.map(x => x.subscription).find(cod);
-    if (!sub) for (const x of (await get(`/subscriptions?customer=${o.customer}&limit=20`)).data || []) {
-      if (cod(x.id) && !x.deleted && x.status === 'ACTIVE' && +x.value === o.valor && String(x.dateCreated || '') >= o.dia && !(await db.doc('asaasSub/' + x.id).get()).exists) { sub = x.id; break; } }
+    if (!sub && o.cpf) for (const c of (await get(`/customers?cpfCnpj=${o.cpf}&limit=10`)).data || []) {
+      if (cod(c.id)) sub ||= ((await get(`/subscriptions?customer=${c.id}&limit=50`)).data || []).find(x => cod(x.id) && !x.deleted && x.checkoutSession === o.checkout)?.id; }
     if (sub) await liga(id, sub); return sub || '';
   }
-  /* de quem e a assinatura. Desconhecida: confere os pedidos abertos do mesmo cadastro */
-  async function dono(sub, customer) {
+  /* de quem e a assinatura. Desconhecida: ela diz de qual pagina nasceu, e a pagina diz de qual pedido */
+  async function dono(sub) {
     const ja = async () => { const d = (await db.doc('asaasSub/' + sub).get()).data(); return d ? { id: d.id, o: (await ped(d.id).get()).data() } : null; };
-    const d = await ja(); if (d || !cod(customer)) return d;
-    for (const x of (await db.collection('asaas').where('customer', '==', customer).limit(20).get()).docs) if (x.data().st === 'aguardando') await procura(x.id, x.data());
-    return ja();
+    const d = await ja(); if (d) return d;
+    const x = await get('/subscriptions/' + sub).catch(e => { if (e.asaas === 404) return {}; throw e; });
+    const ck = [x.checkoutSession, ...(x.id && !cod(x.checkoutSession) ? (await get(`/subscriptions/${sub}/payments?limit=5`)).data || [] : []).map(p => p.checkoutSession)].find(cod); if (!ck) return null;
+    const q = (await db.collection('asaas').where('checkout', '==', ck).limit(1).get()).docs[0]; if (q?.data().st !== 'aguardando') return null;
+    await liga(q.id, sub); return ja();
   }
   const mexe = (cid, id, f) => db.runTransaction(async tr => { const rc = db.doc('clientes/' + cid), c = (await tr.get(rc)).data(); if (!c || c.auto?.id !== id) return; const n = f(c.auto, c); if (n) tr.update(rc, { auto: { ...c.auto, ...n } }); });
   const recado = async (chave, cid, tit, txt) => { const c = (await db.doc('clientes/' + cid).get()).data(), t = hojeBR(), r = db.doc('mensagens/as' + curto(chave)); if (!c || (await r.get()).exists) return;
@@ -113,7 +125,7 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
   /* p: a cobranca, lida do Asaas. Serve para aviso repetido, atrasado ou fora de ordem. */
   async function trata(p) {
     if (!cod(p?.id) || !cod(p.subscription)) return 'nao e assinatura';
-    const d = await dono(p.subscription, p.customer); if (!d) return 'assinatura de fora do app';
+    const d = await dono(p.subscription); if (!d) return 'assinatura de fora do app';
     const { id, o } = d, c = (await db.doc('clientes/' + o.cid).get()).data(), a = c?.auto?.id === id ? c.auto : o;
     if (PAGO.includes(p.status)) {
       const mid = 'mn' + curto('asaas:' + p.id), rp = db.doc('pagamentos/' + mid);
@@ -130,7 +142,7 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
     return 'aberto';
   }
   async function recusou(p) {
-    const d = cod(p?.subscription) && await dono(p.subscription, p.customer); if (!d || !['PENDING', 'OVERDUE'].includes(p.status)) return 'nada';
+    const d = cod(p?.subscription) && await dono(p.subscription); if (!d || !['PENDING', 'OVERDUE'].includes(p.status)) return 'nada';
     let foi = false; await mexe(d.o.cid, d.id, x => { if (!ligada({ auto: x })) return null; foi = true; return { st: 'recusada', cobr: p.id, fatura: noAsaas(p.invoiceUrl) }; });
     if (foi) await recado('recusa:' + p.id, d.o.cid, 'O cartão não passou', `Não conseguimos cobrar a sua mensalidade de ${brl(p.value)} no cartão. Abra o Início do app para pagar no Pix ou com outro cartão.`);
     return 'recusado';
@@ -139,7 +151,7 @@ function criar({ db, api, mn, so = '', agora = () => new Date() }) {
     const ev = String(b?.event || ''), x = b?.payment || b?.subscription || b?.checkout || {}; if (!cod(x.id)) return 'sem codigo';
     if (ev.startsWith('PAYMENT_')) { const p = await get('/payments/' + x.id); return ev === 'PAYMENT_OVERDUE' || ev === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' ? recusou(p) : trata(p); }
     if (ev === 'CHECKOUT_PAID') { const q = (await db.collection('asaas').where('checkout', '==', x.id).limit(1).get()).docs[0]; return q ? (await procura(q.id, q.data()) ? 'ligada' : 'ainda nao apareceu') : 'pagina de fora do app'; }
-    if (ev === 'SUBSCRIPTION_CREATED') return await dono(x.id, x.customer) ? 'ligada' : 'ainda nao apareceu';
+    if (ev === 'SUBSCRIPTION_CREATED') return await dono(x.id) ? 'ligada' : 'ainda nao apareceu';
     if (ev === 'SUBSCRIPTION_DELETED' || ev === 'SUBSCRIPTION_INACTIVATED') {
       const s = await get('/subscriptions/' + x.id).catch(e => { if (e.asaas === 404) return { deleted: true }; throw e; }); if (!s.deleted && s.status === 'ACTIVE') return 'continua ativa';
       const d = (await db.doc('asaasSub/' + x.id).get()).data(), o = d && (await ped(d.id).get()).data(); if (!o) return 'nada';
@@ -206,6 +218,14 @@ module.exports = { criar, criarApi, porta, EVENTOS, FORMA };
 if (require.main === module) (async () => {
   const { ASAAS_CHAVE, ASAAS_SEGREDO, ASAAS_URL, ASAAS_EMAIL } = process.env, api = criarApi(ASAAS_CHAVE);
   if (process.argv[2] === 'conferir') { await api.chama('GET', '/customers?limit=1'); return console.log('ok'); }
+  // abre e fecha uma pagina de cartao em cada endereco do app: mostra o que o Asaas recusa antes de instalar. Nada e cobrado
+  if (process.argv[2] === 'provar') {
+    const prova = async (raiz, dados) => { const z = await api.chama('POST', '/checkouts', pagina({ id: 'prova', volta: raiz + VOLTA, plano: 'Teste', valor: MINIMO, per: 'Mensal', due: soma(agoraBR(new Date()).dia, 5), dados })); await api.chama('POST', `/checkouts/${z.id}/cancel`).catch(() => {}); };
+    for (const raiz of [NOVA, RAIZ]) await prova(raiz);
+    // pessoa inventada (CPF de exemplo): se a pagina preenchida for recusada, a instalacao segue, porque o app abre em branco
+    try { await prova(NOVA, dadosDe({ nome: 'Pessoa de Teste', cpf: '24971563792', email: 'teste@example.com', telefone: '27999990000' }, { end: { cep: '01001000', num: '1', rua: 'Praca da Se', bairro: 'Se', ibge: '3550308' } })); } catch (e) { return console.log('Aviso: a pagina ja preenchida foi recusada e vai abrir em branco. Mande esta linha para o Claude: ' + e.message); }
+    return console.log('A pagina do cartao abriu certa, em branco e ja preenchida.');
+  }
   const url = ASAAS_URL + '?a=aviso', corpo = { name: '3REX FIT', url, email: ASAAS_EMAIL, enabled: true, interrupted: false, apiVersion: 3, authToken: ASAAS_SEGREDO, sendType: 'SEQUENTIALLY', events: EVENTOS };
   const ja = ((await api.chama('GET', '/webhooks')).data || []).find(w => w.url === url);
   await api.chama(ja ? 'PUT' : 'POST', '/webhooks' + (ja ? '/' + ja.id : ''), corpo); console.log('ok');
